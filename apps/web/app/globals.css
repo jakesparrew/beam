@@ -395,10 +395,6 @@
   border-radius: 0.5rem;
   font-weight: 600;
 }
-[data-slot="admin-shell"] [data-slot="badge"] {
-  border-radius: 9999px;
-  font-weight: 600;
-}
 /*
  * Fields and forms (owner review, November 2026: "fields and forms are ugly"). One look for every
  * control of the back-office: 36px high, 8px corners, a 1px warm border, white, 14px text and a
@@ -465,20 +461,20 @@
   box-shadow: 0 0 0 3px rgb(180 56 10 / 0.18);
 }
 [data-slot="admin-shell"] main :is(input, select, textarea):is(:disabled, [readonly]) {
-  background-color: #faf9f6;
+  background-color: var(--muted);
   color: var(--muted-foreground);
 }
 [data-slot="admin-shell"] main select:not([multiple], [size]) {
   appearance: none;
   padding-right: 2.25rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23615d56' stroke-opacity='0.6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364625d' stroke-opacity='0.6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.625rem center;
   background-size: 1rem;
   text-overflow: ellipsis;
 }
 [data-slot="admin-shell"] [data-slot="select-trigger"] > svg {
-  color: #615d56;
+  color: var(--muted-foreground);
   opacity: 0.6;
 }
 [data-slot="admin-shell"] main :is(input[type="checkbox"], input[type="radio"]) {
@@ -530,19 +526,65 @@
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 0.75rem;
-  box-shadow: 0 1px 2px rgb(20 20 20 / 0.03);
+  box-shadow: var(--bo-shadow);
 }
+/* Table header: a light grey row of small uppercase, letter-spaced labels. */
 [data-slot="admin-shell"] [data-slot="table-head"] {
-  font-size: 0.75rem;
-  font-weight: 500;
+  height: 2.25rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--muted-foreground);
-  background: #faf9f6;
+  background: var(--muted);
+}
+[data-slot="admin-shell"] [data-slot="table-head"]:first-child,
+[data-slot="admin-shell"] [data-slot="table-cell"]:first-child {
+  padding-left: 1rem;
+}
+[data-slot="admin-shell"] [data-slot="table-head"]:last-child,
+[data-slot="admin-shell"] [data-slot="table-cell"]:last-child {
+  padding-right: 1rem;
+}
+[data-slot="admin-shell"] [data-slot="table-cell"] {
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
 }
 [data-slot="admin-shell"] [data-slot="table"] tbody tr {
   transition: background-color 0.12s;
 }
 [data-slot="admin-shell"] [data-slot="table"] tbody tr:hover {
-  background-color: #faf9f6;
+  background-color: var(--bo-row-hover);
+}
+/* shadcn tabs: the same bordered segmented track as `SegmentedTabs`. */
+[data-slot="admin-shell"] [data-slot="tabs-list"] {
+  border: 1px solid var(--border);
+  background: var(--muted);
+}
+[data-slot="admin-shell"] [data-slot="tabs-trigger"] {
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+[data-slot="admin-shell"] [data-slot="tabs-trigger"][data-state="active"] {
+  color: var(--foreground);
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(16 16 20 / 0.08), 0 0 0 1px var(--border);
+}
+/* shadcn badges in the back-office follow the status pill shape. */
+[data-slot="admin-shell"] [data-slot="badge"] {
+  border-radius: 9999px;
+  font-weight: 600;
+  font-size: 0.6875rem;
+}
+/* Empty states (the portal keeps the component's own look). */
+[data-slot="admin-shell"] [data-slot="empty-state"] {
+  border-color: var(--border);
+  border-radius: 0.75rem;
+  background: var(--card);
+}
+[data-slot="admin-shell"] [data-slot="empty-state"] > p:first-of-type {
+  font-size: 0.9375rem;
+  font-weight: 600;
 }
 
 /* Customer portal in the BEAM house style: Rufina titles, soft floating cards, pill buttons and

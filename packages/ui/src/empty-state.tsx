@@ -24,25 +24,25 @@ export function EmptyState({
     <div
       data-slot="empty-state"
       className={cn(
-        "flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-6 py-10 text-center",
+        "flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 py-12 text-center",
         className,
       )}
     >
       {icon ? (
         <div
           aria-hidden="true"
-          className="mb-1 grid size-10 place-items-center rounded-xl border bg-card text-muted-foreground shadow-xs [&_svg]:size-5"
+          className="text-muted-foreground [&_svg]:size-8"
         >
           {icon}
         </div>
       ) : null}
-      <p className="text-[0.9375rem] font-semibold text-foreground">{title}</p>
+      <p className="text-base font-medium text-foreground">{title}</p>
       {description ? (
-        <p className="max-w-prose text-[0.8125rem] text-muted-foreground">
+        <p className="max-w-prose text-sm text-muted-foreground">
           {description}
         </p>
       ) : null}
-      {action ? <div className="mt-3">{action}</div> : null}
+      {action ? <div className="mt-2">{action}</div> : null}
     </div>
   );
 }

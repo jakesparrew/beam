@@ -2,10 +2,11 @@
  * What every pane of the block editor shares: the label lookup, what a drag carries, and the
  * shape of a row of the "BEAM content" library.
  */
-import type { BlockType, UpcomingBlock } from "@beam/core/email";
+import type { Block, BlockType, UpcomingBlock } from "@beam/core/email";
 import type { ContentItem } from "../../server/content-library";
 
 export type { ContentItem } from "../../server/content-library";
+export type { EmailSection } from "../../server/sections";
 export type ContentKind = ContentItem["kind"];
 
 export type EditorLabels = Readonly<Record<string, string>>;
@@ -18,11 +19,16 @@ export const lab = (labels: EditorLabels, key: string, params: Record<string, st
 export const BEAM_DRAG = "application/x-beam-email-block";
 
 /**
- * What is being dragged: a block type from the palette, a row of the BEAM content library, or a
- * block of the canvas. Kept in a ref of the editor for the length of the drag, because a
- * `dragover` may not read the data of the drag.
+ * What is being dragged: a block type from the palette, a row of the BEAM content library, a
+ * saved section (its block for the open language, already with new ids), or a block of the
+ * canvas. Kept in a ref of the editor for the length of the drag, because a `dragover` may not
+ * read the data of the drag.
  */
-export type DragPayload = { from: "palette"; type: BlockType } | { from: "content"; item: ContentItem } | { from: "canvas"; id: string; type: BlockType };
+export type DragPayload =
+  | { from: "palette"; type: BlockType }
+  | { from: "content"; item: ContentItem }
+  | { from: "section"; type: BlockType; block: Block }
+  | { from: "canvas"; id: string; type: BlockType };
 
 export const dragType = (drag: DragPayload): BlockType => (drag.from === "content" ? drag.item.kind : drag.type);
 

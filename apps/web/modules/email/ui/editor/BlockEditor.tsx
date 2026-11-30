@@ -12,9 +12,10 @@
  *   history) and the primary action (Publish for a template, the next step for a campaign).
  * - The canvas takes the rest: the inbox line (sender, subject, preview text, typed in place) and
  *   the email as recipients get it, BEAM's header and legal footer included.
- * - One panel on the right: the block tiles and "BEAM content" (upcoming events and sessions,
- *   shop products, webinars) to press or drag in; with a block selected, that block's settings
- *   and a way back to the tiles.
+ * - One panel on the right: the block tiles, "BEAM content" (upcoming events and sessions,
+ *   shop products, webinars, promotion codes) and the saved sections to press or drag in, and
+ *   the email's style; with a block selected, that block's settings and a way back to the tiles.
+ *   The bookmark of a selected block's toolbar saves it as a section, under a name.
  *
  * Every change of the draft (blocks of every language, subject, preview text) is one state in an
  * undo history: Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z (or Ctrl+Y) and two buttons. The draft is saved 10
@@ -34,12 +35,15 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  Input,
+  Label,
   Select,
   SelectContent,
   SelectItem,
@@ -52,15 +56,30 @@ import {
 } from "@beam/ui";
 import { compactTheme, resolveTheme, walkBlocks, type Block, type BlockDocument, type LocaleCompleteness } from "@beam/core/email";
 import { LOCALES, type Locale, type LocalizedText } from "@beam/core/i18n";
-import { previewTemplate, previewUpcomingList, publishTemplateVersion, renameTemplate, resolveEmailContent, saveTemplateDraft, sendTestEmail, updateCampaign, uploadImage } from "../../actions";
+import {
+  deleteEmailSection,
+  listEmailSections,
+  previewTemplate,
+  previewUpcomingList,
+  publishTemplateVersion,
+  renameEmailSection,
+  renameTemplate,
+  resolveEmailContent,
+  saveEmailSection,
+  saveTemplateDraft,
+  sendTestEmail,
+  updateCampaign,
+  uploadImage,
+} from "../../actions";
 import { BlockCanvas, paperOf, type CanvasChange } from "./BlockCanvas";
 import { BlockInspector } from "./BlockInspector";
 import { BlockPalette } from "./BlockPalette";
 import { ContentLibrary } from "./ContentLibrary";
-import { cloneWithNewIds, editorReducer, editorState, findBlock, insertBlock, newBlock, newContentBlock, placeAfter, PLACEHOLDER_ID, replaceBlock } from "./doc-ops";
+import { cloneWithNewIds, editorReducer, editorState, findBlock, insertBlock, newBlock, newContentBlock, placeAfter, PLACEHOLDER_ID, replaceBlock, sectionContentOf } from "./doc-ops";
 import { Icon, type IconName } from "./icons";
 import { PreviewFrame, type PreviewData } from "./PreviewFrame";
-import { cardKey, lab, upcomingKey, type ContentCards, type ContentItem, type DragPayload, type EditorLabels, type UpcomingLists } from "./shared";
+import { SectionLibrary } from "./SectionLibrary";
+import { cardKey, lab, upcomingKey, type ContentCards, type ContentItem, type DragPayload, type EditorLabels, type EmailSection, type UpcomingLists } from "./shared";
 import { ThemePanel } from "./StylePanel";
 import { TestSendDialog } from "./TestSendDialog";
 import { TokenPicker } from "./TokenPicker";
@@ -189,6 +208,12 @@ export function BlockEditor(props: BlockEditorProps) {
   /** The cards of what the blocks point at, per locale (titles are in the locale's language). */
   const [cards, setCards] = useState<Partial<Record<Locale, Record<string, ContentItem | null>>>>({});
   const [lists, setLists] = useState<UpcomingLists>({});
+  /** The saved sections, read when the Sections tab first opens; null until then. */
+  const [sections, setSections] = useState<EmailSection[] | null>(null);
+  const [sectionsFailed, setSectionsFailed] = useState(false);
+  /** The block "Save as section" was pressed on, and the name being typed for it. */
+  const [saveTarget, setSaveTarget] = useState<{ block: Block; name: string } | null>(null);
+  const [savingSection, setSavingSection] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragPayload | null>(null);
 
@@ -317,6 +342,49 @@ export function BlockEditor(props: BlockEditorProps) {
         .catch(() => settle(null));
     });
   }, [blocks, locale]);
+  const loadSections = useCallback(() => {
+    setSectionsFailed(false);
+    listEmailSections({})
+      .then((result) => (result.ok ? setSections(result.data) : setSectionsFailed(true)))
+      .catch(() => setSectionsFailed(true));
+  }, []);
+  useEffect(() => {
+    if (tab === "sections" && sections === null && !sectionsFailed) loadSections();
+  }, [tab, sections, sectionsFailed, loadSections]);
+
+  async function saveSection() {
+    if (!saveTarget) return;
+    setSavingSection(true);
+    try {
+      const result = await saveEmailSection({ name: saveTarget.name.trim(), sourceLocale: locale, content: sectionContentOf(doc, locale, saveTarget.block) });
+      if (!result.ok) return setNotice(lab(labels, "section_save_failed"));
+      setSections((list) => (list ? [...list, result.data].sort((a, b) => a.name.localeCompare(b.name)) : list));
+      setSaveTarget(null);
+      setTab("sections");
+      setNotice(lab(labels, "section_saved", { name: result.data.name }));
+    } finally {
+      setSavingSection(false);
+    }
+  }
+  async function renameSection(sectionId: string, name: string): Promise<boolean> {
+    const result = await renameEmailSection({ sectionId, name });
+    if (!result.ok) {
+      setNotice(lab(labels, "section_save_failed"));
+      return false;
+    }
+    setSections((list) => list?.map((s) => (s.id === sectionId ? { ...s, name: result.data.name } : s)) ?? null);
+    return true;
+  }
+  async function deleteSection(sectionId: string): Promise<boolean> {
+    const result = await deleteEmailSection({ sectionId });
+    if (!result.ok) {
+      setNotice(lab(labels, "section_delete_failed"));
+      return false;
+    }
+    setSections((list) => list?.filter((s) => s.id !== sectionId) ?? null);
+    return true;
+  }
+
   const rememberCard = useCallback((item: ContentItem) => setCards((c) => ({ ...c, [locale]: { ...c[locale], [cardKey(item.kind, item.id)]: item } })), [locale]);
 
   async function publish() {
@@ -625,6 +693,7 @@ export function BlockEditor(props: BlockEditorProps) {
             paper={paper}
             footerHtml={props.frame?.footerHtml[locale] ?? null}
             emptySlot={copySlot}
+            onSaveSection={(block) => setSaveTarget({ block, name: lab(labels, `type_${block.type}`) })}
           />
         </div>
 
@@ -671,6 +740,9 @@ export function BlockEditor(props: BlockEditorProps) {
                   <TabsTrigger value="content" className={PILL_TAB} data-testid="palette-tab-content">
                     {lab(labels, "palette_content")}
                   </TabsTrigger>
+                  <TabsTrigger value="sections" className={PILL_TAB} data-testid="palette-tab-sections">
+                    {lab(labels, "palette_sections")}
+                  </TabsTrigger>
                   <TabsTrigger value="style" className={PILL_TAB} data-testid="palette-tab-style">
                     {lab(labels, "palette_style")}
                   </TabsTrigger>
@@ -681,6 +753,21 @@ export function BlockEditor(props: BlockEditorProps) {
               </TabsContent>
               <TabsContent value="content" className="min-h-0 overflow-y-auto overscroll-contain p-4">
                 <ContentLibrary locale={locale} labels={labels} disabled={disabled} dragRef={dragRef} onSeen={rememberCard} onInsert={(item) => addAfterSelected(newContentBlock(item.kind, item.id, locale))} />
+              </TabsContent>
+              <TabsContent value="sections" className="min-h-0 overflow-y-auto overscroll-contain p-4">
+                <SectionLibrary
+                  sections={sections}
+                  failed={sectionsFailed}
+                  onRetry={loadSections}
+                  locale={locale}
+                  localeNames={props.localeNames}
+                  labels={labels}
+                  disabled={disabled}
+                  dragRef={dragRef}
+                  onInsert={addAfterSelected}
+                  onRename={renameSection}
+                  onDelete={deleteSection}
+                />
               </TabsContent>
               <TabsContent value="style" className="min-h-0 overflow-y-auto overscroll-contain p-4">
                 <ThemePanel theme={theme} labels={labels} disabled={disabled} onChange={(next, field) => dispatch({ type: "theme", theme: compactTheme(next), tag: `theme:${field}`, now: clock() })} />
@@ -712,6 +799,34 @@ export function BlockEditor(props: BlockEditorProps) {
             </Button>
           </div>
           <PreviewFrame preview={preview} labels={labels} loading={previewing} />
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!saveTarget} onOpenChange={(o) => !o && setSaveTarget(null)}>
+        <DialogContent className="admin-theme sm:max-w-md" closeLabel={lab(labels, "dismiss")}>
+          <form
+            className="grid gap-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveSection();
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>{lab(labels, "save_section")}</DialogTitle>
+              <DialogDescription>{lab(labels, "save_section_help")}</DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-1.5" data-native-undo="">
+              <Label htmlFor="section-name">{lab(labels, "section_name")}</Label>
+              <Input id="section-name" autoFocus required maxLength={80} value={saveTarget?.name ?? ""} onChange={(e) => setSaveTarget((t) => (t ? { ...t, name: e.target.value } : t))} data-testid="section-name" />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setSaveTarget(null)}>
+                {lab(labels, "cancel")}
+              </Button>
+              <Button type="submit" className={PRIMARY} disabled={savingSection || !saveTarget?.name.trim()} data-testid="section-save">
+                {lab(labels, "save_section")}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
       {props.history ? (

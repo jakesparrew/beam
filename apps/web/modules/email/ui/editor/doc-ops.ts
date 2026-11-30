@@ -13,7 +13,7 @@
  * the whole draft, the open language, the selected block. Nothing here touches the DOM or React.
  */
 import { BLOCK_TYPES, newBlockId, type Block, type BlockDocument, type BlockType, type EmailTheme, type LeafBlock } from "@beam/core/email";
-import type { Locale, LocalizedText } from "@beam/core/i18n";
+import { LOCALES, type Locale, type LocalizedText } from "@beam/core/i18n";
 
 export const ROOT = "root";
 export type ListKey = string;
@@ -88,6 +88,26 @@ export function cloneWithNewIds<B extends Block>(block: B): B {
     copy.fallback = copy.fallback.map((b) => cloneWithNewIds(b));
   }
   return copy as B;
+}
+
+/**
+ * What "Save as section" keeps of `block`, saved in `locale`: the block itself, and the block with
+ * the same id in each other language of the document (emails built from a starter, an AI draft or
+ * one language's blocks keep their ids across languages).
+ */
+export function sectionContentOf(document: BlockDocument, locale: Locale, block: Block): Partial<Record<Locale, Block>> {
+  const content: Partial<Record<Locale, Block>> = { [locale]: block };
+  for (const l of LOCALES) {
+    const same = l === locale ? null : findBlock(document.locales[l] ?? [], block.id);
+    if (same && same.type === block.type) content[l] = same;
+  }
+  return content;
+}
+
+/** The block a saved section places in `locale`: that language's copy, else the one it was saved from, always with new ids. */
+export function sectionBlockFor(section: { sourceLocale: Locale; content: Partial<Record<Locale, Block>> }, locale: Locale): Block | null {
+  const block = section.content[locale] ?? section.content[section.sourceLocale];
+  return block ? cloneWithNewIds(block) : null;
 }
 
 /** The lists a block holds, in document order. */

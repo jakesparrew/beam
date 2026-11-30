@@ -152,5 +152,5 @@ export const privacy: PrivacyRegistration<Tx> = {
 
 export const emailPrivacy = privacy;
 
-/** Staff user ids only (email spec section 9): nothing to export or erase for a person. */
-export const noPiiTables = ["campaigns", "email_templates", "email_template_versions"] as const;
+/** Staff user ids only (email spec section 9; `email_sections` holds saved builder blocks): nothing to export or erase for a person. */
+export const noPiiTables = ["campaigns", "email_templates", "email_template_versions", "email_sections"] as const;

@@ -17,7 +17,10 @@
  *   `files.upload_image` like platform's own upload action.
  * - `previewTemplate` (`email.write`, read-only): the editor's live preview.
  * - `listEmailContent`, `resolveEmailContent` (`email.write`, read-only): the editor's "BEAM
- *   content" library, its pickers and the cards on the canvas (`server/content-library.ts`).
+ *   content" library, its pickers and the cards on the canvas (`server/content-library.ts`);
+ *   `previewUpcomingList`, the rows an upcoming list shows today.
+ * - `listEmailSections`, `saveEmailSection`, `renameEmailSection`, `deleteEmailSection`
+ *   (`email.write`): the builder's saved sections (`server/sections.ts`).
  *
  * email-P6, campaigns (`server/campaigns.ts`; each handler audits itself with the spec's name):
  * - `createCampaign`, `updateCampaign` (draft only), `duplicateCampaign` (`email.write`).
@@ -94,6 +97,7 @@ import {
 import { AcceptAiDraftInput, acceptAiDraftRecord, DiscardAiDraftInput, discardAiDraftRecord, RequestAiDraftInput, requestAiDraftRecord } from "./server/ai-draft";
 import { listContent, ListContentInput, resolveContent, ResolveContentInput, resolveUpcoming, UpcomingListInput } from "./server/content-library";
 import { getAudienceEstimate } from "./server/plan";
+import { deleteSectionRecord, DeleteSectionInput, listSections, renameSectionRecord, RenameSectionInput, saveSectionRecord, SaveSectionInput, type EmailSection } from "./server/sections";
 import {
   archiveTemplateRecord,
   createTemplateRecord,
@@ -170,6 +174,24 @@ export const resolveEmailContent = action(
 export const previewUpcomingList = action(
   { name: "email.upcoming_preview", audience: "staff", permission: "email.write", input: UpcomingListInput, audit: false },
   async (ctx, input) => (await resolveUpcoming(ctx.tx, input, ctx.now)).map((row) => ({ id: row.id, title: row.title, startsAt: row.startsAt.toISOString() })),
+);
+
+/**
+ * Saved sections of the builder (`server/sections.ts`): shared by every staff member with
+ * `email.write`, who can save, rename and delete them; each write is audited under its name.
+ */
+export const listEmailSections = action({ name: "email.section_list", audience: "staff", permission: "email.write", input: z.object({}), audit: false }, (ctx) => listSections(ctx.tx));
+export const saveEmailSection = action(
+  { name: "email.section_save", audience: "staff", permission: "email.write", input: SaveSectionInput, audit: { entityType: "email_section", entityId: (_i, o: EmailSection) => o.id } },
+  (ctx, input) => saveSectionRecord(ctx, input),
+);
+export const renameEmailSection = action(
+  { name: "email.section_rename", audience: "staff", permission: "email.write", input: RenameSectionInput, audit: { entityType: "email_section", entityId: (i) => i.sectionId } },
+  (ctx, input) => renameSectionRecord(ctx, input),
+);
+export const deleteEmailSection = action(
+  { name: "email.section_delete", audience: "staff", permission: "email.write", input: DeleteSectionInput, audit: { entityType: "email_section", entityId: (i) => i.sectionId } },
+  (ctx, input) => deleteSectionRecord(ctx, input),
 );
 
 /** Editor images may be at most 2 MB (rule 22; the editor refuses larger files before upload too). */

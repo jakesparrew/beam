@@ -27,6 +27,10 @@ const actions = vi.hoisted(() => ({
   renameTemplate: vi.fn(),
   updateCampaign: vi.fn(),
   previewUpcomingList: vi.fn(),
+  listEmailSections: vi.fn(),
+  saveEmailSection: vi.fn(),
+  renameEmailSection: vi.fn(),
+  deleteEmailSection: vi.fn(),
 }));
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 vi.mock("../../actions", () => actions);
@@ -43,7 +47,19 @@ const PROMOTION: ContentItem = { kind: "promotion", group: "promotions", id: "55
 const ROWS = [EVENT, PRODUCT, WEBINAR, PROMOTION];
 
 type ListInput = { locale: string; q?: string; kind?: string };
+type Section = { id: string; name: string; sourceLocale: string; content: Record<string, Block>; updatedAt: string };
+/** The server's saved sections, for the actions' mocks. */
+let store: Section[] = [];
 beforeEach(() => {
+  store = [];
+  actions.listEmailSections.mockImplementation(() => Promise.resolve({ ok: true, data: [...store] }));
+  actions.saveEmailSection.mockImplementation((input: Omit<Section, "id" | "updatedAt">) => {
+    const section = { ...input, id: `5ec7${String(store.length).padStart(4, "0")}-0000-4000-8000-000000000000`, updatedAt: "2027-01-01T10:00:00.000Z" };
+    store.push(section);
+    return Promise.resolve({ ok: true, data: section });
+  });
+  actions.renameEmailSection.mockImplementation((input: { sectionId: string; name: string }) => Promise.resolve({ ok: true, data: { name: input.name } }));
+  actions.deleteEmailSection.mockImplementation((input: { sectionId: string }) => Promise.resolve({ ok: true, data: input }));
   actions.saveTemplateDraft.mockImplementation(() => Promise.resolve({ ok: true, data: { updatedAt: new Date("2027-01-01T10:00:00Z"), completeness: [] } }));
   actions.listEmailContent.mockImplementation((input: ListInput) =>
     Promise.resolve({ ok: true, data: ROWS.filter((r) => (!input.kind || r.kind === input.kind) && (!input.q || r.title.toLowerCase().includes(input.q.toLowerCase()))) }),
@@ -276,6 +292,66 @@ describe("the live blocks", () => {
     t.add("promotion");
     expect(t.types()).toEqual(["upcoming", "promotion"]);
     expect(t.canvas.getByTestId("content-card-empty").textContent).toContain("card_choose");
+  });
+});
+
+describe("saved sections", () => {
+  const HEADING: Block = { id: "aaaaaaaaaa", type: "heading", level: 2, text: "Hallo", align: "center" };
+
+  it("saves the selected block under a name, with its copy in the other languages, and lists it in the Sections tab", async () => {
+    const document: BlockDocument = { schemaVersion: 1, locales: { "nl-BE": [HEADING], en: [{ ...HEADING, text: "Hello" }] } };
+    const t = open([], { initial: { subject: { "nl-BE": "Nieuws" }, preheader: {}, document, draftUpdatedAt: "2027-01-01T09:00:00.000Z", completeness: [], hasDraft: true, hasCurrent: false } });
+    fireEvent.click(t.canvas.getByTestId("canvas-block-heading"));
+    fireEvent.click(within(screen.getByTestId("block-toolbar")).getByLabelText("save_section"));
+    const name = screen.getByTestId("section-name") as HTMLInputElement;
+    expect(name.value).toBe("type_heading");
+    fireEvent.change(name, { target: { value: "Titel in het midden" } });
+    fireEvent.click(screen.getByTestId("section-save"));
+    await waitFor(() => expect(actions.saveEmailSection).toHaveBeenCalledWith({ name: "Titel in het midden", sourceLocale: "nl-BE", content: { "nl-BE": HEADING, en: { ...HEADING, text: "Hello" } } }));
+    await waitFor(() => expect(screen.queryByTestId("section-name")).toBeNull());
+    expect(screen.getByText("section_saved")).toBeTruthy();
+    // Back at the tiles, the Sections tab is open and lists it.
+    t.tiles();
+    const library = within(await screen.findByTestId("section-library"));
+    expect((await library.findAllByTestId("section-row")).map((r) => r.textContent)).toEqual(["Titel in het middentype_heading"]);
+  });
+
+  it("places a copy with new ids on a press, from the open language or else the one it was saved from", async () => {
+    store = [{ id: "5ec70001-0000-4000-8000-000000000000", name: "Titel", sourceLocale: "en", content: { en: { ...HEADING, text: "Hello" } }, updatedAt: "2027-01-01T10:00:00.000Z" }];
+    const t = open();
+    fireEvent.mouseDown(screen.getByTestId("palette-tab-sections"));
+    const row = await within(screen.getByTestId("section-library")).findByTestId("section-row");
+    // The Dutch email has no copy of its own: the row says where the text comes from.
+    expect(row.textContent).toContain("section_from");
+    fireEvent.click(row);
+    fireEvent.click(screen.getByTestId("panel-back"));
+    fireEvent.click(await within(screen.getByTestId("section-library")).findByTestId("section-row"));
+    expect(t.types()).toEqual(["heading", "heading"]);
+    const ids = Array.from(t.view.container.querySelectorAll("[data-testid='canvas-block-heading']")).map((el) => el.getAttribute("data-block-id"));
+    expect(new Set(ids).size).toBe(2);
+    expect(ids).not.toContain(HEADING.id);
+    expect(t.canvas.getAllByTestId("canvas-block-heading")[0]!.textContent).toContain("Hello");
+  });
+
+  it("renames in place and deletes after a confirmation", async () => {
+    store = [{ id: "5ec70001-0000-4000-8000-000000000000", name: "Titel", sourceLocale: "nl-BE", content: { "nl-BE": HEADING }, updatedAt: "2027-01-01T10:00:00.000Z" }];
+    open();
+    fireEvent.mouseDown(screen.getByTestId("palette-tab-sections"));
+    const library = within(screen.getByTestId("section-library"));
+    fireEvent.keyDown(await library.findByTestId("section-more"), { key: "Enter" });
+    fireEvent.click(await screen.findByTestId("section-rename"));
+    const input = await library.findByTestId("section-rename-input");
+    fireEvent.change(input, { target: { value: "Grote titel" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.blur(input);
+    await waitFor(() => expect(actions.renameEmailSection).toHaveBeenCalledWith({ sectionId: store[0]!.id, name: "Grote titel" }));
+    expect((await library.findByTestId("section-row")).textContent).toContain("Grote titel");
+
+    fireEvent.keyDown(library.getByTestId("section-more"), { key: "Enter" });
+    fireEvent.click(await screen.findByTestId("section-delete"));
+    fireEvent.click(await screen.findByTestId("section-delete-confirm"));
+    await waitFor(() => expect(actions.deleteEmailSection).toHaveBeenCalledWith({ sectionId: store[0]!.id }));
+    expect(await library.findByTestId("sections-empty")).toBeTruthy();
   });
 });
 

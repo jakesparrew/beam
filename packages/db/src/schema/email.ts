@@ -23,9 +23,9 @@ import {
   uuid,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
-import type { BlockDocument } from "@beam/core/email";
+import type { Block, BlockDocument } from "@beam/core/email";
 import { persons } from "./crm";
-import { createdAt, id, localized, timestamps, tstz, type LocalizedText } from "./_shared";
+import { createdAt, id, localeEnum, localized, timestamps, tstz, type Locale, type LocalizedText } from "./_shared";
 import { aiRequests, files, users } from "./platform";
 
 /** The tables of this module that are append-only (all listed in `APPEND_ONLY_TABLES`). */
@@ -359,5 +359,33 @@ export const emailAiDrafts = pgTable(
   (t) => [
     index("email_ai_drafts_creator_created_idx").on(t.createdByUserId, t.createdAt.desc()),
     check("email_ai_drafts_brief_ck", sql`length(${t.brief}) between 10 and 4000`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Saved sections (the builder's "Save as section")
+// ---------------------------------------------------------------------------
+
+/**
+ * A block saved from the builder (a leaf block, or a `columns` block with its contents) to place
+ * in any email again; shared by every staff member with `email.write`. `content` holds the block
+ * per language: the language it was saved from (`source_locale`) and every other language of the
+ * email that held a block with the same id. A language without its own copy takes the source's.
+ * Only content and a staff user id: no person data.
+ */
+export const emailSections = pgTable(
+  "email_sections",
+  {
+    id: id(),
+    name: text().notNull(),
+    sourceLocale: localeEnum().notNull(),
+    content: jsonb().$type<Partial<Record<Locale, Block>>>().notNull(),
+    createdByUserId: uuid().references(() => users.id, { onDelete: "restrict" }),
+    ...timestamps(),
+  },
+  (t) => [
+    index("email_sections_name_idx").on(t.name),
+    check("email_sections_name_ck", sql`length(${t.name}) between 1 and 80`),
+    check("email_sections_source_ck", sql`jsonb_typeof(${t.content} -> (${t.sourceLocale}::text)) = 'object'`),
   ],
 );

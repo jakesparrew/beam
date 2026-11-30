@@ -795,7 +795,7 @@ export function BlockCanvas(props: BlockCanvasProps) {
         if (drag.from === "canvas") {
           const next = moveBlockTo(blocks, drag.id, drop);
           if (next !== blocks) onChange(next, { select: drag.id });
-        } else added(drag.from === "palette" ? newBlock(drag.type, props.locale) : newContentBlock(drag.item.kind, drag.item.id, props.locale), drop);
+        } else added(drag.from === "palette" ? newBlock(drag.type, props.locale) : drag.from === "section" ? drag.block : newContentBlock(drag.item.kind, drag.item.id, props.locale), drop);
       }}
     >
       {/* The email as a mail client shows it: the page background, BEAM's header, the content, the legal footer. */}

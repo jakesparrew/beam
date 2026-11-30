@@ -9,6 +9,7 @@
 import type { DbOrTx } from "@beam/db";
 import type { Ctx } from "@/lib/ctx";
 import type { ReceptionCardData } from "./person360/api";
+import type { SaveSegmentInput } from "./segments/save";
 
 export type { Acquisition, AcquisitionSource, PersonFieldPatch, PersonStatus } from "@beam/core/crm";
 
@@ -56,8 +57,47 @@ export { getCurrentMarketingWordings } from "./consent/queries";
 
 // timeline, tags, segments, tasks
 export { listTimeline } from "./timeline/api";
-export { applyTag, removeTag } from "./tags/api";
-export { countSegmentRefreshErrors, createStaticSegment, getSegmentAggregates, getSegmentDetail, getSegmentRef, getSegmentSummaries, isInSegment, refreshSegment, segmentAudienceSql, type SegmentAggregates } from "./segments/api";
+export { applyTag, listTagKeys, removeTag } from "./tags/api";
+export {
+  countSegmentRefreshErrors,
+  createStaticSegment,
+  getSegmentAggregates,
+  getSegmentDetail,
+  getSegmentRef,
+  getSegmentSummaries,
+  isInSegment,
+  refreshSegment,
+  segmentAudienceSql,
+  segmentRuleAudienceSql,
+  type SegmentAggregates,
+} from "./segments/api";
+export type { SaveSegmentInput } from "./segments/save";
+
+/*
+ * Segment writes for platform's Claude connector: the records of the back-office actions, as the
+ * staff actor of `ctx` (`email.write`, decision 24). Loaded lazily: `./segments/save` imports
+ * email's and automation's apis, which import this barrel.
+ */
+
+/** The checks of a save without saving (rule, references, exclusions); throws `validation` with rule paths. */
+export async function checkSegmentDefinition(tx: DbOrTx, input: { id?: string; definition: unknown; excludeSegmentIds: readonly string[] }): Promise<void> {
+  const save = await import("./segments/save");
+  await save.checkSegmentDefinition(tx, input.id, input.definition, input.excludeSegmentIds);
+}
+
+/** `saveSegment` of the back-office; `count` is null when the refresh was queued. */
+export async function saveSegment(ctx: Ctx, input: SaveSegmentInput): Promise<{ id: string; count: number | null }> {
+  ctx.require("email.write");
+  const save = await import("./segments/save");
+  return save.saveSegmentRecord(ctx, input);
+}
+
+/** `archiveSegment` of the back-office: refused (`conflict`) while a campaign, an automation or another segment uses it. */
+export async function archiveSegment(ctx: Ctx, segmentId: string): Promise<void> {
+  ctx.require("email.write");
+  const save = await import("./segments/save");
+  await save.archiveSegmentRecord(ctx, { id: segmentId });
+}
 export { countOpenTasks, createTask } from "./tasks/api";
 
 // companies

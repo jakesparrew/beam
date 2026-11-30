@@ -14,7 +14,7 @@ import { segments } from "@beam/db/schema";
 import { actorJson, and, asc, eq, isNotNull, NotFoundError, sql, type Ctx, type SQL } from "@/lib/ctx";
 import { rowsOf } from "@/lib/sensitive";
 import type { EventCtx } from "../api";
-import { ruleAudienceSql, storedAudienceSql, uuidArray } from "./sql";
+import { previewAudienceSql, ruleAudienceSql, storedAudienceSql, uuidArray } from "./sql";
 
 export type RefreshReason = "schedule" | "save" | "campaign" | "manual";
 export type RefreshResult = { count: number; entered: number; left: number };
@@ -22,6 +22,15 @@ export type RefreshResult = { count: number; entered: number; left: number };
 /** `select person_id …` of the segment's members minus the excluded segments' members (rule 3.39). */
 export function segmentAudienceSql(segmentId: string, excludeSegmentIds?: string[]): SQL {
   return storedAudienceSql(segmentId, excludeSegmentIds ?? []);
+}
+
+/**
+ * `select person_id …` of an unsaved rule's audience at `now`, minus the members of
+ * `excludeSegmentIds` (platform's Claude connector: an estimate before saving). Throws
+ * `SegmentRuleError` (a `validation`) for a rule the compiler refuses.
+ */
+export function segmentRuleAudienceSql(definition: unknown, excludeSegmentIds: readonly string[], now: Date): SQL {
+  return previewAudienceSql(definition, excludeSegmentIds, now);
 }
 
 /** The UTC hour bucket of the event dedupe keys (02-data-model DM-5). */

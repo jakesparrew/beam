@@ -17,7 +17,7 @@ import {
   type AllowedEventKind,
   type SegmentField,
 } from "./fields";
-import { SEGMENT_MAX_DEPTH, SEGMENT_MAX_RULES, SegmentRuleSchema, type EventWhereValue, type SegmentRule } from "./schema";
+import { SEGMENT_MAX_DEPTH, SEGMENT_MAX_RULES, SEGMENT_RULE_SHAPES, SegmentRuleSchema, type EventWhereValue, type SegmentRule } from "./schema";
 
 export type SqlFragment = Array<string | { param: unknown }>;
 
@@ -95,6 +95,38 @@ function checkWhere(kind: AllowedEventKind, where: Partial<Record<string, EventW
   }
 }
 
+/** `rules[2].rules[0].cmp`; the rule itself is `rule`. */
+const pathText = (path: readonly PropertyKey[]): string =>
+  path.length ? path.map((p) => (typeof p === "number" ? `[${p}]` : `.${String(p)}`)).join("").replace(/^\./, "") : "rule";
+
+/**
+ * Why a rule does not have the shape of `SegmentRuleSchema`, per node. The schema is a union, so
+ * its own error for a mistake anywhere in the tree is "Invalid input" on the whole rule: this
+ * walks to the node that is wrong and reports that node's key (a missing `cmp`, an unknown
+ * `type`, a key that does not exist).
+ */
+function shapeIssues(node: unknown, at: readonly PropertyKey[], issues: Record<string, string>): void {
+  if (typeof node !== "object" || node === null || Array.isArray(node)) {
+    issues[pathText(at)] = "a rule is an object: a group { op, rules } or a rule with a type";
+    return;
+  }
+  const raw = node as Record<string, unknown>;
+  const kind = "op" in raw ? "group" : String(raw.type);
+  const schema = Object.hasOwn(SEGMENT_RULE_SHAPES, kind) ? SEGMENT_RULE_SHAPES[kind] : undefined;
+  if (!schema) {
+    issues[pathText(at)] = `unknown rule type ${kind}: use field, tag, consent, in_segment, event, not, or a group { op: "and" | "or", rules: [...] }`;
+    return;
+  }
+  const parsed = schema.safeParse(raw);
+  if (parsed.success) return;
+  for (const issue of parsed.error.issues) {
+    // A nested rule (`rules[n]` of a group, `rule` of a not) is explained at its own node.
+    const nested = kind === "group" ? issue.path.length === 2 && issue.path[0] === "rules" : kind === "not" && issue.path.length === 1 && issue.path[0] === "rule";
+    if (nested && issue.code === "invalid_union") shapeIssues(issue.path.reduce<unknown>((v, key) => (v as Record<PropertyKey, unknown> | undefined)?.[key], raw), [...at, ...issue.path], issues);
+    else issues[pathText([...at, ...issue.path])] ??= issue.message;
+  }
+}
+
 /**
  * Checks a rule against the allow-lists and limits. Returns the parsed rule, or the problems
  * keyed by rule path (`rules[2].rules[0]`).
@@ -103,7 +135,8 @@ export function validateSegmentRule(input: unknown): { ok: true; rule: SegmentRu
   const parsed = SegmentRuleSchema.safeParse(input);
   if (!parsed.success) {
     const issues: Record<string, string> = {};
-    for (const i of parsed.error.issues) issues[i.path.length ? i.path.map((p) => (typeof p === "number" ? `[${p}]` : `.${String(p)}`)).join("").replace(/^\./, "") : "rule"] ??= i.message;
+    shapeIssues(input, [], issues);
+    if (!Object.keys(issues).length) for (const i of parsed.error.issues) issues[pathText(i.path)] ??= i.message;
     return { ok: false, issues };
   }
   const rule = parsed.data;

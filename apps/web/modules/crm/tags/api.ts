@@ -7,6 +7,7 @@
 import type { DbOrTx, Tx } from "@beam/db";
 import { personTags, tags } from "@beam/db/schema";
 import type { PersonTagSource } from "@beam/core/crm";
+import type { LocalizedText } from "@beam/core/i18n";
 import { actorJson, and, eq, inArray, NotFoundError, sql } from "@/lib/ctx";
 import type { EventCtx } from "../api";
 import { lockActivePerson } from "../persons/api";
@@ -28,6 +29,11 @@ export async function removeTag(tx: Tx, ctx: EventCtx, personId: string, tagKey:
   const person = await lockActivePerson(tx, personId);
   const removed = await removeTagRows(tx, ctx, tag, [person.id], source ?? (ctx.actor.kind === "staff" ? "manual" : "automation"));
   return { removed: removed.length > 0 };
+}
+
+/** Every tag's key and name, by key (platform's Claude connector: the keys a segment's `tag` rule may name). Never a person. */
+export async function listTagKeys(tx: DbOrTx): Promise<{ key: string; name: LocalizedText }[]> {
+  return tx.select({ key: tags.key, name: tags.name }).from(tags).orderBy(tags.key);
 }
 
 // ---------------------------------------------------------------------------

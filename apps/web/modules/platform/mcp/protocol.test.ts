@@ -152,13 +152,21 @@ describe("the handshake revisions (2025-03-26 to 2025-11-25)", () => {
 
     const list = await legacy("tools/list", {}, { "mcp-protocol-version": "2025-06-18" });
     expect(toolNames(list.rpc)).toEqual(expect.arrayContaining(["whoami", "list_segments", "list_campaigns", "describe_email_blocks"]));
-    for (const tool of list.rpc.result!.tools as { title: string; description: string; inputSchema: { type: string }; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[]) {
+    const listed = list.rpc.result!.tools as { name: string; title: string; description: string; inputSchema: { type: string }; annotations: { readOnlyHint: boolean; destructiveHint: boolean; openWorldHint: boolean } }[];
+    for (const tool of listed) {
       expect(tool.title.length).toBeGreaterThan(0);
       expect(tool.description.length).toBeGreaterThan(20);
       expect(tool.inputSchema.type).toBe("object");
-      // Every tool says whether it writes; this first set only reads.
-      expect(tool.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+      // Every tool says whether it writes; a read is never destructive.
+      expect(typeof tool.annotations.readOnlyHint).toBe("boolean");
+      if (tool.annotations.readOnlyHint) expect(tool.annotations).toMatchObject({ destructiveHint: false, openWorldHint: false });
     }
+    expect(listed.find((t) => t.name === "whoami")!.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+    expect(listed.find((t) => t.name === "create_newsletter_draft")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false, openWorldHint: false });
+    expect(listed.find((t) => t.name === "archive_segment")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+    expect(listed.find((t) => t.name === "send_test_to_me")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false, openWorldHint: true });
+    // The whole list is small enough for a client to hold.
+    expect(JSON.stringify(listed).length).toBeLessThan(60_000);
 
     const call = await legacy("tools/call", { name: "whoami", arguments: {} });
     expect(call.status).toBe(200);
@@ -252,6 +260,10 @@ describe("tools and the role", () => {
     expect(names).toEqual(expect.arrayContaining(["whoami", "list_campaigns", "list_templates", "describe_email_blocks"]));
     expect(names).not.toContain("list_segments");
     expect(names).not.toContain("get_segment");
+    // The tools that write segments need `persons.read` too; drafts of newsletters and campaigns need `email.write` only.
+    for (const name of ["describe_segment_rules", "estimate_audience", "create_segment", "update_segment", "archive_segment", "list_automations", "get_automation"]) expect(names, name).not.toContain(name);
+    expect(names).toEqual(expect.arrayContaining(["search_content", "create_newsletter_draft", "update_newsletter_draft", "preview_newsletter", "send_test_to_me", "create_campaign_draft", "update_campaign_draft", "check_campaign"]));
+    expect(await legacy("tools/call", { name: "create_segment", arguments: { name: "x", definition: { op: "and", rules: [] } } })).toMatchObject({ rpc: { error: { code: -32602, message: "Unknown tool: create_segment" } } });
     expect(await legacy("tools/call", { name: "list_segments", arguments: {} })).toMatchObject({ rpc: { error: { code: -32602, message: "Unknown tool: list_segments" } } });
     expect(await lastCall()).toMatchObject({ newValue: { tool: "list_segments", ok: false } });
 
@@ -293,6 +305,29 @@ describe("tools and the role", () => {
     await legacy("tools/list");
     await legacy("ping");
     expect((await h.db.select({ n: sql<number>`count(*)::int` }).from(auditLog).where(eq(auditLog.action, "mcp.tool_call")))[0]!.n).toBe(after[0]!.n);
+  });
+
+  it("audits a write the same way: who, which client, which tool, never what was written", async () => {
+    const written = await legacy("tools/call", { name: "create_newsletter_draft", arguments: { name: "Audit probe 4471", purpose: "newsletter", subject: { en: "A subject line 4471" } } });
+    expect(written.rpc.result).toMatchObject({ isError: false });
+    const row = (await lastCall())!;
+    expect(row).toMatchObject({
+      action: "mcp.tool_call",
+      entityType: "oauth_grants",
+      entityId: c.grantId,
+      actor: { kind: "staff", id: c.user.id, roleKey: "marketing" },
+      newValue: { tool: "create_newsletter_draft", client_id: c.clientId, client_name: "Claude", ok: true },
+    });
+    expect(JSON.stringify(row)).not.toContain("4471");
+    // The module's own audit row of that request carries the same request id and the staff member, like a save in the back-office.
+    const sameRequest = await h.db.select().from(auditLog).where(eq(auditLog.requestId, row.requestId!));
+    expect(sameRequest.map((r) => r.action).sort()).toEqual(["email.template_create", "mcp.tool_call"]);
+    for (const r of sameRequest) expect(r.actor).toMatchObject({ kind: "staff", id: c.user.id });
+
+    // A refused write is audited as not ok and leaves nothing behind.
+    const refused = await legacy("tools/call", { name: "update_newsletter_draft", arguments: { templateId: "00000000-0000-4000-8000-00000000abcd", subject: { en: "Nothing 4471" } } });
+    expect(refused.rpc.result).toMatchObject({ isError: true });
+    expect(await lastCall()).toMatchObject({ newValue: { tool: "update_newsletter_draft", ok: false } });
   });
 });
 

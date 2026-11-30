@@ -144,4 +144,9 @@ export const noPiiTables = [
   "integration_calls",
   "support_requests",
   "monthly_reports",
+  // The Claude connector: client names, token hashes and a staff user id. A grant goes with its
+  // user (`on delete cascade`), so erasing a person who has a staff account removes it too.
+  "oauth_clients",
+  "oauth_grants",
+  "oauth_tokens",
 ];

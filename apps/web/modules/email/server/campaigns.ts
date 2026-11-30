@@ -489,6 +489,55 @@ export async function loadCampaignDetail(db: DbOrTx, campaignId: string): Promis
   };
 }
 
+/** A campaign's settings without a recipient, a staff id or template content (platform's Claude connector). */
+export type CampaignOverview = {
+  id: string;
+  name: string;
+  status: CampaignStatus;
+  purpose: MarketingPurpose;
+  template: { id: string; slug: string; name: string; status: string };
+  segment: { id: string; name: string } | null;
+  excludedSegments: { id: string; name: string }[];
+  scheduledAt: Date | null;
+  testSentAt: Date | null;
+  startedAt: Date | null;
+  finishedAt: Date | null;
+  stoppedAt: Date | null;
+  cancelledAt: Date | null;
+  pausedReason: string | null;
+  recipientsCount: number;
+  sentCount: number;
+};
+
+export async function loadCampaignOverview(db: DbOrTx, campaignId: string): Promise<CampaignOverview | null> {
+  const [row] = await db
+    .select({ c: campaigns, t: { id: emailTemplates.id, slug: emailTemplates.slug, name: emailTemplates.name, status: emailTemplates.status } })
+    .from(campaigns)
+    .innerJoin(emailTemplates, eq(emailTemplates.id, campaigns.templateId))
+    .where(eq(campaigns.id, campaignId));
+  if (!row) return null;
+  const { c, t } = row;
+  const named = async (id: string) => ({ id, name: (await getSegmentRef(db, id))?.name ?? id });
+  return {
+    id: c.id,
+    name: c.name,
+    status: c.status,
+    purpose: c.purpose,
+    template: t,
+    segment: c.segmentId ? await named(c.segmentId) : null,
+    excludedSegments: await Promise.all(c.excludeSegmentIds.map(named)),
+    scheduledAt: c.scheduledAt,
+    testSentAt: c.testSentAt,
+    startedAt: c.startedAt,
+    finishedAt: c.finishedAt,
+    stoppedAt: c.stoppedAt,
+    cancelledAt: c.cancelledAt,
+    pausedReason: c.pausedReason,
+    recipientsCount: c.recipientsCount,
+    sentCount: c.sentCount,
+  };
+}
+
 export type RecipientListRow = {
   id: string;
   personId: string;

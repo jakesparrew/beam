@@ -686,3 +686,59 @@ export async function loadTemplateVersion(db: DbOrTx, templateId: string, versio
   return row ?? null;
 }
 
+/** What a version says: its subject, preheader and blocks (or copy slots) per locale; no compiled HTML, no staff id. */
+export type TemplateVersionContent = {
+  version: number;
+  publishedAt: Date | null;
+  locales: Locale[];
+  subject: LocalizedText;
+  preheader: LocalizedText;
+  document: BlockDocument | null;
+  copy: Record<string, LocalizedText> | null;
+};
+
+export type TemplateContent = {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  kind: TemplateRow["kind"];
+  purpose: MarketingPurpose | null;
+  status: TemplateRow["status"];
+  isSystem: boolean;
+  /** The published version campaigns and automations send. */
+  current: TemplateVersionContent | null;
+  /** The unpublished working copy, when there is one. */
+  draft: TemplateVersionContent | null;
+};
+
+const versionContent = (v: VersionRow | null): TemplateVersionContent | null =>
+  v && {
+    version: v.version,
+    publishedAt: v.publishedAt,
+    locales: v.locales.filter((l): l is Locale => (LOCALES as readonly string[]).includes(l)),
+    subject: v.subject,
+    preheader: v.preheader,
+    document: v.document,
+    copy: v.copy,
+  };
+
+/** A template with the content of its current version and its draft (platform's Claude connector). */
+export async function loadTemplateContent(db: DbOrTx, templateId: string): Promise<TemplateContent | null> {
+  const [t] = await db.select().from(emailTemplates).where(eq(emailTemplates.id, templateId));
+  if (!t) return null;
+  const [draft, current] = await Promise.all([draftVersionOf(db, t.id), versionById(db, t.currentVersionId)]);
+  return {
+    id: t.id,
+    slug: t.slug,
+    name: t.name,
+    description: t.description,
+    kind: t.kind,
+    purpose: t.purpose ?? null,
+    status: t.status,
+    isSystem: t.isSystem,
+    current: versionContent(current),
+    draft: versionContent(draft),
+  };
+}
+

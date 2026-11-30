@@ -213,7 +213,8 @@
       "assistant": "AI assistant",
       "email_templates": "Email templates",
       "bookings": "Bookings",
-      "orders": "Orders & payments"
+      "orders": "Orders & payments",
+      "connections": "Claude connector"
     },
     "report": {
       "title": "Report a problem",
@@ -546,7 +547,8 @@
           "platform_support_register": "Every problem reported by the team.",
           "ai": "Monthly budget, daily cap, model prices and sensitive processing.",
           "assistant": "Roles, models, spend caps and visitor limits of the assistant.",
-          "ads": "The ad accounts whose figures are pulled every day."
+          "ads": "The ad accounts whose figures are pulled every day.",
+          "platform_connections": "Who connected Claude to BEAM, and disconnecting."
         }
       }
     },
@@ -1064,6 +1066,43 @@
       "enter_hint": "or press Enter ↵",
       "yes": "Yes",
       "no": "No"
+    },
+    "connector": {
+      "title": "Claude connector",
+      "intro": "Connect Claude to BEAM to read and prepare newsletters. Claude works as the staff member who connects it and can never send anything.",
+      "own_intro": "Connect Claude to BEAM to read and prepare newsletters as you. Claude can never send anything.",
+      "url_label": "Connector address",
+      "copy": "Copy",
+      "copied": "Copied",
+      "steps_title": "Add BEAM in Claude",
+      "step_1": "In Claude, open Connectors and choose “Add custom connector”. On a Team or Enterprise plan an owner of the Claude organisation does this once for everyone.",
+      "step_2": "Name it BEAM, paste the connector address and leave the other settings as they are.",
+      "step_3": "Choose Connect, sign in with your BEAM login and choose Allow.",
+      "claude_code": "In Claude Code, run this command and then type /mcp to sign in:",
+      "connections_title": "Connections",
+      "connections_all_intro": "Every app a staff member connected. Disconnecting ends its access at once.",
+      "col_client": "App",
+      "col_user": "Staff member",
+      "col_connected": "Connected",
+      "col_last_used": "Last used",
+      "never_used": "Not used yet",
+      "revoke": "Disconnect",
+      "empty": "Nothing is connected.",
+      "consent_title": "Connect {client} to BEAM?",
+      "consent_intro": "{client} asks to work in BEAM as you, {name}.",
+      "consent_can": "It can read segments, campaigns and email templates, and prepare newsletters.",
+      "consent_cannot": "It cannot send or schedule anything, and it gets no customer data: only counts and content.",
+      "consent_redirect": "After your choice you go back to {host}. Only continue if you started this yourself in Claude.",
+      "consent_loopback": "This app runs on your own computer.",
+      "consent_revoke_hint": "You can disconnect at any time under My account.",
+      "allow": "Allow",
+      "deny": "Deny",
+      "working": "One moment…",
+      "failed": "That did not work. Close this window and start again from Claude.",
+      "error_title": "This connection cannot be made",
+      "error_unknown_client": "BEAM does not know this app. Remove the connector in Claude and add it again.",
+      "error_invalid_redirect_uri": "The app asked to return to an address it did not register. Nothing was connected.",
+      "error_no_permission": "Your BEAM role cannot use the Claude connector. Ask an owner for access to email."
     }
   }
 }

@@ -1,10 +1,12 @@
 import { LOCALES, URL_SEGMENT, formatDateTime } from "@beam/core/i18n";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@beam/ui";
-import { getSession, readMfaSecrets, requireStaff, unusedCodeCount } from "@/lib/auth";
+import { getSession, hasPermission, readMfaSecrets, requireStaff, unusedCodeCount } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
 import { messageTemplate, mfaSetupLabels, passwordLabels, translator } from "@/lib/i18n";
 import { PASSWORD_RULES } from "@/lib/password";
-import { listSessions } from "@/modules/platform/queries";
+import { CONNECT_PERMISSION, mcpEnabled, mcpResource } from "@/modules/platform/oauth/server";
+import { listConnections, listSessions } from "@/modules/platform/queries";
+import { ConnectionsTable, ConnectorSetup } from "@/modules/platform/ui/connections-panel";
 import { ProfileForm, RevokeSessionButton, SignOutButton, SignOutOthersButton } from "@/modules/platform/ui/login-form";
 import { RegenerateCodesForm } from "@/modules/platform/ui/mfa-setup";
 import { SetPasswordForm } from "@/modules/platform/ui/password-strength";
@@ -18,6 +20,9 @@ export default async function AccountPage() {
   const db = await getAppDb();
   const sessions = await listSessions(db, actor.userId);
   const codesLeft = unusedCodeCount((await readMfaSecrets(db, actor.userId)).codes);
+  // The Claude connector (flag `ff_platform_mcp_connector`): one's own connections, and how to connect.
+  const connections = (await mcpEnabled()) ? await listConnections(db, { userId: actor.userId }) : null;
+  const canConnect = hasPermission(actor, CONNECT_PERMISSION);
 
   return (
     <div className="grid max-w-3xl gap-10">
@@ -94,6 +99,17 @@ export default async function AccountPage() {
         <SignOutOthersButton label={tr("platform.account.sign_out_others")} done={messageTemplate(locale, "platform.account.signed_out_others")} />
         <SignOutButton label={tr("platform.shell.sign_out")} variant="default" />
       </section>
+
+      {connections && (canConnect || connections.length > 0) ? (
+        <section aria-labelledby="connector-title" className="grid gap-4">
+          <h2 id="connector-title" className="text-lg font-semibold">
+            {tr("platform.connector.title")}
+          </h2>
+          <p className="text-sm text-muted-foreground">{tr("platform.connector.own_intro")}</p>
+          {canConnect ? <ConnectorSetup tr={tr} url={mcpResource()} /> : null}
+          <ConnectionsTable tr={tr} locale={locale} rows={connections} />
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -53,6 +53,36 @@ export async function listSessions(tx: DbOrTx, userId: string) {
     .orderBy(desc(authSessions.lastSeenAt));
 }
 
+export type ConnectionRow = { grantId: string; clientName: string; redirectHost: string; userId: string; userName: string; connectedAt: Date; lastUsedAt: Date | null };
+
+/**
+ * Live connections of the Claude connector (a grant that is not revoked and still holds an
+ * unused, unexpired refresh token), newest first: of one staff member, or of everyone.
+ */
+export async function listConnections(tx: DbOrTx, input: { userId?: string } = {}): Promise<ConnectionRow[]> {
+  const rows = rowsOf<{ grant_id: string; client_name: string; redirect_uri: string; user_id: string; user_name: string; created_at: string | Date; last_used_at: string | Date | null }>(
+    await tx.execute(sql`
+      select g.id as grant_id, c.name as client_name, g.redirect_uri, u.id as user_id, coalesce(u.name, u.email) as user_name, g.created_at, g.last_used_at
+      from oauth_grants g
+      join oauth_clients c on c.id = g.client_id
+      join users u on u.id = g.user_id
+      where g.revoked_at is null
+        and exists (select 1 from oauth_tokens t where t.grant_id = g.id and t.kind = 'refresh' and t.used_at is null and t.expires_at > now())
+        ${input.userId ? sql`and g.user_id = ${input.userId}` : sql``}
+      order by g.created_at desc
+      limit 500`),
+  );
+  return rows.map((r) => ({
+    grantId: r.grant_id,
+    clientName: r.client_name,
+    redirectHost: new URL(r.redirect_uri).host,
+    userId: r.user_id,
+    userName: r.user_name,
+    connectedAt: new Date(r.created_at),
+    lastUsedAt: r.last_used_at ? new Date(r.last_used_at) : null,
+  }));
+}
+
 export function encodeCursor(row: { createdAt: Date; id: string }): string {
   return `${row.createdAt.toISOString()},${row.id}`;
 }

@@ -83,6 +83,7 @@ const FLAG_REGISTER: Record<string, string> = {
   ff_crm_pipeline: "crm", ff_crm_inbox: "crm", ff_crm_inbox_meta: "crm",
   ff_forms_portal_results: "forms",
   ff_ops_retention: "ops", ff_ops_marketing: "ops", ff_ops_ai: "ops",
+  ff_platform_mcp_connector: "platform",
   ff_webinar_portal: "webinar",
 };
 

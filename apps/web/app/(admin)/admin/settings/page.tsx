@@ -25,7 +25,7 @@ const GROUPS: { key: string; rows: Def[] }[] = [
   { key: "booking", rows: [{ nav: "booking.rules" }, { nav: "booking.templates" }, { nav: "booking.exceptions" }, { key: "credits" }, { key: "referrals" }] },
   { key: "billing", rows: [{ nav: "finance.settings" }, { key: "finance" }, { key: "commerce" }, { key: "payment_provider_by_channel" }] },
   { key: "email", rows: [{ key: "email_brand" }, { key: "email_footer" }, { key: "email_config" }, { key: "warmup_schedule" }, { key: "automation_rules" }, { key: "inbox" }] },
-  { key: "team", rows: [{ nav: "platform.users" }, { nav: "platform.roles" }] },
+  { key: "team", rows: [{ nav: "platform.users" }, { nav: "platform.roles" }, { nav: "platform.connections" }] },
   { key: "privacy", rows: [{ nav: "ops.privacy" }, { nav: "ops.retention_policies" }, { nav: "ops.dpia" }, { key: "retention_defaults" }, { nav: "ops.imports" }, { nav: "ops.exports" }] },
   {
     key: "technical",

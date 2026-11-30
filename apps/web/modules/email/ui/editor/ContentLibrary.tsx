@@ -134,7 +134,7 @@ export function ContentLibrary({ locale, labels, disabled, dragRef, onInsert, on
                 onDragEnd={() => {
                   dragRef.current = null;
                 }}
-                className="flex cursor-grab items-center gap-2 rounded-md border bg-card px-2 py-1.5 text-left select-none hover:border-ring hover:bg-accent/40 active:cursor-grabbing aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                className="flex cursor-grab items-center gap-2 rounded-md border bg-card px-2 py-1.5 text-left select-none hover:border-foreground/40 hover:bg-muted/60 active:cursor-grabbing aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
               >
                 <Thumb item={item} />
                 <span className="grid min-w-0">

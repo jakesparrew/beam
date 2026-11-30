@@ -64,7 +64,10 @@ describe("visual email canvas", () => {
   it("gives the selected block its toolbar and every place a +", () => {
     const out = render();
     expect(out.match(/data-testid="block-toolbar"/g)).toHaveLength(1);
-    for (const name of ["drag_handle", "move_up", "move_down", "duplicate", "remove"]) expect(out).toContain(`aria-label="${name}"`);
+    for (const name of ["move_up", "move_down", "duplicate", "remove"]) expect(out).toContain(`aria-label="${name}"`);
+    // Every block has its drag handle, selected or not.
+    expect(out.match(/data-testid="drag-handle"/g)).toHaveLength(6);
+    expect(out.match(/aria-label="drag_handle"/g)).toHaveLength(6);
     // The button is neither first nor last: it can move both ways.
     expect(out).not.toMatch(/aria-label="move_(up|down)"[^>]*disabled/);
     // Four top-level blocks and the end, and in each column a block and its end.

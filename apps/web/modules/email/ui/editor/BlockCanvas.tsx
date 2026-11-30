@@ -168,7 +168,7 @@ function InsertMenu({ at, ctx, className }: { at: Place; ctx: Ctx; className?: s
           aria-label={lab(labels, "add_here")}
           title={lab(labels, "add_here")}
           data-testid="insert-here"
-          className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border bg-card font-sans text-foreground shadow-xs transition-opacity hover:border-ring focus-visible:outline-2 focus-visible:outline-ring", className)}
+          className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border bg-card font-sans text-foreground shadow-xs transition-opacity hover:border-foreground/50 focus-visible:outline-2 focus-visible:outline-ring", className)}
         >
           <Icon name="plus" className="size-3" />
         </button>
@@ -266,7 +266,7 @@ function moveTargets(ctx: Ctx, block: Block, at: Place): { key: ListKey; size: n
     });
 }
 
-function Toolbar({ block, at, ctx, onDragStart }: { block: Block; at: Place; ctx: Ctx; onDragStart: (e: DragEvent<HTMLElement>) => void }) {
+function Toolbar({ block, at, ctx }: { block: Block; at: Place; ctx: Ctx }) {
   const { labels, blocks, onChange } = ctx;
   const targets = moveTargets(ctx, block, at);
   const tool = (icon: "up" | "down" | "copy" | "trash", label: string, run: () => void, off = false) => (
@@ -282,17 +282,6 @@ function Toolbar({ block, at, ctx, onDragStart }: { block: Block; at: Place; ctx
       data-testid="block-toolbar"
       onClick={(e) => e.stopPropagation()}
     >
-      <span
-        role="img"
-        aria-label={lab(labels, "drag_handle")}
-        title={lab(labels, "drag_handle")}
-        draggable
-        onDragStart={onDragStart}
-        data-testid="drag-handle"
-        className="flex h-7 w-6 cursor-grab items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground active:cursor-grabbing"
-      >
-        <Icon name="grip" />
-      </span>
       {tool("up", "move_up", () => onChange(moveBlock(blocks, block.id, -1)), !canMove(blocks, block.id, -1))}
       {tool("down", "move_down", () => onChange(moveBlock(blocks, block.id, 1)), !canMove(blocks, block.id, 1))}
       {targets.length ? (
@@ -441,6 +430,8 @@ function BlockView({ block, at, ctx }: { block: Block; at: Place; ctx: Ctx }) {
   // Blocks without text of their own can be dragged by their body; the others by the handle.
   const bodyDrag = !disabled && (block.type === "image" || block.type === "divider" || block.type === "spacer");
   const name = summary(block, ctx);
+  /** Hovered or selected: the toolbar shows and the handle stands out. */
+  const active = !disabled && (selected || ctx.hoverId === block.id);
 
   useEffect(() => {
     if (focusId !== block.id) return;
@@ -497,13 +488,14 @@ function BlockView({ block, at, ctx }: { block: Block; at: Place; ctx: Ctx }) {
       onKeyDown={onKeyDown}
       className={cn(
         "relative rounded-xs -outline-offset-1",
-        selected ? "outline-2 outline-ring" : ctx.hoverId === block.id && !disabled ? "outline-1 outline-ring/70 outline-dashed" : "",
+        // Gold is for the selection; a hovered block gets a neutral dashed line.
+        selected ? "outline-2 outline-ring" : active ? "outline-1 outline-foreground/35 outline-dashed" : "",
         bodyDrag && "cursor-grab active:cursor-grabbing",
       )}
     >
       {container ? (
         <>
-          <div className="flex items-center gap-2 px-3 pt-2 pb-1 font-sans text-xs" style={{ color: PAPER.muted }}>
+          <div className="flex items-center gap-2 pt-2 pr-3 pb-1 pl-8 font-sans text-xs" style={{ color: PAPER.muted }}>
             <Badge variant="secondary">{lab(labels, `type_${block.type}`)}</Badge>
             {name}
           </div>
@@ -532,11 +524,31 @@ function BlockView({ block, at, ctx }: { block: Block; at: Place; ctx: Ctx }) {
         </div>
       )}
       {ctx.warnedIds.has(block.id) ? (
-        <Badge variant="destructive" className="absolute top-1 left-1 font-sans">
+        <Badge variant="destructive" className="absolute top-1 right-1 font-sans">
           {lab(labels, "warning")}
         </Badge>
       ) : null}
-      {!disabled && (selected || ctx.hoverId === block.id) ? <Toolbar block={block} at={at} ctx={ctx} onDragStart={startDrag} /> : null}
+      {disabled ? null : (
+        // The drag handle, in the block's left margin: always there, faint until the block is hovered or selected.
+        <span
+          role="img"
+          aria-label={lab(labels, "drag_handle")}
+          title={lab(labels, "drag_handle")}
+          draggable
+          onDragStart={startDrag}
+          onClick={(e) => e.stopPropagation()}
+          data-testid="drag-handle"
+          className={cn(
+            "absolute left-1.5 flex h-6 w-5 cursor-grab items-center justify-center rounded-sm border bg-card font-sans text-foreground shadow-xs transition-opacity hover:opacity-100 active:cursor-grabbing",
+            // Beside the first line of a block; in the middle of a thin one.
+            block.type === "divider" || block.type === "spacer" ? "top-1/2 -translate-y-1/2" : "top-2",
+            active ? "opacity-100" : "border-transparent bg-transparent opacity-35 shadow-none",
+          )}
+        >
+          <Icon name="grip" />
+        </span>
+      )}
+      {active ? <Toolbar block={block} at={at} ctx={ctx} /> : null}
     </div>
   );
 }

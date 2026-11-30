@@ -71,7 +71,7 @@ export function BlockPalette({ onAdd, types = PALETTE_TYPES, labels, disabled, c
           onDragEnd={() => {
             if (dragRef) dragRef.current = null;
           }}
-          className="flex cursor-grab items-center gap-2 rounded-md border bg-card px-2.5 py-1.5 text-sm select-none hover:border-ring hover:bg-accent/40 active:cursor-grabbing aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          className="flex cursor-grab items-center gap-2 rounded-md border bg-card px-2.5 py-1.5 text-sm select-none hover:border-foreground/40 hover:bg-muted/60 active:cursor-grabbing aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
         >
           <Icon name="grip" className="shrink-0 text-muted-foreground" />
           <span className="truncate">{lab(labels, `type_${type}`)}</span>

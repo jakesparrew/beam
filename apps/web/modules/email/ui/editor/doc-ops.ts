@@ -8,8 +8,9 @@
  * operation: a column holds leaf blocks only and a dynamic branch holds no `dynamic` block; an
  * operation that would break them returns the list it was given.
  *
- * Also the undo history of the editor: a past, a present and a future, where quick changes with
- * the same tag (typing in one field) fold into one step.
+ * Also the undo history of the editor (a past, a present and a future, where quick changes with
+ * the same tag, typing in one field, fold into one step) and the editor's state: the history of
+ * the whole draft, the open language, the selected block. Nothing here touches the DOM or React.
  */
 import { BLOCK_TYPES, newBlockId, type Block, type BlockDocument, type BlockType, type LeafBlock } from "@beam/core/email";
 import type { Locale, LocalizedText } from "@beam/core/i18n";

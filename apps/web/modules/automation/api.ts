@@ -209,6 +209,8 @@ export type AutomationSummary = {
   category: string;
   currentVersion: number | null;
   activeEnrolments: number;
+  /** Enrolments ever made: active, completed and exited. */
+  enrolments: number;
 };
 
 /** Every automation (archived ones included), in the list screen's order. */
@@ -226,10 +228,11 @@ export async function listAutomationSummaries(db: DbOrTx, input: { status?: Auto
     category: r.category,
     currentVersion: r.currentVersion,
     activeEnrolments: r.activeCount,
+    enrolments: r.activeCount + r.completedCount + r.exitedCount,
   }));
 }
 
-export type AutomationOverview = Omit<AutomationSummary, "group" | "category" | "currentVersion" | "activeEnrolments"> & {
+export type AutomationOverview = Omit<AutomationSummary, "group" | "category" | "currentVersion" | "activeEnrolments" | "enrolments"> & {
   description: string | null;
   priority: number;
   group: { key: string; name: string; isExclusive: boolean };

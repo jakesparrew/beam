@@ -8,9 +8,16 @@ import { NotFoundError } from "@/lib/ctx";
 import { getAutomationOverview, listAutomationSummaries } from "@/modules/automation/api";
 import { getTemplateRefs } from "@/modules/email/api";
 import { defineTool, type McpTool } from "./registry";
-import { beamLink, page, paged, withoutPersonIds } from "./shared";
+import { beamLink, page, paged, SMALL_AUDIENCE, withoutPersonIds } from "./shared";
 
 const STATUSES = ["draft", "active", "paused", "archived"] as const;
+
+/**
+ * An automation's audience is defined by its trigger, a rule: under `SMALL_AUDIENCE` enrolments
+ * ever made its counts would describe single people, so none are given.
+ * ponytail: counts enrolments, not people; a person who re-entered counts twice.
+ */
+const SMALL_NOTE = `Fewer than ${SMALL_AUDIENCE} people ever entered this automation (possibly none): BEAM gives no counts for it here, so that an answer never describes one person; a staff member sees them in BEAM.`;
 
 /** A webhook step keeps its host: the path and query of the URL may hold a secret. */
 function withoutWebhookSecrets(definition: unknown): unknown {
@@ -31,7 +38,8 @@ export const automationTools: readonly McpTool[] = [
     name: "list_automations",
     title: "List automations",
     description:
-      "The automated journeys of BEAM (welcome series, reminders, win-back, ...): id, name, status (draft, active, paused, archived), whether it is marketing and for which purpose, its group, its kind of trigger and how many people are in it now. " +
+      "The automated journeys of BEAM (welcome series, reminders, win-back, ...): id, name, status (draft, active, paused, archived), whether it is marketing and for which purpose, its group, its kind of trigger and how many people are in it now " +
+      `(not given while fewer than ${SMALL_AUDIENCE} people ever entered it). ` +
       "Filter by status or search by name. Use get_automation for the trigger, steps and templates of one. Read only: automations are built and switched on by a staff member in BEAM.",
     input: z.strictObject({
       status: z.enum(STATUSES).optional(),
@@ -42,7 +50,12 @@ export const automationTools: readonly McpTool[] = [
     access: "read",
     run: async (ctx, input) => {
       const list = paged(await listAutomationSummaries(ctx.tx, { status: input.status, q: input.q }), input.page);
-      return { total: list.total, page: list.page, pageSize: list.pageSize, automations: list.items };
+      return {
+        total: list.total,
+        page: list.page,
+        pageSize: list.pageSize,
+        automations: list.items.map(({ enrolments, activeEnrolments, ...a }) => ({ ...a, ...(enrolments < SMALL_AUDIENCE ? { activeEnrolments: null, smallAudience: true } : { activeEnrolments }) })),
+      };
     },
   }),
 
@@ -51,7 +64,7 @@ export const automationTools: readonly McpTool[] = [
     title: "Get an automation",
     description:
       "One automation: status, trigger, audience, exit rules and steps (the published definition that runs, else the draft), the email steps with the template each one sends (id, name, status; read or change its content with get_template and update_newsletter_draft), and counts of enrolments and of mails sent in the last 7 days. " +
-      "Use it to answer what a journey does or to prepare the emails it needs. Counts only, never who is enrolled. Read only: it cannot change, activate or pause an automation.",
+      `Use it to answer what a journey does or to prepare the emails it needs. Counts only, never who is enrolled, and none while fewer than ${SMALL_AUDIENCE} people ever entered it. Read only: it cannot change, activate or pause an automation.`,
     input: z.strictObject({ automationId: z.uuid().describe("An automation id from list_automations.") }),
     permissions: ["automations.write", "reports.read"],
     access: "read",
@@ -59,8 +72,10 @@ export const automationTools: readonly McpTool[] = [
       const automation = await getAutomationOverview(ctx.tx, input.automationId);
       if (!automation) throw new NotFoundError();
       const templates = new Map((await getTemplateRefs(ctx.tx, automation.emailSteps.map((s) => s.template))).map((t) => [t.slug, t]));
+      const s = automation.stats;
       return {
         ...automation,
+        stats: s.activeCount + s.completedCount + s.exitedCount < SMALL_AUDIENCE ? { smallAudience: true, lastRunAt: s.lastRunAt, note: SMALL_NOTE } : s,
         definition: withoutPersonIds(withoutWebhookSecrets(automation.definition)),
         emailSteps: automation.emailSteps.map((s) => {
           const t = templates.get(s.template);

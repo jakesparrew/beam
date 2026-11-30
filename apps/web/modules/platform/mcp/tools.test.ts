@@ -256,9 +256,22 @@ describe("the first tools", () => {
       excludedSegments: [{ id: seeded.excludedId, name: "Already members" }],
       recipientsCount: 3,
     });
-    expect(Object.keys(sent.report as object).sort()).toEqual(["bounces", "clicks", "complaints", "delivered", "opens", "recipients", "sent", "unsubscribes"]);
-    for (const value of Object.values(sent.report as object)) expect(typeof value).toBe("number");
+    // Three recipients: what they did would describe single people, so the report is their number only, and the list gives no rates.
+    expect(sent.report).toMatchObject({ smallAudience: true });
+    expect(Object.keys(sent.report as object).sort()).toEqual(["note", "recipients", "smallAudience"]);
+    expect(row).toMatchObject({ openRate: null, clickRate: null });
     expectNoPerson("get_campaign", sent);
+
+    // From five recipients on, every total.
+    const snapshot = { recipients: 12, sent: 12, delivered: 11, unique_opens: 6, unique_clicks: 2, unsubscribed: 1, open_rate: 0.5, click_rate: 0.2 };
+    const big = await campaignRow(h.db, { templateId: seeded.templateId, createdByUserId: identity.user.id, status: "sent", startedAt: new Date(), finishedAt: new Date(), recipientsCount: 12, sentCount: 12, statsSnapshot: snapshot });
+    const full = await run("get_campaign", { campaignId: big.id });
+    expect(Object.keys(full.report as object).sort()).toEqual(["bounces", "clicks", "complaints", "delivered", "opens", "recipients", "sent", "unsubscribes"]);
+    for (const value of Object.values(full.report as object)) expect(typeof value).toBe("number");
+    expect(full.report).toMatchObject({ recipients: 12, delivered: 11, opens: 6, clicks: 2, unsubscribes: 1 });
+    const listed = ((await run("list_campaigns", { status: "sent" })).campaigns as Record<string, unknown>[]).find((x) => x.id === big.id);
+    expect(typeof listed!.openRate).toBe("number");
+    expectNoPerson("get_campaign (report)", [full, listed]);
 
     const draft = await run("get_campaign", { campaignId: seeded.draftCampaignId });
     expect(draft).toMatchObject({ status: "draft", report: null });

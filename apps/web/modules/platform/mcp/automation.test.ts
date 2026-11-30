@@ -28,6 +28,7 @@ let me: Awaited<ReturnType<typeof connectStaff>>;
 let needles: string[] = [];
 const id: Record<string, string> = {};
 let templateSlug = "";
+let enrol: (personId: string) => Promise<unknown>;
 const t = toolRunner(
   () => h.db,
   () => me.identity,
@@ -60,7 +61,8 @@ beforeAll(async () => {
   };
   const a = await makeAutomation(h.db, { slug: "mcp-welcome", group, definition: welcome });
   id.welcome = a.id;
-  await h.db.insert(automationEnrolments).values({ automationId: a.id, automationVersionId: a.versionId!, personId: person.id, groupId: a.groupId, source: "staff", nextStepKey: "hello", nextStepAt: new Date() });
+  enrol = (personId) => h.db.insert(automationEnrolments).values({ automationId: a.id, automationVersionId: a.versionId!, personId, groupId: a.groupId, source: "staff", nextStepKey: "hello", nextStepAt: new Date() });
+  await enrol(person.id);
   id.paused = (await makeAutomation(h.db, { slug: "mcp-paused", group, status: "paused", isMarketing: false })).id;
   id.draft = (await makeAutomation(h.db, { slug: "mcp-draft-only", group, unpublished: true, draftDefinition: def({ trigger: { manual: true } }) })).id;
 }, 120_000);
@@ -103,9 +105,11 @@ describe("list_automations", () => {
       group: "Welcome journeys",
       category: "bookings",
       currentVersion: 1,
-      activeEnrolments: 1,
+      // One person is in it: fewer than five people ever entered, so no count.
+      activeEnrolments: null,
+      smallAudience: true,
     });
-    expect(rows.find((r) => r.id === id.draft)).toMatchObject({ status: "draft", currentVersion: null, activeEnrolments: 0 });
+    expect(rows.find((r) => r.id === id.draft)).toMatchObject({ status: "draft", currentVersion: null, activeEnrolments: null, smallAudience: true });
     no("list_automations", data);
 
     expect(((await t.run("list_automations", { status: "paused" })).automations as { id: string }[]).map((r) => r.id)).toEqual([id.paused]);
@@ -126,7 +130,7 @@ describe("get_automation", () => {
       version: { number: 1 },
       hasUnpublishedDraft: false,
       definitionSource: "published",
-      stats: { activeCount: 1, completedCount: 0 },
+      stats: { smallAudience: true },
       link: `https://beam.test/admin/automations/${id.welcome}`,
     });
     const definition = data.definition as Definition & { trigger: { where: Record<string, unknown> } };
@@ -155,5 +159,24 @@ describe("get_automation", () => {
     expect(await t.refused("get_automation", { automationId: UNKNOWN })).toMatch(/^Not found/);
     expect(await t.refused("get_automation", { automationId: id.welcome, status: "paused" })).toMatch(/Invalid arguments/);
     expect(await h.db.select().from(automations)).toEqual(before);
+  });
+
+  it("gives no counts until five people entered, then all of them", async () => {
+    const one = await t.run("get_automation", { automationId: id.welcome });
+    expect(JSON.stringify(one.stats)).not.toMatch(/:\d/);
+    expect(String((one.stats as { note: string }).note)).toMatch(/Fewer than 5 people/);
+
+    for (const i of [1, 2, 3, 4]) {
+      const p = await makePerson(h.db, { email: `zzauto.more${i}@example.com` });
+      needles.push(p.id);
+      await enrol(p.id);
+    }
+
+    expect((await t.run("get_automation", { automationId: id.welcome })).stats).toMatchObject({ activeCount: 5, completedCount: 0, exitedCount: 0 });
+    const listed = ((await t.run("list_automations", { q: "mcp-welcome" })).automations as Record<string, unknown>[])[0];
+    expect(listed).toMatchObject({ id: id.welcome, activeEnrolments: 5 });
+    expect(listed).not.toHaveProperty("smallAudience");
+    expect(listed).not.toHaveProperty("enrolments");
+    no("automations (counted)", listed);
   });
 });

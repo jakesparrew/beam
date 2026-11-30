@@ -74,7 +74,7 @@ const WORKFLOW = [
 
 const LIMITS = [
   "Nothing can be sent, scheduled, published or cancelled through this connector. The only mail it causes is a test mail to the signed-in staff member's own address.",
-  `No tool returns a customer: results are counts, breakdowns and content. An audience of fewer than ${SMALL_AUDIENCE} people that a rule defines gets no counts.`,
+  `No tool returns a customer: results are counts, breakdowns and content. An audience of fewer than ${SMALL_AUDIENCE} people that a rule defines gets no counts, and no group that small (a campaign's recipients, an automation's people) gets a breakdown.`,
   "Every call runs with this staff member's permissions and is written to BEAM's audit trail.",
 ];
 
@@ -172,7 +172,7 @@ export const TOOLS: readonly McpTool[] = [
   defineTool({
     name: "list_campaigns",
     title: "List campaigns",
-    description: "Email campaigns, newest first: id, name, status, purpose, segment, schedule, recipient count and open and click rate. Filter by status or search by name. Never returns recipients.",
+    description: `Email campaigns, newest first: id, name, status, purpose, segment, schedule, recipient count and open and click rate (not given under ${SMALL_AUDIENCE} recipients). Filter by status or search by name. Never returns recipients.`,
     input: z.strictObject({
       status: z.enum(CAMPAIGN_STATUSES).optional(),
       q: z.string().trim().max(100).optional().describe("Part of the campaign name."),
@@ -196,8 +196,9 @@ export const TOOLS: readonly McpTool[] = [
           startedAt: c.startedAt,
           finishedAt: c.finishedAt,
           recipients: c.recipients,
-          openRate: c.openRate,
-          clickRate: c.clickRate,
+          // The rates of a handful of recipients say what single people did.
+          openRate: c.recipients < SMALL_AUDIENCE ? null : c.openRate,
+          clickRate: c.recipients < SMALL_AUDIENCE ? null : c.clickRate,
         })),
       };
     },
@@ -207,7 +208,8 @@ export const TOOLS: readonly McpTool[] = [
     name: "get_campaign",
     title: "Get a campaign",
     description:
-      "One campaign: status, template, audience (segment and excluded segments), schedule and, once sending has started, the report totals (recipients, sent, delivered, opens, clicks, bounces, complaints, unsubscribes). Read the template's content with get_template. Never returns recipients.",
+      "One campaign: status, template, audience (segment and excluded segments), schedule and, once sending has started, the report totals (recipients, sent, delivered, opens, clicks, bounces, complaints, unsubscribes). " +
+      `Under ${SMALL_AUDIENCE} recipients the report gives the recipient count only. Read the template's content with get_template. Never returns recipients.`,
     input: z.strictObject({ campaignId: z.uuid().describe("A campaign id from list_campaigns.") }),
     permissions: ["email.write", "reports.read"],
     access: "read",
@@ -217,18 +219,20 @@ export const TOOLS: readonly McpTool[] = [
       const [stats] = campaign.startedAt ? await getCampaignStats(ctx.tx, [campaign.id]) : [];
       return {
         ...campaign,
-        report: stats
-          ? {
-              recipients: stats.recipients,
-              sent: stats.sent,
-              delivered: stats.delivered,
-              opens: stats.opened,
-              clicks: stats.clicked,
-              bounces: stats.bounced,
-              complaints: stats.complained,
-              unsubscribes: stats.unsubscribed,
-            }
-          : null,
+        report: !stats
+          ? null
+          : stats.recipients < SMALL_AUDIENCE
+            ? { recipients: stats.recipients, smallAudience: true, note: `Fewer than ${SMALL_AUDIENCE} recipients: BEAM gives no report breakdown for a campaign this small, so that it never describes one person; a staff member sees it in BEAM.` }
+            : {
+                recipients: stats.recipients,
+                sent: stats.sent,
+                delivered: stats.delivered,
+                opens: stats.opened,
+                clicks: stats.clicked,
+                bounces: stats.bounced,
+                complaints: stats.complained,
+                unsubscribes: stats.unsubscribed,
+              },
       };
     },
   }),

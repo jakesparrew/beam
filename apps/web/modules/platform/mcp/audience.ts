@@ -166,7 +166,7 @@ export const audienceTools: readonly McpTool[] = [
     description:
       "How many people a segment or an unsaved rule matches and how many of them can be emailed. Give either 'segmentId' (a saved segment) or 'definition' (a rule to try before saving), optionally with segments to exclude and one marketing purpose. " +
       "Per purpose it returns the people matched after exclusions ('total'), those who can be emailed ('reachable', split by language) and those who cannot, by reason (no consent, withdrawn, suppressed, no email, restricted, erased). " +
-      `Counts only, never people. An audience of fewer than ${SMALL_AUDIENCE} people gets no counts at all, so a rule cannot be used to find out about one person. Changes nothing.`,
+      `Counts only, never people. An audience of fewer than ${SMALL_AUDIENCE} people that a rule or an exclusion shapes gets no counts at all, so a rule cannot be used to find out about one person. Changes nothing.`,
     input: z.strictObject({
       segmentId: z.uuid().optional().describe("A saved segment (id from list_segments). Give this or 'definition', not both."),
       definition: definition.optional(),

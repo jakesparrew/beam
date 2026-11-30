@@ -16,7 +16,7 @@ export function paged<T>(all: readonly T[], pageNo = 1): { total: number; page: 
   return { total: all.length, page: pageNo, pageSize: PAGE_SIZE, items: all.slice((pageNo - 1) * PAGE_SIZE, pageNo * PAGE_SIZE) };
 }
 
-export const NO_SENDING = "This connector reads and prepares. It can never send, schedule or publish; a staff member does that in BEAM.";
+export const NO_SENDING = "This connector reads and prepares. It can never send, schedule or publish anything that reaches customers; a staff member does that in BEAM.";
 
 /** Below this many members a count or a breakdown describes single people (security review). */
 export const SMALL_AUDIENCE = 5;

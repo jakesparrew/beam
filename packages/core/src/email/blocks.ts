@@ -5,9 +5,15 @@
  * block has a stable `id` (nanoid, 10 characters). Locales may differ in structure. Nesting:
  * `columns` may not contain `columns` or `dynamic`; `dynamic` may not contain `dynamic`. At most
  * 200 blocks per locale (nested blocks count) and 256 KB of JSON per document.
+ *
+ * The format grows by addition only, so `schemaVersion` stays 1 and every stored document keeps
+ * parsing: the optional document `theme` (`./theme`, only the fields that differ from BEAM's
+ * look) and the optional per-block `align`, `spaceAbove`, `spaceBelow` and `background`. A
+ * document without them is exactly a document from before they existed.
  */
 import { z } from "zod";
 import { LOCALES, type Locale } from "../i18n/locales";
+import { BLOCK_ALIGNS, BLOCK_SPACES, BUTTON_SHAPES, EMAIL_FONT_KEYS, HEX_COLOR_PATTERN, type BlockAlign, type BlockStyle, type EmailTheme } from "./theme";
 
 export const BLOCK_TYPES = [
   "heading",
@@ -47,40 +53,64 @@ export type PersonStatusCondition = { status: "lead" | "customer" | "member" };
 export type AssessmentCondition = { assessmentOutcome: { formSlug: string; outcomeKeys: string[] } };
 export type DynamicCondition = PersonStatusCondition | AssessmentCondition;
 
-export type HeadingBlock = { id: string; type: "heading"; level: 1 | 2 | 3; text: string };
+/** Where a heading, text, image or button sits in its column; absent means the type's own (text left, image and button centred). */
+type Aligned = { align?: BlockAlign };
+
+export type HeadingBlock = { id: string; type: "heading"; level: 1 | 2 | 3; text: string } & Aligned & BlockStyle;
 /** Limited Markdown: bold, italic, links, bullet and numbered lists. */
-export type TextBlock = { id: string; type: "text"; markdown: string };
+export type TextBlock = { id: string; type: "text"; markdown: string } & Aligned & BlockStyle;
 /** `alt` is required; decorative images use `alt: ""` explicitly. */
-export type ImageBlock = { id: string; type: "image"; fileId: string; alt: string; href?: string; width?: number };
-export type ButtonBlock = { id: string; type: "button"; label: string; href: string; style: "primary" | "secondary" };
-export type DividerBlock = { id: string; type: "divider" };
-export type SpacerBlock = { id: string; type: "spacer"; height: number };
-export type ProductBlock = { id: string; type: "product"; productId: string; showPrice: boolean; ctaLabel: string };
+export type ImageBlock = { id: string; type: "image"; fileId: string; alt: string; href?: string; width?: number } & Aligned & BlockStyle;
+export type ButtonBlock = { id: string; type: "button"; label: string; href: string; style: "primary" | "secondary" } & Aligned & BlockStyle;
+export type DividerBlock = { id: string; type: "divider" } & BlockStyle;
+/** A spacer is space itself: of the block options it takes the background only. */
+export type SpacerBlock = { id: string; type: "spacer"; height: number; background?: string };
+export type ProductBlock = { id: string; type: "product"; productId: string; showPrice: boolean; ctaLabel: string } & BlockStyle;
 /**
  * `showLeadWindow` (R2, email-P8): while a Lead Magnet session is in its lead window with no
  * general seat left, a recipient whose status is not `lead` sees "Opens for you on <date time>"
  * instead of the booking button (booking `getSessionCards().opensForCustomersAt`, scenario 3).
  * Absent means false.
  */
-export type EventBlock = { id: string; type: "event"; sessionId: string; ctaLabel: string; showLeadWindow?: boolean };
+export type EventBlock = { id: string; type: "event"; sessionId: string; ctaLabel: string; showLeadWindow?: boolean } & BlockStyle;
 /** R2 (email-P8): a webinar card (`webinar.getWebinarCards`): title, Brussels date and time, and a button to its landing page. */
-export type WebinarBlock = { id: string; type: "webinar"; webinarId: string; ctaLabel: string };
+export type WebinarBlock = { id: string; type: "webinar"; webinarId: string; ctaLabel: string } & BlockStyle;
 
 /** A block that holds no other blocks. */
 export type LeafBlock = HeadingBlock | TextBlock | ImageBlock | ButtonBlock | DividerBlock | SpacerBlock | ProductBlock | EventBlock | WebinarBlock;
 export type Column = { width: number; blocks: LeafBlock[] };
-export type ColumnsBlock = { id: string; type: "columns"; columns: Column[]; stackOnMobile: boolean };
+/** With a background and spacing, a `columns` block is the email's "section". */
+export type ColumnsBlock = { id: string; type: "columns"; columns: Column[]; stackOnMobile: boolean } & BlockStyle;
 export type DynamicVariant = { when: DynamicCondition; blocks: (LeafBlock | ColumnsBlock)[] };
 export type DynamicBlock = { id: string; type: "dynamic"; variants: DynamicVariant[]; fallback: (LeafBlock | ColumnsBlock)[] };
 
 export type Block = LeafBlock | ColumnsBlock | DynamicBlock;
-export type BlockDocument = { schemaVersion: 1; locales: Partial<Record<Locale, Block[]>> };
+export type BlockDocument = { schemaVersion: 1; theme?: Partial<EmailTheme>; locales: Partial<Record<Locale, Block[]>> };
 
 const blockId = z.string().regex(BLOCK_ID_PATTERN, "block id must be a 10-character nanoid");
 const href = z.string().regex(BUTTON_HREF_PATTERN, "href must be https or a token URL");
+const hex = z.string().regex(HEX_COLOR_PATTERN, "colour must be #rrggbb");
+const space = z.enum(BLOCK_SPACES);
+/** The optional look of a block (additive: a block without them is a block from before they existed). */
+const styled = { spaceAbove: space.optional(), spaceBelow: space.optional(), background: hex.optional() };
+const aligned = { align: z.enum(BLOCK_ALIGNS).optional() };
 
-export const HeadingBlockSchema = z.object({ id: blockId, type: z.literal("heading"), level: z.union([z.literal(1), z.literal(2), z.literal(3)]), text: z.string() }).strict();
-export const TextBlockSchema = z.object({ id: blockId, type: z.literal("text"), markdown: z.string() }).strict();
+export const EmailThemeSchema = z
+  .object({
+    pageBackground: hex.optional(),
+    contentBackground: hex.optional(),
+    text: hex.optional(),
+    heading: hex.optional(),
+    link: hex.optional(),
+    button: hex.optional(),
+    buttonText: hex.optional(),
+    buttonShape: z.enum(BUTTON_SHAPES).optional(),
+    font: z.enum(EMAIL_FONT_KEYS).optional(),
+  })
+  .strict();
+
+export const HeadingBlockSchema = z.object({ id: blockId, type: z.literal("heading"), level: z.union([z.literal(1), z.literal(2), z.literal(3)]), text: z.string(), ...aligned, ...styled }).strict();
+export const TextBlockSchema = z.object({ id: blockId, type: z.literal("text"), markdown: z.string(), ...aligned, ...styled }).strict();
 export const ImageBlockSchema = z
   .object({
     id: blockId,
@@ -89,20 +119,22 @@ export const ImageBlockSchema = z
     alt: z.string({ error: "image alt is required (use an empty string for decorative images)" }),
     href: href.optional(),
     width: z.number().int().min(100).max(600).optional(),
+    ...aligned,
+    ...styled,
   })
   .strict();
 export const ButtonBlockSchema = z
-  .object({ id: blockId, type: z.literal("button"), label: z.string(), href, style: z.enum(["primary", "secondary"]) })
+  .object({ id: blockId, type: z.literal("button"), label: z.string(), href, style: z.enum(["primary", "secondary"]), ...aligned, ...styled })
   .strict();
-export const DividerBlockSchema = z.object({ id: blockId, type: z.literal("divider") }).strict();
-export const SpacerBlockSchema = z.object({ id: blockId, type: z.literal("spacer"), height: z.number().int().min(8).max(64) }).strict();
+export const DividerBlockSchema = z.object({ id: blockId, type: z.literal("divider"), ...styled }).strict();
+export const SpacerBlockSchema = z.object({ id: blockId, type: z.literal("spacer"), height: z.number().int().min(8).max(64), background: hex.optional() }).strict();
 export const ProductBlockSchema = z
-  .object({ id: blockId, type: z.literal("product"), productId: z.string().uuid(), showPrice: z.boolean(), ctaLabel: z.string() })
+  .object({ id: blockId, type: z.literal("product"), productId: z.string().uuid(), showPrice: z.boolean(), ctaLabel: z.string(), ...styled })
   .strict();
 export const EventBlockSchema = z
-  .object({ id: blockId, type: z.literal("event"), sessionId: z.string().uuid(), ctaLabel: z.string(), showLeadWindow: z.boolean().optional() })
+  .object({ id: blockId, type: z.literal("event"), sessionId: z.string().uuid(), ctaLabel: z.string(), showLeadWindow: z.boolean().optional(), ...styled })
   .strict();
-export const WebinarBlockSchema = z.object({ id: blockId, type: z.literal("webinar"), webinarId: z.string().uuid(), ctaLabel: z.string() }).strict();
+export const WebinarBlockSchema = z.object({ id: blockId, type: z.literal("webinar"), webinarId: z.string().uuid(), ctaLabel: z.string(), ...styled }).strict();
 
 export const LeafBlockSchema = z.discriminatedUnion("type", [
   HeadingBlockSchema,
@@ -125,6 +157,7 @@ export const ColumnsBlockSchema = z
       .min(2)
       .max(3),
     stackOnMobile: z.boolean().default(true),
+    ...styled,
   })
   .strict()
   .refine((b) => b.columns.reduce((sum, c) => sum + c.width, 0) === 100, { message: "column widths must sum to 100", path: ["columns"] });
@@ -151,6 +184,7 @@ export const BlockSchema = z.union([LeafBlockSchema, ColumnsBlockSchema, Dynamic
 export const BlockDocumentSchema = z
   .object({
     schemaVersion: z.literal(1),
+    theme: EmailThemeSchema.optional(),
     locales: z
       .object({ "nl-BE": z.array(BlockSchema).optional(), "fr-BE": z.array(BlockSchema).optional(), en: z.array(BlockSchema).optional() })
       .strict(),

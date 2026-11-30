@@ -14,9 +14,9 @@
  *   or deletes it. Every change goes through `onChange`, so the editor can undo it.
  * - Product, event and webinar blocks draw the card of the item they point at.
  */
-import { Fragment, useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Badge, Button, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@beam/ui";
-import type { Block, BlockType, DynamicCondition } from "@beam/core/email";
+import { BUTTON_RADIUS, EMAIL_FONTS, resolveTheme, SPACE_SCALE, type Block, type BlockAlign, type BlockStyle, type BlockType, type DynamicCondition, type EmailTheme } from "@beam/core/email";
 import { formatDateTime, formatMoney, type Locale } from "@beam/core/i18n";
 import {
   allLists,
@@ -48,19 +48,38 @@ import { BEAM_DRAG, cardKey, dragType, lab, type ContentCards, type ContentKind,
 /** How the email looks on the canvas: the colours, font and button shape the compiled email uses. */
 export type Paper = { link: string; button: string; buttonText: string; buttonRadius: number; text: string; heading: string; background: string; surface: string; border: string; font: string };
 
-/** BEAM's email look, mirroring `BRAND` of `packages/email/src/layout/brand.ts` (the client cannot import that package). */
-export const DEFAULT_PAPER: Paper = {
-  link: "#8a5a14",
-  button: "#d1a64a",
-  buttonText: "#000000",
-  buttonRadius: 15,
-  text: "#111111",
-  heading: "#111111",
-  background: "#f4ead3",
-  surface: "#ffffff",
-  border: "#eadfc4",
-  font: "Poppins, 'Helvetica Neue', Helvetica, Arial, sans-serif",
-};
+/** The look of an email with `theme` (the document's overrides on BEAM's own look), as `themedBrand` of `@beam/email` gives the compiler. */
+export function paperOf(theme?: Partial<EmailTheme> | null): Paper {
+  const t = resolveTheme(theme);
+  return {
+    link: t.link,
+    button: t.button,
+    buttonText: t.buttonText,
+    buttonRadius: BUTTON_RADIUS[t.buttonShape],
+    text: t.text,
+    heading: t.heading,
+    background: t.pageBackground,
+    surface: t.contentBackground,
+    // `BRAND.border` (dividers): not part of the theme.
+    border: "#eadfc4",
+    font: EMAIL_FONTS[t.font],
+  };
+}
+
+/** BEAM's own email look. */
+export const DEFAULT_PAPER: Paper = paperOf();
+
+/** A block's own look as the compiled email shows it: space above and below, background, alignment (`look()` of `to-mjml.ts`). */
+function lookStyle(block: Block): CSSProperties {
+  if (block.type === "dynamic") return {};
+  const b: BlockStyle & { align?: BlockAlign } = block;
+  return {
+    ...(b.spaceAbove ? { paddingTop: SPACE_SCALE[b.spaceAbove] } : {}),
+    ...(b.spaceBelow ? { paddingBottom: SPACE_SCALE[b.spaceBelow] } : {}),
+    ...(b.background ? { background: b.background } : {}),
+    ...(b.align ? { textAlign: b.align } : {}),
+  };
+}
 
 /** The fixed frame of every BEAM email (`marketing-shell.ts`): the images the compiled email uses, served by this app. */
 const FRAME = { header: "#000000", logo: "/brand/email/logo-header.png", goldLine: "/brand/email/gold-line.png", footerLogo: "/brand/email/logo-footer-dark.png", footerText: "#5c5c5c" };
@@ -458,10 +477,17 @@ function Leaf({ block, selected, ctx }: { block: Block; selected: boolean; ctx: 
         </div>
       ) : (
         // eslint-disable-next-line @next/next/no-img-element -- an email image, shown as the email shows it
-        <img src={`/api/public/files/${block.fileId}`} alt={block.alt} draggable={false} className="mx-auto block h-auto max-w-full" style={{ width: block.width ?? 600 }} />
+        <img
+          src={`/api/public/files/${block.fileId}`}
+          alt={block.alt}
+          draggable={false}
+          className="block h-auto max-w-full"
+          // Centred unless the block says otherwise, as `mj-image` is.
+          style={{ width: block.width ?? 600, marginLeft: block.align === "left" ? 0 : "auto", marginRight: block.align === "right" ? 0 : "auto" }}
+        />
       );
     case "button":
-      return <Pill value={block.label} onChange={(label) => edit({ ...block, label }, "label")} primary={block.style === "primary"} ctx={ctx} />;
+      return <Pill value={block.label} onChange={(label) => edit({ ...block, label }, "label")} primary={block.style === "primary"} ctx={ctx} align={block.align ?? "center"} />;
     case "divider":
       return <div className="h-px" style={{ background: ctx.paper.border }} />;
     case "spacer":
@@ -552,7 +578,8 @@ function BlockView({ block, at, ctx }: { block: Block; at: Place; ctx: Ctx }) {
       )}
     >
       {container ? (
-        <>
+        // A section's background and spacing sit on the section itself.
+        <div style={lookStyle(block)} data-look="">
           <div className="flex items-center gap-2 pt-2 pr-3 pb-1 pl-8 font-sans text-xs" style={{ color: muted.color }}>
             <Badge variant="secondary">{lab(labels, `type_${block.type}`)}</Badge>
             {name}
@@ -575,9 +602,9 @@ function BlockView({ block, at, ctx }: { block: Block; at: Place; ctx: Ctx }) {
               </div>
             ))}
           </div>
-        </>
+        </div>
       ) : (
-        <div className={LEAF_PADDING[block.type] ?? "px-10 py-2"}>
+        <div className={LEAF_PADDING[block.type] ?? "px-10 py-2"} style={lookStyle(block)} data-look="">
           <Leaf block={block} selected={selected} ctx={ctx} />
         </div>
       )}

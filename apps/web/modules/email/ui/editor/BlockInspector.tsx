@@ -12,7 +12,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { Alert, AlertDescription, Button, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@beam/ui";
-import type { Block, BlockType, ColumnsBlock, DynamicBlock } from "@beam/core/email";
+import { resolveTheme, type Block, type BlockType, type ColumnsBlock, type DynamicBlock, type EmailTheme } from "@beam/core/email";
 import type { Locale } from "@beam/core/i18n";
 import { BlockPalette, LEAF_TYPES } from "./BlockPalette";
 import { ContentPicker } from "./ContentLibrary";
@@ -21,6 +21,7 @@ import { DynamicBlockEditor } from "./DynamicBlockEditor";
 import { BlockIcon } from "./icons";
 import { isRoundTripSafe } from "./markdown-doc";
 import { cardKey, lab, type ContentCards, type ContentItem, type ContentKind, type EditorLabels } from "./shared";
+import { BlockLook } from "./StylePanel";
 import { TokenPicker } from "./TokenPicker";
 
 /** Larger files are refused before upload (rule 22). */
@@ -43,6 +44,8 @@ export type BlockInspectorProps = {
   /** An item was picked: the canvas can draw its card at once. */
   onCard: (item: ContentItem) => void;
   disabled?: boolean;
+  /** The document's theme: the block's look is checked against its colours. */
+  theme?: Partial<EmailTheme> | null;
 };
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -145,7 +148,7 @@ function ColumnsEditor({ block, onChange, labels, disabled }: { block: ColumnsBl
   );
 }
 
-export function BlockInspector({ block, onChange, labels, mergeFields, warnings, uploadImage, locale, cards, onCard, disabled }: BlockInspectorProps) {
+export function BlockInspector({ block, onChange, labels, mergeFields, warnings, uploadImage, locale, cards, onCard, disabled, theme }: BlockInspectorProps) {
   /** The text block whose Markdown is open in the panel. */
   const [markdownOf, setMarkdownOf] = useState<string | null>(null);
   if (!block) return <p className="text-sm text-muted-foreground">{lab(labels, "inspector_empty")}</p>;
@@ -332,6 +335,7 @@ export function BlockInspector({ block, onChange, labels, mergeFields, warnings,
         </Alert>
       ) : null}
       {body}
+      <BlockLook block={block} onChange={onChange} theme={resolveTheme(theme)} labels={labels} disabled={disabled} />
     </div>
   );
 }

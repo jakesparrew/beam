@@ -50,10 +50,10 @@ import {
   TabsList,
   TabsTrigger,
 } from "@beam/ui";
-import { walkBlocks, type Block, type BlockDocument, type LocaleCompleteness } from "@beam/core/email";
+import { compactTheme, resolveTheme, walkBlocks, type Block, type BlockDocument, type LocaleCompleteness } from "@beam/core/email";
 import { LOCALES, type Locale, type LocalizedText } from "@beam/core/i18n";
 import { previewTemplate, publishTemplateVersion, renameTemplate, resolveEmailContent, saveTemplateDraft, sendTestEmail, updateCampaign, uploadImage } from "../../actions";
-import { BlockCanvas, type CanvasChange } from "./BlockCanvas";
+import { BlockCanvas, paperOf, type CanvasChange } from "./BlockCanvas";
 import { BlockInspector } from "./BlockInspector";
 import { BlockPalette } from "./BlockPalette";
 import { ContentLibrary } from "./ContentLibrary";
@@ -61,6 +61,7 @@ import { cloneWithNewIds, editorReducer, editorState, findBlock, insertBlock, ne
 import { Icon, type IconName } from "./icons";
 import { PreviewFrame, type PreviewData } from "./PreviewFrame";
 import { cardKey, lab, type ContentCards, type ContentItem, type DragPayload, type EditorLabels } from "./shared";
+import { ThemePanel } from "./StylePanel";
 import { TestSendDialog } from "./TestSendDialog";
 import { TokenPicker } from "./TokenPicker";
 
@@ -182,6 +183,9 @@ export function BlockEditor(props: BlockEditorProps) {
   const dragRef = useRef<DragPayload | null>(null);
 
   const blocks = doc.locales[locale] ?? NO_BLOCKS;
+  /** The email's look: the document's theme on BEAM's own, for the Style tab and for the canvas. */
+  const theme = useMemo(() => resolveTheme(doc.theme), [doc.theme]);
+  const paper = useMemo(() => paperOf(doc.theme), [doc.theme]);
   const selected = selectedId ? findBlock(blocks, selectedId) : null;
   const localeCards = cards[locale] ?? NO_CARDS;
   const disabled = conflict;
@@ -467,6 +471,17 @@ export function BlockEditor(props: BlockEditorProps) {
               <DropdownMenuItem className="min-[900px]:hidden" onSelect={() => { setPreviewOpen(true); void refreshPreview(); }}>
                 {lab(labels, "preview")}
               </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => {
+                  // The email's style, whatever the panel shows now: the tiles' side of it, on the Style tab.
+                  setTab("style");
+                  setTilesFor(selectedId);
+                  setPanelOpen(true);
+                }}
+                data-testid="open-style"
+              >
+                {lab(labels, "palette_style")}
+              </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link href={`/admin/templates/${templateId}/preview`}>{lab(labels, "preview_page")}</Link>
               </DropdownMenuItem>
@@ -580,6 +595,7 @@ export function BlockEditor(props: BlockEditorProps) {
             labels={labels}
             disabled={disabled}
             width={canvasWidth}
+            paper={paper}
             footerHtml={props.frame?.footerHtml[locale] ?? null}
             emptySlot={copySlot}
           />
@@ -614,6 +630,7 @@ export function BlockEditor(props: BlockEditorProps) {
                   cards={localeCards}
                   onCard={rememberCard}
                   disabled={disabled}
+                  theme={doc.theme}
                 />
               </div>
             </>
@@ -627,6 +644,9 @@ export function BlockEditor(props: BlockEditorProps) {
                   <TabsTrigger value="content" className={PILL_TAB} data-testid="palette-tab-content">
                     {lab(labels, "palette_content")}
                   </TabsTrigger>
+                  <TabsTrigger value="style" className={PILL_TAB} data-testid="palette-tab-style">
+                    {lab(labels, "palette_style")}
+                  </TabsTrigger>
                 </TabsList>
               </div>
               <TabsContent value="blocks" className="min-h-0 overflow-y-auto overscroll-contain p-4">
@@ -634,6 +654,9 @@ export function BlockEditor(props: BlockEditorProps) {
               </TabsContent>
               <TabsContent value="content" className="min-h-0 overflow-y-auto overscroll-contain p-4">
                 <ContentLibrary locale={locale} labels={labels} disabled={disabled} dragRef={dragRef} onSeen={rememberCard} onInsert={(item) => addAfterSelected(newContentBlock(item.kind, item.id, locale))} />
+              </TabsContent>
+              <TabsContent value="style" className="min-h-0 overflow-y-auto overscroll-contain p-4">
+                <ThemePanel theme={theme} labels={labels} disabled={disabled} onChange={(next, field) => dispatch({ type: "theme", theme: compactTheme(next), tag: `theme:${field}`, now: clock() })} />
               </TabsContent>
             </Tabs>
           )}

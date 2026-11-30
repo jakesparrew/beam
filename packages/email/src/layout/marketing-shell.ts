@@ -36,7 +36,7 @@ function footerLogo(): string {
 }
 
 export function marketingShell(input: MarketingShellInput): string {
-  const brand = input.brand ?? BRAND;
+  const brand: Brand = input.brand ?? BRAND;
   const title = input.title ? `<mj-title>${escapeKeepingTokens(input.title)}</mj-title>` : "";
   const preview = input.preheader ? `<mj-preview>${escapeKeepingTokens(input.preheader)}</mj-preview>` : "";
   return `<mjml lang="${input.locale}" dir="ltr">
@@ -45,7 +45,7 @@ ${title}
 ${preview}
 <mj-attributes>
 <mj-all font-family="${brand.font}" />
-<mj-button background-color="${brand.button}" color="${brand.buttonText}" border-radius="15px" font-weight="600" />
+<mj-button background-color="${brand.button}" color="${brand.buttonText}" border-radius="${brand.buttonRadius ?? 15}px" font-weight="600" />
 <mj-text color="${brand.text}" font-size="${brand.bodySize}px" line-height="1.5" />
 </mj-attributes>
 <mj-font name="Poppins" href="https://fonts.googleapis.com/css2?family=Lora:wght@600&family=Poppins:wght@400;500;600&display=swap" />

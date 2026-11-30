@@ -95,7 +95,8 @@ describe("building in place", () => {
     t.add("heading");
     t.add("text");
     expect(t.types()).toEqual(["heading", "text"]);
-    expect(within(screen.getByTestId("block-inspector")).getByRole("heading").textContent).toBe("type_text");
+    // The settings open under the block type's name (the first heading; "Look" follows).
+    expect(within(screen.getByTestId("block-inspector")).getAllByRole("heading")[0]!.textContent).toBe("type_text");
     // With the heading selected, the next block lands right after it.
     fireEvent.click(t.canvas.getByTestId("canvas-block-heading"));
     t.add("button");
@@ -308,5 +309,83 @@ describe("the full-screen builder", () => {
     fireEvent.click(screen.getByTestId("builder-next"));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/admin/campaigns/x?step=audience"));
     expect(actions.saveTemplateDraft).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("styling", () => {
+  const sheet = () => screen.getByTestId("email-sheet");
+  const paper = () => within(sheet()).getByRole("group", { name: "canvas" });
+  const savedDoc = () => (actions.saveTemplateDraft.mock.calls.at(-1)![0] as { document: BlockDocument }).document;
+  const field = (name: string) => within(screen.getByTestId("builder-panel").querySelector<HTMLElement>(`[data-color-field="${name}"]`)!);
+
+  it("styles the whole email from the Style tab: the canvas follows at once, only what differs from BEAM's look is stored, undo takes it back", async () => {
+    const t = open([{ id: "aaaaaaaaaa", type: "button", label: "Boek nu", href: "https://beam.be", style: "primary" }]);
+    fireEvent.mouseDown(screen.getByTestId("palette-tab-style"));
+    await screen.findByTestId("theme-panel");
+    // BEAM's own look to start with: sand page, white content, a gold button with 15 px corners.
+    expect(sheet().style.background).toBe("rgb(244, 234, 211)");
+    expect(paper().style.background).toBe("rgb(255, 255, 255)");
+    const pill = () => t.canvas.getByTestId("canvas-block-button").querySelector<HTMLElement>("span.inline-block")!;
+    expect(pill().style.borderRadius).toBe("15px");
+    expect(screen.queryByTestId("contrast-warning")).toBeNull();
+
+    // A brand swatch, a typed hex value, a button shape.
+    fireEvent.click(field("pageBackground").getByLabelText("swatch_navy #212842"));
+    expect(sheet().style.background).toBe("rgb(33, 40, 66)");
+    fireEvent.change(field("button").getByLabelText("color_hex"), { target: { value: "212842" } });
+    expect(pill().style.background).toBe("rgb(33, 40, 66)");
+    fireEvent.click(screen.getByTestId("theme-panel").querySelector('[data-button-shape="pill"]')!);
+    expect(pill().style.borderRadius).toBe("999px");
+    // Half a colour is not a colour yet: nothing changes until it is one.
+    fireEvent.change(field("text").getByLabelText("color_hex"), { target: { value: "#12" } });
+    expect(paper().style.color).toBe("rgb(17, 17, 17)");
+
+    // Black on navy, and the grey footer on a navy page: named plainly.
+    const warned = Array.from(screen.getByTestId("contrast-warning").querySelectorAll("[data-contrast-pair]")).map((el) => el.getAttribute("data-contrast-pair"));
+    expect(warned).toEqual(["button", "footer"]);
+    fireEvent.click(field("buttonText").getByLabelText("swatch_cream #fffaef"));
+    expect(Array.from(screen.getByTestId("contrast-warning").querySelectorAll("[data-contrast-pair]")).map((el) => el.getAttribute("data-contrast-pair"))).toEqual(["footer"]);
+
+    fireEvent.click(screen.getByTestId("save-draft"));
+    await waitFor(() => expect(actions.saveTemplateDraft).toHaveBeenCalledTimes(1));
+    expect(savedDoc().theme).toEqual({ pageBackground: "#212842", button: "#212842", buttonText: "#fffaef", buttonShape: "pill" });
+
+    // Undo covers the theme; back at BEAM's look the document carries no theme at all.
+    key(window, { key: "z", ctrlKey: true });
+    expect(pill().style.color).toBe("rgb(0, 0, 0)");
+    fireEvent.click(screen.getByTestId("theme-reset"));
+    expect(sheet().style.background).toBe("rgb(244, 234, 211)");
+    expect(pill().style.borderRadius).toBe("15px");
+    fireEvent.click(screen.getByTestId("save-draft"));
+    await waitFor(() => expect(actions.saveTemplateDraft).toHaveBeenCalledTimes(2));
+    expect("theme" in savedDoc()).toBe(false);
+  });
+
+  it("gives a block its own alignment, spacing and background, and says when its text is hard to read on it", () => {
+    const t = open([{ id: "aaaaaaaaaa", type: "heading", level: 2, text: "Hallo" }]);
+    const block = () => t.canvas.getByTestId("canvas-block-heading");
+    const look = () => block().querySelector<HTMLElement>("[data-look]")!;
+    fireEvent.click(block());
+    const settings = within(screen.getByTestId("block-look"));
+    expect(look().style.cssText).toBe("");
+
+    fireEvent.click(settings.getByLabelText("align_center"));
+    expect(look().style.textAlign).toBe("center");
+    fireEvent.click(screen.getByTestId("block-look").querySelector('[data-space="spaceAbove"] [data-space-value="l"]')!);
+    fireEvent.click(screen.getByTestId("block-look").querySelector('[data-space="spaceBelow"] [data-space-value="none"]')!);
+    expect([look().style.paddingTop, look().style.paddingBottom]).toEqual(["32px", "0px"]);
+    fireEvent.click(settings.getByLabelText("swatch_cream #fffaef"));
+    expect(look().style.background).toBe("rgb(255, 250, 239)");
+    expect(screen.queryByTestId("block-contrast-warning")).toBeNull();
+    // Black headings on navy do not read.
+    fireEvent.click(settings.getByLabelText("swatch_navy #212842"));
+    expect(screen.getByTestId("block-contrast-warning").textContent).toContain("contrast_block");
+
+    // Every option can go back to the block type's own: the block is then as it was.
+    fireEvent.click(settings.getByLabelText("align_center"));
+    fireEvent.click(screen.getByTestId("block-look").querySelector('[data-space="spaceAbove"] [data-space-value="auto"]')!);
+    fireEvent.click(screen.getByTestId("block-look").querySelector('[data-space="spaceBelow"] [data-space-value="auto"]')!);
+    fireEvent.click(screen.getByTestId("color-none-background"));
+    expect(look().style.cssText).toBe("");
   });
 });

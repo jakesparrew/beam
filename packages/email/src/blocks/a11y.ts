@@ -7,12 +7,14 @@
  * - `vague_link_text`: a button, link or card CTA (product, event, webinar) reading "click here", "hier", "ici", ...;
  * - `heading_order`: a heading more than one level below the previous one (h1 -> h3);
  * - `image_heavy`: images with fewer than 50 words of text in the locale;
- * - `low_contrast` and `small_text`: the brand fails 4.5:1 or body text is below 14 px;
+ * - `low_contrast` and `small_text`: the brand (with the document's theme) fails 4.5:1 for a
+ *   text-on-background pair, the text of a block fails it on that block's own background, or body
+ *   text is below 14 px;
  * - `missing_lang`: compiled HTML without `<html lang="<locale>">` (`checkHtmlAccessibility`).
  */
-import type { Block, BlockDocument, LeafBlock } from "@beam/core/email";
+import { walkBlocks, type Block, type BlockDocument, type LeafBlock } from "@beam/core/email";
 import type { Locale } from "@beam/core/i18n";
-import { BRAND, brandContrastReport, MIN_BODY_SIZE, type Brand } from "../layout/brand";
+import { BRAND, brandContrastReport, contrastRatio, MIN_BODY_SIZE, MIN_CONTRAST, type Brand } from "../layout/brand";
 import { countWords, markdownLinks, markdownToText } from "./markdown";
 
 export type WarningCode =
@@ -84,6 +86,18 @@ function flatten(blocks: readonly Block[]): LeafBlock[] {
   return out;
 }
 
+/** The background a block's text sits on when it is not the content background: its own, else that of the `columns` block around it. */
+function blockBackgrounds(blocks: readonly Block[]): Map<string, string> {
+  const out = new Map<string, string>();
+  walkBlocks(blocks, (b) => {
+    if (b.type === "dynamic") return;
+    if (b.type === "columns") {
+      for (const c of b.columns) for (const leaf of c.blocks) if (b.background && !leaf.background) out.set(leaf.id, b.background);
+    } else if (b.background) out.set(b.id, b.background);
+  });
+  return out;
+}
+
 /** The heading sequences a reader can see: the base path and each dynamic branch on its own. */
 function headingSequences(blocks: readonly Block[]): { id: string; level: number }[][] {
   const base: { id: string; level: number }[] = [];
@@ -106,8 +120,15 @@ export function checkAccessibility(doc: BlockDocument, locale: Locale, brand: Br
   const leaves = flatten(blocks);
   let images = 0;
   let words = 0;
+  const backgrounds = blockBackgrounds(blocks);
 
   for (const b of leaves) {
+    // Text on a block's own background (or its section's) must still read: 4.5:1 like the theme's pairs.
+    const background = backgrounds.get(b.id);
+    if (background && b.type !== "image" && b.type !== "button" && b.type !== "divider" && b.type !== "spacer") {
+      const ratio = contrastRatio(b.type === "heading" ? (brand.heading ?? brand.text) : brand.text, background);
+      if (ratio < MIN_CONTRAST) warnings.push({ code: "low_contrast", locale, blockId: b.id, detail: `block text on its background ${ratio.toFixed(2)}:1` });
+    }
     switch (b.type) {
       case "image": {
         images += 1;

@@ -12,7 +12,7 @@
  * the same tag, typing in one field, fold into one step) and the editor's state: the history of
  * the whole draft, the open language, the selected block. Nothing here touches the DOM or React.
  */
-import { BLOCK_TYPES, newBlockId, type Block, type BlockDocument, type BlockType, type LeafBlock } from "@beam/core/email";
+import { BLOCK_TYPES, newBlockId, type Block, type BlockDocument, type BlockType, type EmailTheme, type LeafBlock } from "@beam/core/email";
 import type { Locale, LocalizedText } from "@beam/core/i18n";
 
 export const ROOT = "root";
@@ -274,6 +274,8 @@ export type EditorState = {
 export type EditorAction =
   | { type: "text"; field: "subject" | "preheader"; value: string; now: number }
   | { type: "blocks"; blocks: readonly Block[]; tag?: string; select?: string | null; focus?: boolean; now: number }
+  /** The email's theme (only what differs from BEAM's look; undefined when nothing does). It belongs to the whole document, not to a language. */
+  | { type: "theme"; theme: Partial<EmailTheme> | undefined; tag?: string; now: number }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "locale"; locale: Locale }
@@ -296,6 +298,12 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       if (action.blocks === present.document.locales[locale]) return { ...state, selectedId, focusId };
       const next = { ...present, document: { ...present.document, locales: { ...present.document.locales, [locale]: [...action.blocks] } }, locale };
       return { history: pushHistory(history, next, { ...(action.tag ? { tag: action.tag } : {}), now: action.now }), locale, selectedId, focusId };
+    }
+    case "theme": {
+      if (JSON.stringify(action.theme ?? {}) === JSON.stringify(present.document.theme ?? {})) return state;
+      const { theme: _previous, ...rest } = present.document;
+      const next = { ...present, document: action.theme ? { ...rest, theme: action.theme } : rest, locale };
+      return { ...state, history: pushHistory(history, next, { tag: action.tag ?? "theme", now: action.now }) };
     }
     case "undo": {
       const next = undoHistory(history);

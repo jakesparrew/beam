@@ -89,10 +89,12 @@ export async function PayOrderScreen({
               </button>
               <p className="text-center text-xs leading-relaxed text-muted-foreground">{tr("site.bookFlow.pay.secureNote")}</p>
               <p className="text-center text-xs leading-relaxed text-muted-foreground">{tr("site.bookFlow.pay.methodOnStripe")}</p>
+              {/* Owner: the real marks instead of the names (activemerchant/payment_icons, MIT), in `public/brand/pay`. */}
               <ul className="flex flex-wrap justify-center gap-2" aria-label={tr("site.bookFlow.pay.methods")}>
-                {["Bancontact", "Visa", "Mastercard", "Apple Pay"].map((m) => (
-                  <li key={m} className="rounded-md border border-border bg-background px-2.5 py-1 text-xs font-semibold text-[#212842]/70">
-                    {m}
+                {PAY_MARKS.map((m) => (
+                  <li key={m.file}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- small static brand mark */}
+                    <img src={`/brand/pay/${m.file}.svg`} alt={m.name} width={48} height={30} className="h-[30px] w-12" />
                   </li>
                 ))}
               </ul>
@@ -104,6 +106,13 @@ export async function PayOrderScreen({
     </section>
   );
 }
+
+const PAY_MARKS = [
+  { file: "bancontact", name: "Bancontact" },
+  { file: "visa", name: "Visa" },
+  { file: "mastercard", name: "Mastercard" },
+  { file: "apple-pay", name: "Apple Pay" },
+] as const;
 
 function LockIcon() {
   return (

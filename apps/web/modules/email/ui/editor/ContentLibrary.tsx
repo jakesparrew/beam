@@ -15,7 +15,7 @@
  * 50 rows per group. Titles and dates are in the language of the open tab.
  */
 import { useCallback, useEffect, useState, type RefObject } from "react";
-import { Button, Combobox, Input, type ComboboxOption } from "@beam/ui";
+import { Button, cn, Combobox, Input, type ComboboxOption } from "@beam/ui";
 import { formatDateTime, formatMoney, type Locale } from "@beam/core/i18n";
 import { listEmailContent } from "../../actions";
 import { Icon } from "./icons";
@@ -31,8 +31,11 @@ export function contentFact(item: Pick<ContentItem, "kind" | "startsAt" | "price
   return item.kind === "webinar" ? lab(labels, "on_demand") : "";
 }
 
-/** The rows for `q` in `locale`, searched on the server 250 ms after the last keystroke; null while loading. */
-function useContent(locale: Locale, q: string, kind?: ContentKind): { rows: ContentItem[] | null; failed: boolean; retry: () => void } {
+/**
+ * The rows for `q` in `locale`, searched on the server 250 ms after the last keystroke. `rows` is
+ * null until the first answer and keeps the previous answer while the next one loads.
+ */
+function useContent(locale: Locale, q: string, kind?: ContentKind): { rows: ContentItem[] | null; loading: boolean; failed: boolean; retry: () => void } {
   const [state, setState] = useState<{ key: string; rows: ContentItem[] | null; failed: boolean }>({ key: "", rows: null, failed: false });
   const [attempt, setAttempt] = useState(0);
   const key = `${locale}|${kind ?? ""}|${q.trim()}|${attempt}`;
@@ -53,7 +56,7 @@ function useContent(locale: Locale, q: string, kind?: ContentKind): { rows: Cont
     };
   }, [locale, kind, q, key]);
   const current = state.key === key;
-  return { rows: current ? state.rows : null, failed: current && state.failed, retry: () => setAttempt((n) => n + 1) };
+  return { rows: state.rows, loading: !current, failed: current && state.failed, retry: () => setAttempt((n) => n + 1) };
 }
 
 function Thumb({ item }: { item: ContentItem }) {
@@ -76,7 +79,7 @@ export type ContentLibraryProps = {
 
 export function ContentLibrary({ locale, labels, disabled, dragRef, onInsert, onSeen }: ContentLibraryProps) {
   const [q, setQ] = useState("");
-  const { rows, failed, retry } = useContent(locale, q);
+  const { rows, loading, failed, retry } = useContent(locale, q);
   const groups = GROUPS.map((group) => ({ group, items: (rows ?? []).filter((r) => r.group === group) })).filter((g) => g.items.length);
   return (
     <div className="grid gap-2" data-testid="content-library">
@@ -86,7 +89,8 @@ export function ContentLibrary({ locale, labels, disabled, dragRef, onInsert, on
         <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={lab(labels, "content_search")} aria-label={lab(labels, "content_search")} maxLength={80} className="h-8 pl-8 text-sm" data-testid="content-search" />
       </div>
       <p className="text-xs text-muted-foreground">{lab(labels, "content_hint")}</p>
-      <div className="grid max-h-[32rem] content-start gap-3 overflow-y-auto pr-1" aria-busy={rows === null} aria-live="polite">
+      {/* While a search is under way the previous rows stay, dimmed: the list does not jump on every keystroke. */}
+      <div className={cn("grid max-h-[32rem] content-start gap-3 overflow-y-auto pr-1 transition-opacity", loading && rows !== null && "opacity-60")} aria-busy={loading} aria-live="polite">
         {rows === null ? <p className="text-xs text-muted-foreground">{lab(labels, "content_loading")}</p> : null}
         {failed ? (
           <div className="grid justify-items-start gap-1">
@@ -96,7 +100,7 @@ export function ContentLibrary({ locale, labels, disabled, dragRef, onInsert, on
             </Button>
           </div>
         ) : null}
-        {rows !== null && !failed && !groups.length ? <p className="text-xs text-muted-foreground">{lab(labels, q.trim() ? "content_no_match" : "content_empty")}</p> : null}
+        {rows !== null && !loading && !failed && !groups.length ? <p className="text-xs text-muted-foreground">{lab(labels, q.trim() ? "content_no_match" : "content_empty")}</p> : null}
         {groups.map(({ group, items }) => (
           <section key={group} className="grid gap-1" aria-label={lab(labels, `group_${group}`)}>
             <h3 className="sticky top-0 z-10 flex items-baseline justify-between bg-background py-0.5 text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase">

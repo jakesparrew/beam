@@ -9,7 +9,7 @@
  *
  * The editor has no undo of its own and takes no drops of blocks: both belong to the block editor.
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Node, type Editor } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -167,16 +167,23 @@ export function RichTextBlock({ markdown, onChange, active, labels, mergeFields,
   });
   /** The Markdown this editor last wrote: when it comes back as the value, the text is already there. */
   const written = useRef<string | null>(null);
+  // The same objects on every render: the editor is set up once, and later values arrive through the effects below.
+  const [content] = useState(() => markdownToDoc(markdown));
+  const name = lab(labels, "type_text");
+  const editorProps = useMemo(
+    () => ({
+      attributes: { class: cn("outline-none", RICH_TEXT_CLASS), role: "textbox", "aria-multiline": "true", "aria-label": name },
+      // A block, a palette entry or a library row dropped on the text belongs to the canvas.
+      handleDrop: (_view: unknown, event: DragEvent) => !!event.dataTransfer?.types.includes(BEAM_DRAG),
+    }),
+    [name],
+  );
   const editor = useEditor({
     immediatelyRender: false,
     editable: !disabled,
     extensions: RICH_TEXT_EXTENSIONS,
-    content: markdownToDoc(markdown),
-    editorProps: {
-      attributes: { class: cn("outline-none", RICH_TEXT_CLASS), role: "textbox", "aria-multiline": "true", "aria-label": lab(labels, "type_text") },
-      // A block, a palette entry or a library row dropped on the text belongs to the canvas.
-      handleDrop: (_view, event) => !!event.dataTransfer?.types.includes(BEAM_DRAG),
-    },
+    content,
+    editorProps,
     onUpdate: ({ editor: e }) => {
       const next = docToMarkdown(e.getJSON());
       // An empty new paragraph or list item changes the editor, not the Markdown.

@@ -155,6 +155,8 @@ export function BlockInspector({ block, onChange, labels, mergeFields, warnings,
   const picker = (kind: ContentKind, id: string, set: (id: string) => void) => (
     <Field label={lab(labels, `field_${kind}`)}>
       <ContentPicker
+        // A picker per block: the search of one block does not linger in the next.
+        key={block.id}
         kind={kind}
         value={id === PLACEHOLDER_ID ? null : id}
         chosen={id === PLACEHOLDER_ID ? null : cards[cardKey(kind, id)]}

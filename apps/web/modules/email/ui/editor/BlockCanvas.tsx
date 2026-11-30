@@ -396,7 +396,18 @@ function Leaf({ block, selected, ctx }: { block: Block; selected: boolean; ctx: 
           </div>
         );
       }
-      return <RichTextBlock markdown={block.markdown} onChange={(markdown) => edit({ ...block, markdown }, "markdown")} active={selected} labels={labels} mergeFields={ctx.mergeFields} disabled={disabled} fallback={fallback} />;
+      return (
+        <RichTextBlock
+          markdown={block.markdown}
+          // A new empty paragraph changes the editor but not the Markdown: not a change of the draft.
+          onChange={(markdown) => markdown !== block.markdown && edit({ ...block, markdown }, "markdown")}
+          active={selected}
+          labels={labels}
+          mergeFields={ctx.mergeFields}
+          disabled={disabled}
+          fallback={fallback}
+        />
+      );
     }
     case "image":
       return block.fileId === PLACEHOLDER_ID ? (

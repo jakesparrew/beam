@@ -128,8 +128,9 @@ export const config = {
   // extension" a token whose signature had only letters and digits skipped the proxy, so its
   // page went out without CSP or security headers.
   // The second entry lets the legacy WordPress files (`/wp-login.php`, `/nl/xmlrpc.php`, ...) reach the 410.
+  // `/.well-known/*` (the OAuth metadata of the Claude connector) is machine-read: no locale redirect.
   matcher: [
-    "/((?!api/|_next/|favicon\\.ico|sw\\.js|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|.*\\.(?:png|jpe?g|gif|svg|webp|avif|ico|css|js|mjs|map|txt|xml|json|woff2?|ttf|otf|pdf|webmanifest|mp4|webm|mp3|zip|csv)$).*)",
+    "/((?!api/|_next/|\\.well-known/|favicon\\.ico|sw\\.js|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|.*\\.(?:png|jpe?g|gif|svg|webp|avif|ico|css|js|mjs|map|txt|xml|json|woff2?|ttf|otf|pdf|webmanifest|mp4|webm|mp3|zip|csv)$).*)",
     "/((?:nl/|fr/|en/)?(?:wp-login\\.php|xmlrpc\\.php|wp-includes/.*|wp-admin/.*|wp-json/.*))",
   ],
 };

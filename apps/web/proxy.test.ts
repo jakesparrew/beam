@@ -139,6 +139,10 @@ describe("legacy WordPress paths answer 410 Gone (site-P2 request)", () => {
     expect(matches("/nl/over-ons")).toBe(true);
     expect(matches("/logo.png")).toBe(false);
     expect(matches("/api/health")).toBe(false);
+    // The OAuth metadata of the Claude connector is fetched by machines at fixed paths.
+    expect(matches("/.well-known/oauth-authorization-server")).toBe(false);
+    expect(matches("/.well-known/oauth-protected-resource/api/mcp")).toBe(false);
+    expect(matches("/admin/oauth/authorize")).toBe(true);
   });
 
   it("the matcher keeps signed-token pages whose last segment looks like an extension", async () => {

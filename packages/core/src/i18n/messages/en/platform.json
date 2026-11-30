@@ -72,7 +72,9 @@
       "go_live_incomplete": "The go-live gate is not complete. Imports and live operation stay blocked.",
       "open_go_live": "Open the go-live gate",
       "more": "More",
-      "website": "To the website"
+      "website": "To the website",
+      "search_label": "Search clients",
+      "search_placeholder": "Search clients…"
     },
     "permissions": {
       "settings_write": "Change platform and module settings",
@@ -183,6 +185,8 @@
       "reports": "Monthly reports",
       "my_support": "My reported problems",
       "with_badge": "{label} ({count})",
+      "group_business": "Clients & sales",
+      "group_growth": "Growth",
       "section_daily": "Daily",
       "section_account": "Account",
       "section_booking": "Bookings",

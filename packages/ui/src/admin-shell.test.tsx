@@ -165,6 +165,45 @@ describe("AdminShell", () => {
     expect(onReportProblem).toHaveBeenCalledTimes(1);
   });
 
+  it("groups entries under headings, keeps Settings and Help at the bottom, shows badges, the breadcrumb and the search", async () => {
+    const user = userEvent.setup();
+    renderShell({
+      currentPath: "/admin/tasks",
+      helpHref: "/admin/support",
+      labels: { ...labels, help: "Help" },
+      search: { action: "/admin/persons", label: "Search clients", placeholder: "Search…" },
+      nav: [
+        { key: "dash", label: "Dashboard", href: "/admin/dashboard", icon: "home", group: "Daily", items: [] },
+        {
+          key: "customers",
+          label: "Customers",
+          href: "/admin/persons",
+          icon: "users",
+          group: "Business",
+          items: [
+            { key: "crm.persons", href: "/admin/persons", label: "Persons" },
+            { key: "crm.tasks", href: "/admin/tasks", label: "Tasks", badge: 3 },
+          ],
+        },
+        { key: "settings", label: "Settings", href: "/admin/settings", icon: "settings", placement: "bottom", items: [] },
+      ],
+    });
+    const sidebar = screen.getByRole("navigation", { name: "Main navigation" });
+    expect(within(sidebar).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Daily", "Business"]);
+    expect(within(sidebar).getByRole("link", { name: "Tasks (3)" })).toHaveAttribute("aria-current", "page");
+    const keys = within(sidebar)
+      .getAllByRole("link")
+      .map((l) => l.getAttribute("data-nav-key"));
+    expect(keys.slice(-2)).toEqual(["help", "settings"]);
+    expect(document.querySelector('[data-slot="admin-breadcrumb"]')).toHaveTextContent("Customers/Tasks");
+    const form = screen.getByRole("search");
+    expect(form).toHaveAttribute("action", "/admin/persons");
+    const box = within(form).getByRole("searchbox", { name: "Search clients" });
+    expect(box).toHaveAttribute("name", "q");
+    await user.keyboard("{Control>}k{/Control}");
+    expect(box).toHaveFocus();
+  });
+
   it("opens the mobile navigation in a sheet", async () => {
     const user = userEvent.setup();
     renderShell();

@@ -29,15 +29,25 @@ export const SMALL_AUDIENCE_NOTE = `Fewer than ${SMALL_AUDIENCE} people (possibl
  */
 export const ruleCount = (n: number | null): number | null => (n !== null && n >= SMALL_AUDIENCE ? n : null);
 
+/** A key that holds a person's id (`owner_person_id`, `data.owner_person_id`, `personId`). */
+export const PERSON_ID_KEY = /person_?id/i;
+
 /** A segment rule without the person a booking rule may name (`where.owner_person_id`): no person id leaves through the connector. */
 export function withoutPersonIds(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutPersonIds);
   if (!value || typeof value !== "object") return value;
   return Object.fromEntries(
     Object.entries(value)
-      .filter(([key]) => !/person_?id/i.test(key))
+      .filter(([key]) => !PERSON_ID_KEY.test(key))
       .map(([key, v]) => [key, withoutPersonIds(v)]),
   );
+}
+
+/** True when `withoutPersonIds` would take something out: the rule or definition names a person. */
+export function namesPerson(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(namesPerson);
+  if (!value || typeof value !== "object") return false;
+  return Object.entries(value).some(([key, v]) => PERSON_ID_KEY.test(key) || namesPerson(v));
 }
 
 /**

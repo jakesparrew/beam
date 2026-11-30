@@ -16,7 +16,7 @@ vi.mock("next/server", () => ({ after: () => undefined }));
 const { eq, inArray, setAppDb } = await import("@/lib/ctx");
 const { resetRuntime } = await import("@/lib/testing");
 const { bulkPersons, campaignRow, publishedTemplate, staff, staticSegment } = await import("@/modules/email/email-p6.fixtures");
-const { ensurePersonProfileView, tagRule } = await import("@/modules/crm/segments/test-fixtures");
+const { ensurePersonProfileView, insertSegment, tagRule } = await import("@/modules/crm/segments/test-fixtures");
 const { connectStaff, expectNoPerson, tagPersons, toolRunner } = await import("./test-helpers");
 const { describeTool, mayUse, MAX_RESULT_CHARS } = await import("./registry");
 const { TOOLS } = await import("./tools");
@@ -284,6 +284,29 @@ describe("update_segment", () => {
     expect(await t.refused("update_segment", { segmentId: created.id, definition: { type: "in_segment", segmentId: created.id } })).toMatch(/refers back to this one/);
     await t.run("archive_segment", { segmentId: created.id });
     expect(await t.refused("update_segment", { segmentId: created.id, name: "Back" })).toMatch(/archived/);
+  });
+});
+
+describe("a rule that names a person", () => {
+  it("is not written through the connector, is not part of the language, and is not rewritten where BEAM holds one", async () => {
+    const byOwner = { op: "and", rules: [{ type: "event", kind: "booking.confirmed", where: { owner_person_id: ids.big[0] } }] };
+    expect(await t.refused("estimate_audience", { definition: byOwner })).toMatch(/cannot name a person/);
+    const before = await segmentCount();
+    expect(await t.refused("create_segment", { name: "By owner", definition: byOwner })).toMatch(/cannot name a person/);
+    expect(await segmentCount()).toBe(before);
+    expect(JSON.stringify((await t.run("describe_segment_rules")).events)).not.toMatch(/person_id/);
+
+    // A segment staff built in BEAM with such a rule: shown without the person and said so, renamed, but its rule is not replaced.
+    const stored = await insertSegment(h.db, { name: "Guests of an owner", definition: byOwner });
+    const shown = await t.run("get_segment", { segmentId: stored, purpose: "newsletter" });
+    expect(shown.definition).toEqual({ op: "and", rules: [{ type: "event", kind: "booking.confirmed", where: {} }] });
+    expect(String(shown.definitionNote)).toMatch(/names a person/);
+    no("get_segment (person rule)", shown);
+    expect(await t.refused("update_segment", { segmentId: stored, definition: tagRule("aud-big") })).toMatch(/names a person[\s\S]*admin\/segments/);
+    await t.run("update_segment", { segmentId: stored, name: "Guests, renamed" });
+    expect(await segmentRow(stored)).toMatchObject({ name: "Guests, renamed", definition: byOwner });
+    // A rule without a person carries no such note.
+    expect(await t.run("get_segment", { segmentId: ids.staticBig, purpose: "newsletter" })).not.toHaveProperty("definitionNote");
   });
 });
 

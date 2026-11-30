@@ -23,7 +23,7 @@ import { NotFoundError, ValidationError, type Ctx } from "@/lib/ctx";
 import { archiveSegment, checkSegmentDefinition, getSegmentDetail, getSegmentRef, listTagKeys, saveSegment, segmentRuleAudienceSql } from "@/modules/crm/api";
 import { getAudienceEstimate } from "@/modules/email/api";
 import { defineTool, type McpTool } from "./registry";
-import { beamLink, NONE, purposesOf, reachability, ruleCount, SMALL_AUDIENCE, SMALL_AUDIENCE_NOTE } from "./shared";
+import { beamLink, namesPerson, NONE, PERSON_ID_KEY, purposesOf, reachability, ruleCount, SMALL_AUDIENCE, SMALL_AUDIENCE_NOTE } from "./shared";
 
 const MAX_EXCLUDED = 20;
 const MAX_TAGS = 300;
@@ -60,10 +60,11 @@ const COMPARATOR_VALUES: Record<Comparator, string> = {
   is_false: "no value",
 };
 
-/** Throws the rule's problems by rule path, with where to read the format. */
+/** Throws the rule's problems by rule path, with where to read the format. A rule that names a person is not written here. */
 function assertRule(rule: unknown): void {
   const checked = validateSegmentRule(rule);
   if (!checked.ok) throw new ValidationError("the rule definition is not valid; describe_segment_rules gives the format", checked.issues);
+  if (namesPerson(rule)) throw new ValidationError("a rule written through the connector cannot name a person (owner_person_id); a staff member builds such a rule in BEAM", { definition: "names a person" });
 }
 
 /** Tag keys a rule names that do not exist: such a rule matches nobody, and a count under five would not say so. */
@@ -132,7 +133,7 @@ export const audienceTools: readonly McpTool[] = [
         comparatorValues: COMPARATOR_VALUES,
         consentPurposes: CONSENT_PURPOSES,
         tags: { total: tags.length, items: tags.slice(0, MAX_TAGS).map((t) => ({ key: t.key, name: t.name.en ?? t.name["nl-BE"] ?? t.key })), ...(tags.length > MAX_TAGS ? { cut: `Only the first ${MAX_TAGS} tags are listed.` } : {}) },
-        events: Object.entries(SEGMENT_EVENT_DATA_KEYS).map(([kind, where]) => ({ kind, where })),
+        events: Object.entries(SEGMENT_EVENT_DATA_KEYS).map(([kind, where]) => ({ kind, where: where.filter((key) => !PERSON_ID_KEY.test(key)) })),
         eventWhere: {
           values: "A data key takes a text or true/false, compared for equality.",
           numericKeys: SEGMENT_NUMERIC_EVENT_KEYS,
@@ -254,7 +255,13 @@ export const audienceTools: readonly McpTool[] = [
     access: "write",
     run: async (ctx, input) => {
       const segment = await editableSegment(ctx, input.segmentId);
-      if (input.definition) assertRule(input.definition);
+      if (input.definition) {
+        assertRule(input.definition);
+        // get_segment shows such a rule without the person, so a rule written back from it would silently widen the segment.
+        if (namesPerson(segment.definition)) {
+          throw new ValidationError("this segment's rule names a person, which the connector never shows, so its rule cannot be rewritten here; a staff member changes it in BEAM", { segmentId: beamLink.segment(segment.id) });
+        }
+      }
       const text = input.description ?? segment.description ?? "";
       const saved = await saveSegment(ctx, {
         id: segment.id,

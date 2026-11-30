@@ -306,7 +306,9 @@ export async function updateCampaignDraft(
   input: { campaignId: string; name?: string | undefined; purpose?: MarketingPurpose | undefined; templateId?: string | undefined; segmentId?: string | null | undefined; excludeSegmentIds?: string[] | undefined },
 ): Promise<void> {
   ctx.require("email.write");
-  await campaigns.updateCampaignRecord(ctx, { ...input, expectedVersion: await campaigns.campaignVersion(ctx.tx, input.campaignId) });
+  // The fields are named one by one: `updateCampaignRecord` also takes `scheduledAt`, which is not this function's to set.
+  const { campaignId, name, purpose, templateId, segmentId, excludeSegmentIds } = input;
+  await campaigns.updateCampaignRecord(ctx, { campaignId, name, purpose, templateId, segmentId, excludeSegmentIds, expectedVersion: await campaigns.campaignVersion(ctx.tx, campaignId) });
 }
 
 /** The Review step of a campaign as facts (checklist, estimate, languages, what publishing its draft would refuse); null when unknown. */

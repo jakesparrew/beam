@@ -190,6 +190,13 @@ describe("update_campaign_draft", () => {
       expect(await t.refused("update_campaign_draft", { campaignId, name: "x", ...extra }), JSON.stringify(extra)).toMatch(/Invalid arguments/);
     }
     expect(await campaignOf(campaignId)).toMatchObject({ name: "Strict", status: "draft", scheduledAt: null });
+
+    // Below the tool, email's facade passes on only the fields it names: a send time slipped in is dropped.
+    const { createCtx } = await import("@/lib/ctx");
+    const { updateCampaignDraft } = await import("@/modules/email/api");
+    const sneaky = { campaignId, name: "Renamed", scheduledAt: new Date(Date.now() + 3_600_000) };
+    await h.db.transaction((tx) => updateCampaignDraft(createCtx({ tx, actor: me.identity.actor, durableMode: "immediate" }), sneaky));
+    expect(await campaignOf(campaignId)).toMatchObject({ name: "Renamed", status: "draft", scheduledAt: null });
   });
 });
 

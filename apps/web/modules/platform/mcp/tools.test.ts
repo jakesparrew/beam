@@ -129,6 +129,20 @@ describe("the registry", () => {
     }
   });
 
+  it("the tool files import nothing from another module that sends, schedules, publishes or enrols", async () => {
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const { fileURLToPath } = await import("node:url");
+    const dir = fileURLToPath(new URL(".", import.meta.url));
+    const sources = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.includes("test"));
+    expect(sources).toEqual(expect.arrayContaining(["tools.ts", "audience.ts", "newsletter.ts", "campaign.ts", "automation.ts"]));
+    const imported = sources.flatMap((file) =>
+      [...readFileSync(`${dir}/${file}`, "utf8").matchAll(/import\s*\{([^}]*)\}\s*from\s*"@\/modules\/[a-z]+\/[^"]*"/g)].flatMap((m) => m[1]!.split(",").map((name) => name.trim().replace(/^type\s+/, ""))),
+    );
+    expect(imported).toEqual(expect.arrayContaining(["sendTestToSelf", "createCampaignDraft", "saveSegment"]));
+    // Everything a tool can reach in another module, by name. The test mail to oneself is the one sender.
+    expect(imported.filter((name) => name !== "sendTestToSelf" && /send|schedule|publish|cancel|pause|resume|stop|queue|dispatch|plan|enrol|refreshAudience|recipient/i.test(name))).toEqual([]);
+  });
+
   it("a tool with `requires` needs those permissions on top of one of `permissions`", async () => {
     const { mayUse } = await import("./registry");
     const { staffActor } = await import("@/lib/testing");

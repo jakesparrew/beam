@@ -33,7 +33,7 @@ import { automationTools } from "./automation";
 import { campaignTools } from "./campaign";
 import { newsletterTools } from "./newsletter";
 import { defineTool, type McpTool } from "./registry";
-import { CONTENT_BUDGET, fit, NO_SENDING, NONE, page, paged, purposesOf, reachability, ruleCount, SMALL_AUDIENCE, SMALL_AUDIENCE_NOTE, withoutPersonIds } from "./shared";
+import { CONTENT_BUDGET, fit, namesPerson, NO_SENDING, NONE, page, paged, purposesOf, reachability, ruleCount, SMALL_AUDIENCE, SMALL_AUDIENCE_NOTE, withoutPersonIds } from "./shared";
 
 /** A dynamic segment's stored count under the small-audience rule; a static one (a list staff picked) as it is. */
 const segmentCount = (s: { kind: "dynamic" | "static"; lastCount: number | null }) =>
@@ -159,6 +159,7 @@ export const TOOLS: readonly McpTool[] = [
         kind: segment.kind,
         isArchived: segment.isArchived,
         definition: withoutPersonIds(segment.definition),
+        ...(namesPerson(segment.definition) ? { definitionNote: "Part of this rule names a person and is left out here. The rule cannot be rewritten through update_segment; a staff member changes it in BEAM." } : {}),
         excludeSegmentIds: segment.excludeSegmentIds,
         ...segmentCount(segment),
         countedAt: segment.lastCountedAt,
@@ -291,7 +292,13 @@ export const TOOLS: readonly McpTool[] = [
         wanted.includes(label) ? versionPart(template[label], label, { locale: input.locale, offset: input.fromBlock ?? 0, budget: CONTENT_BUDGET / wanted.length }, cuts) : null;
       const result = { ...template, current: part("current"), draft: part("draft") };
       const truncated = cuts.filter((c) => c.shown < c.total - c.fromBlock);
-      return truncated.length ? { ...result, truncated, note: "Cut to fit one result. Call again with one 'version', one 'locale' and 'fromBlock' set to fromBlock + shown." } : result;
+      return truncated.length
+        ? {
+            ...result,
+            truncated,
+            note: "Cut to fit one result. Call again with one 'version', one 'locale' and 'fromBlock' set to fromBlock + shown. update_newsletter_draft replaces a language's whole block list: read all of a language before writing it back.",
+          }
+        : result;
     },
   }),
 

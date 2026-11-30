@@ -168,7 +168,7 @@ export async function callTool(db: Db, identity: BearerIdentity, name: string, a
     result = toolError(failureText(error, meta.requestId, name));
   }
   // What `action()` does after its transaction: provider log, durable writes, the tool's own jobs.
-  const done = ctx as Ctx | undefined;
+  const done = ctx;
   if (done) {
     await flushIntegrationLog(db, done).catch((e: unknown) => reportError(e));
     await flushDurableWrites(db, done).catch((e: unknown) => reportError(e));

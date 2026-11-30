@@ -63,7 +63,7 @@ beforeEach(async () => {
 });
 
 type Params = ReturnType<typeof authorizeParams>;
-const pathOf = (params: Params) => `/admin/oauth/authorize?${new URLSearchParams(params as Record<string, string>).toString()}`;
+const pathOf = (params: Params) => `/admin/oauth/authorize?${new URLSearchParams(params).toString()}`;
 
 /** Opens the consent page as the browser would: the proxy puts the path and query in `x-pathname`. */
 async function open(params: Params): Promise<{ html: string } | { redirect: string } | { notFound: true }> {
@@ -82,7 +82,7 @@ async function signIn(user: { id: string; roleKey: string | null }, opts: { mfa?
   const { token } = await createAuthSession(h.db, {
     userId: user.id,
     audience: user.roleKey ? "staff" : "customer",
-    roleKey: user.roleKey as never,
+    roleKey: user.roleKey,
     now: new Date(),
     mfaAt: opts.mfa === false ? null : new Date(),
   });

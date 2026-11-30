@@ -28,7 +28,7 @@ export type McpTool<I extends z.ZodType = z.ZodType> = {
   run: (ctx: Ctx, input: z.output<I>) => Promise<unknown>;
 };
 
-export const defineTool = <I extends z.ZodType>(tool: McpTool<I>): McpTool => tool as unknown as McpTool;
+export const defineTool = <I extends z.ZodType>(tool: McpTool<I>): McpTool => tool;
 
 /** `tools/list` shows a tool, and `tools/call` runs it, only for a staff member this holds for. */
 export const mayUse = (actor: Actor, tool: McpTool): boolean => tool.permissions.length === 0 || tool.permissions.some((p) => actorHasPermission(actor, p));

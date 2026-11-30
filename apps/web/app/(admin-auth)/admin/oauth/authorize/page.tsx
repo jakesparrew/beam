@@ -27,7 +27,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
     if (typeof value === "string") params[key] = value;
   }
   const check = await checkAuthorizeRequest(await getAppDb(), params);
-  if (check.kind === "redirect") redirect(check.url as never);
+  if (check.kind === "redirect") redirect(check.url);
 
   const problem = check.kind === "invalid" ? check.reason : hasPermission(actor, CONNECT_PERMISSION) ? null : "no_permission";
   if (check.kind === "invalid" || problem) {
@@ -54,7 +54,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
         {t("consent_redirect", { host: request.redirectHost })}
         {request.isLoopback ? ` ${t("consent_loopback")}` : ""}
       </p>
-      <ConsentForm params={params as Record<string, string>} labels={{ allow: t("allow"), deny: t("deny"), working: t("working"), failed: t("failed") }} />
+      <ConsentForm params={params} labels={{ allow: t("allow"), deny: t("deny"), working: t("working"), failed: t("failed") }} />
       <p className="text-xs text-muted-foreground">{t("consent_revoke_hint")}</p>
     </>
   );

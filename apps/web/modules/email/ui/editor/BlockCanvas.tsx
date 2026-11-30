@@ -190,14 +190,19 @@ const InsertionLine = () => <div className="pointer-events-none absolute inset-x
 
 const isDropAt = (ctx: Ctx, at: Place) => ctx.drop?.list === at.list && ctx.drop.index === at.index;
 
-/** The place between two blocks: the insertion line while dragging, and a "+" on hover or focus. */
-function Gap({ at, ctx }: { at: Place; ctx: Ctx }) {
+/**
+ * The place between two blocks: the insertion line while dragging, and a "+" that shows when one
+ * of the two blocks is hovered or selected, when the pointer is on it, or when it has the focus.
+ */
+function Gap({ at, ctx, beside }: { at: Place; ctx: Ctx; beside: readonly (Block | undefined)[] }) {
+  const near = beside.some((b) => b && (b.id === ctx.hoverId || b.id === ctx.selectedId));
   return (
-    <div className="group/gap relative z-10 h-0" data-gap="">
+    <div className="relative z-10 h-0" data-gap="">
       {isDropAt(ctx, at) ? <InsertionLine /> : null}
       {ctx.disabled ? null : (
-        <div className="absolute inset-x-0 -top-2 flex h-4 items-center justify-center">
-          <InsertMenu at={at} ctx={ctx} className="opacity-0 group-hover/gap:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100" />
+        // Only the "+" itself takes the pointer: the blocks on both sides stay fully clickable.
+        <div className="pointer-events-none absolute inset-x-0 -top-2.5 flex h-5 items-center justify-center">
+          <InsertMenu at={at} ctx={ctx} className={cn("pointer-events-auto hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100", near ? "opacity-100" : "opacity-0")} />
         </div>
       )}
     </div>
@@ -211,7 +216,7 @@ function BlockList({ list, blocks, ctx }: { list: ListKey; blocks: readonly Bloc
     <div data-list={list} className="relative" onDragOver={(e) => ctx.over(e, list, e.currentTarget)}>
       {blocks.map((b, index) => (
         <Fragment key={b.id}>
-          <Gap at={{ list, index }} ctx={ctx} />
+          <Gap at={{ list, index }} ctx={ctx} beside={[blocks[index - 1], b]} />
           <BlockView block={b} at={{ list, index }} ctx={ctx} />
         </Fragment>
       ))}
@@ -232,7 +237,7 @@ function BlockList({ list, blocks, ctx }: { list: ListKey; blocks: readonly Bloc
           </div>
         )
       ) : blocks.length ? (
-        <Gap at={end} ctx={ctx} />
+        <Gap at={end} ctx={ctx} beside={[blocks[blocks.length - 1]]} />
       ) : (
         <div className={cn("flex min-h-10 items-center justify-center gap-1.5 rounded-xs border border-dashed px-2 py-2 text-xs", isDropAt(ctx, end) && "border-ring bg-ring/10")} style={isDropAt(ctx, end) ? { color: PAPER.muted } : muted}>
           {disabled ? null : <InsertMenu at={end} ctx={ctx} />}
@@ -536,7 +541,6 @@ function BlockView({ block, at, ctx }: { block: Block; at: Place; ctx: Ctx }) {
           title={lab(labels, "drag_handle")}
           draggable
           onDragStart={startDrag}
-          onClick={(e) => e.stopPropagation()}
           data-testid="drag-handle"
           className={cn(
             "absolute left-1.5 flex h-6 w-5 cursor-grab items-center justify-center rounded-sm border bg-card font-sans text-foreground shadow-xs transition-opacity hover:opacity-100 active:cursor-grabbing",

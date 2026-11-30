@@ -39,9 +39,11 @@ import * as campaigns from "./server/campaigns";
 import * as context from "./server/context";
 import * as latestMessage from "./server/latest-message";
 import * as linkToken from "./server/link-token";
+import * as plan from "./server/plan";
 import * as queue from "./server/queue-automation";
 import * as segments from "./server/segments";
 import * as send from "./server/send";
+import * as templateRecords from "./server/templates";
 import * as templates from "./server/templates-info";
 
 export { unsubscribeLinksFor, type UnsubscribeLinks, type UnsubscribeLinksInput } from "./server/unsubscribe-links";
@@ -187,6 +189,43 @@ export async function listPersonEmails(db: DbOrTx, personId: string, page = 1): 
 export async function getCampaignStats(db: DbOrTx, campaignIds: string[]): Promise<CampaignStats[]> {
   const reports = await import("./server/reports");
   return reports.getCampaignStats(db, campaignIds);
+}
+
+/*
+ * Reads for platform's Claude connector (the MCP tools). Counts, settings and content only:
+ * none returns a recipient, a person or a staff id.
+ */
+
+export type { AudienceEstimate } from "./server/plan";
+export type { CampaignListRow, CampaignOverview } from "./server/campaigns";
+export type { TemplateContent, TemplateListRow, TemplateVersionContent } from "./server/templates";
+
+/** The segment minus its exclusions, split by reachability for `purpose` and, for the reachable ones, by locale. */
+export function getAudienceEstimate(
+  db: DbOrTx,
+  input: { segmentId: string; excludeSegmentIds?: readonly string[]; purpose: MarketingPurpose },
+): Promise<plan.AudienceEstimate> {
+  return plan.getAudienceEstimate(db, input);
+}
+
+/** Campaigns, newest first, 50 per page, with the recipient count and the open and click rate. */
+export function listCampaigns(db: DbOrTx, input: Parameters<typeof campaigns.listCampaignRows>[1] = {}) {
+  return campaigns.listCampaignRows(db, input);
+}
+
+/** One campaign's status, template, audience and schedule; null when unknown. */
+export function getCampaignOverview(db: DbOrTx, campaignId: string): Promise<campaigns.CampaignOverview | null> {
+  return campaigns.loadCampaignOverview(db, campaignId);
+}
+
+/** Templates (archived ones only when asked by status), 50 per page. */
+export function listTemplates(db: DbOrTx, input: Parameters<typeof templateRecords.listTemplateRows>[1] = {}) {
+  return templateRecords.listTemplateRows(db, input);
+}
+
+/** One template with the subject, preheader and block document of its current version and its draft; null when unknown. */
+export function getTemplateContent(db: DbOrTx, templateId: string): Promise<templateRecords.TemplateContent | null> {
+  return templateRecords.loadTemplateContent(db, templateId);
 }
 
 /** ops daily digest: messages blocked for a missing translation since `since`. */

@@ -230,6 +230,25 @@ export async function getSegmentRef(tx: DbOrTx, segmentId: string): Promise<{ id
   return row ?? null;
 }
 
+/** platform's Claude connector: one segment's own row (rule, exclusions, stored count). Never a member. */
+export async function getSegmentDetail(tx: DbOrTx, segmentId: string) {
+  const [row] = await tx
+    .select({
+      id: segments.id,
+      name: segments.name,
+      description: segments.description,
+      kind: segments.kind,
+      definition: segments.definition,
+      excludeSegmentIds: segments.excludeSegmentIds,
+      isArchived: segments.isArchived,
+      lastCount: segments.lastCount,
+      lastCountedAt: segments.lastCountedAt,
+    })
+    .from(segments)
+    .where(eq(segments.id, segmentId));
+  return row ?? null;
+}
+
 /** ops daily digest: non-archived segments whose last refresh failed. */
 export async function countSegmentRefreshErrors(tx: DbOrTx): Promise<number> {
   const [row] = await tx

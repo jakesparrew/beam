@@ -156,4 +156,27 @@ describe("block document", () => {
     expect(ids.size).toBe(50);
     for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9_-]{10}$/);
   });
+
+  it("accepts the upcoming list and the promotion code, and checks their rules (additive: schemaVersion stays 1)", () => {
+    const PROMO = "3c4d5e6f-3c4d-4e5f-8a0b-2c3d4e5f6a7b";
+    const upcoming = { id: bid(), type: "upcoming", kind: "night_sessions", count: 6, withinDays: 30, ctaLabel: "Book" };
+    const promotion = { id: bid(), type: "promotion", promotionId: PROMO, text: "Ten percent off" };
+    expect(BlockSchema.parse(upcoming)).toEqual(upcoming);
+    expect(BlockSchema.parse(promotion)).toEqual(promotion);
+    expect(BlockSchema.parse({ ...upcoming, withinDays: undefined })).not.toHaveProperty("withinDays", expect.anything());
+    // Inside columns and dynamic variants too.
+    expect(BlockSchema.safeParse({ id: bid(), type: "columns", columns: [{ width: 50, blocks: [{ ...upcoming, id: bid() }] }, { width: 50, blocks: [{ ...promotion, id: bid() }] }] }).success).toBe(true);
+    for (const bad of [
+      { ...upcoming, count: 0 },
+      { ...upcoming, count: 7 },
+      { ...upcoming, count: 2.5 },
+      { ...upcoming, kind: "products" },
+      { ...upcoming, withinDays: 0 },
+      { ...upcoming, extra: true },
+      { ...promotion, promotionId: "LENTE10" },
+    ]) {
+      expect(BlockSchema.safeParse(bad).success).toBe(false);
+    }
+    expect(validateDocument({ schemaVersion: 1, locales: { en: [upcoming, promotion] } }).ok).toBe(true);
+  });
 });

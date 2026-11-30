@@ -276,6 +276,19 @@ export function listProductOptions(
 }
 
 /**
+ * Email's promotion code block, its picker and its content library: promotions with a code that
+ * can be used at `now` (active, started, not ended, uses left), named in `locale`. Without `ids`
+ * at most `limit`, `q` on code or name; with `ids` exactly those that can be used (one that
+ * cannot is absent, so email leaves its block out). No person data.
+ */
+export function listPromotionOptions(
+  db: DbOrTx,
+  input: { locale: Locale; now: Date; limit: number; q?: string; ids?: string[] },
+): Promise<Array<{ promotionId: string; code: string; name: string; kind: "percent" | "fixed"; value: number; endsAt: Date | null }>> {
+  return import("./server/promotions").then((m) => m.listPromotionOptions(db, input));
+}
+
+/**
  * Site insights (R3, cross-module D56): orders paid in `[from, to)` that came through a checkout,
  * grouped by `checkouts.landing_path` and `checkouts.utm->>'campaign'`. Only paid orders count
  * (`paid`, `partially_refunded`, `refunded`); revenue is `orders.total_cents` with refunds not

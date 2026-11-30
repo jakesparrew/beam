@@ -92,6 +92,18 @@ export function hasLeadWindowEvent(blocks: readonly Block[]): boolean {
   return found;
 }
 
+/**
+ * Whether a locale's blocks hold an `upcoming` or a `promotion` block (at any depth): content the
+ * platform decides at the moment of sending, so the locale is compiled again then.
+ */
+export function hasLiveContent(blocks: readonly Block[]): boolean {
+  let found = false;
+  walkBlocks(blocks, (b) => {
+    if (b.type === "upcoming" || b.type === "promotion") found = true;
+  });
+  return found;
+}
+
 export function encodeVariant(choice: VariantChoice, blocks: readonly Block[]): VariantPath {
   const parts = dynamicBlocks(blocks).map((d) => `${d.id}:${choice[d.id] === undefined || choice[d.id] === "fallback" ? "f" : String(choice[d.id])}`);
   if (hasLeadWindowEvent(blocks)) parts.push(`${LEAD_WINDOW_KEY}:${choice[LEAD_WINDOW_KEY] === 0 ? "0" : "f"}`);

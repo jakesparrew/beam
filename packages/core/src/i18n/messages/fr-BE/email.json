@@ -228,7 +228,7 @@
       "canvas_hint": "Cliquez dans l'e-mail pour écrire. Faites glisser des blocs et du contenu BEAM depuis la gauche, utilisez + entre les blocs, ou déplacez un bloc par sa poignée.",
       "palette_blocks": "Contenu",
       "palette_content": "Contenu BEAM",
-      "content_search": "Rechercher des événements, produits, webinaires",
+      "content_search": "Rechercher événements, produits, webinaires, codes",
       "content_hint": "Faites glisser un élément dans l'e-mail, ou cliquez dessus pour l'ajouter après le bloc sélectionné.",
       "content_loading": "Chargement…",
       "content_error": "La liste n'a pas pu être chargée.",
@@ -354,7 +354,30 @@
       "space_s": "S",
       "space_m": "M",
       "space_l": "L",
-      "block_background": "Couleur d'arrière-plan"
+      "block_background": "Couleur d'arrière-plan",
+      "type_upcoming": "Liste à venir",
+      "type_promotion": "Code promo",
+      "upcoming_kind": "Que lister",
+      "upcoming_kind_events": "Événements",
+      "upcoming_kind_day_sessions": "Séances de jour",
+      "upcoming_kind_night_sessions": "Séances de nuit",
+      "upcoming_kind_webinars": "Webinaires",
+      "upcoming_count": "Combien (1 à 6)",
+      "upcoming_within": "Seulement dans les prochains jours (facultatif)",
+      "upcoming_within_placeholder": "Sans limite",
+      "upcoming_help": "La liste est remplie au moment de l'envoi : elle montre toujours ce qui arrive vraiment. Les séances commencées ou complètes n'y figurent pas.",
+      "upcoming_empty": "Rien ne correspond pour le moment : l'e-mail omet ce bloc.",
+      "upcoming_summary": "Les {count} prochains : {kind}",
+      "upcoming_live": "Liste en direct : telle qu'aujourd'hui",
+      "field_promotion": "Promotion",
+      "picker_promotion": "Choisissez un code promo",
+      "promotion_text": "Ligne de texte au-dessus du code",
+      "promotion_text_placeholder": "Dites ce qu'offre le code",
+      "promotion_help": "Le code et sa date de fin viennent de la promotion. Si elle n'est plus active au moment de l'envoi, le bloc est omis.",
+      "promotion_until": "Valable jusqu'au {date}",
+      "group_promotions": "Codes promo",
+      "warning_upcoming_empty": "Une liste à venir n'a rien à montrer pour le moment et est omise.",
+      "warning_promotion_unavailable": "Un bloc de code promo renvoie à une promotion qui n'est pas active et n'affiche rien."
     },
     "preview": {
       "title": "Aperçu du modèle",
@@ -776,7 +799,8 @@
     },
     "blocks": {
       "event_opens_for_you": "Ouvert pour vous le {date}",
-      "event_view": "Voir l'événement"
+      "event_view": "Voir l'événement",
+      "promotion_valid_until": "Valable jusqu'au {date}"
     },
     "ai": {
       "tab_manual": "Commencer manuellement",

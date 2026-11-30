@@ -24,7 +24,7 @@ export const IN_DYNAMIC_TYPES: readonly BlockType[] = typesFor("dynamic");
 const TILE_GROUPS: readonly { key: "basics" | "layout" | "beam"; types: readonly BlockType[] }[] = [
   { key: "basics", types: ["heading", "text", "image", "button", "divider", "spacer"] },
   { key: "layout", types: ["columns", "dynamic"] },
-  { key: "beam", types: ["event", "product", "webinar"] },
+  { key: "beam", types: ["event", "product", "webinar", "upcoming", "promotion"] },
 ];
 
 export type BlockPaletteProps = {

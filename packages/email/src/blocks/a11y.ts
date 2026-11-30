@@ -4,7 +4,7 @@
  *
  * - `missing_alt`: an image without an `alt` string, or a linked image with an empty one
  *   (decorative images use `alt=""` explicitly and are fine when they are not links);
- * - `vague_link_text`: a button, link or card CTA (product, event, webinar) reading "click here", "hier", "ici", ...;
+ * - `vague_link_text`: a button, link or card CTA (product, event, webinar, upcoming list) reading "click here", "hier", "ici", ...;
  * - `heading_order`: a heading more than one level below the previous one (h1 -> h3);
  * - `image_heavy`: images with fewer than 50 words of text in the locale;
  * - `low_contrast` and `small_text`: the brand (with the document's theme) fails 4.5:1 for a
@@ -29,7 +29,11 @@ export type WarningCode =
   | "html_too_large"
   | "product_unavailable"
   | "event_unavailable"
-  | "webinar_unavailable";
+  | "webinar_unavailable"
+  /** An `upcoming` block found nothing to list and shows nothing. */
+  | "upcoming_empty"
+  /** A `promotion` block's promotion is not active (or unknown) and the block shows nothing. */
+  | "promotion_unavailable";
 
 /** A non-blocking finding; `blockId` points the editor at the block, `variant` at the compiled variant. */
 export type Warning = { code: WarningCode; locale: Locale; blockId?: string; variant?: string; detail?: string };
@@ -153,8 +157,12 @@ export function checkAccessibility(doc: BlockDocument, locale: Locale, brand: Br
       case "product":
       case "event":
       case "webinar":
+      case "upcoming":
         words += countWords(b.ctaLabel);
         if (isVagueLinkText(b.ctaLabel)) warnings.push({ code: "vague_link_text", locale, blockId: b.id, detail: b.ctaLabel });
+        break;
+      case "promotion":
+        words += countWords(b.text);
         break;
       default:
         break;

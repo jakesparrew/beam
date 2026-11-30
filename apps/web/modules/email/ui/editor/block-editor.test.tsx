@@ -26,6 +26,7 @@ const actions = vi.hoisted(() => ({
   uploadImage: vi.fn(),
   renameTemplate: vi.fn(),
   updateCampaign: vi.fn(),
+  previewUpcomingList: vi.fn(),
 }));
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 vi.mock("../../actions", () => actions);
@@ -38,7 +39,8 @@ type Extra = Partial<BlockEditorProps>;
 const EVENT: ContentItem = { kind: "event", group: "events", id: "11111111-1111-4111-8111-111111111111", title: "Klankconcert", startsAt: "2099-05-01T18:00:00.000Z", priceCents: null, imageUrl: null };
 const PRODUCT: ContentItem = { kind: "product", group: "packages", id: "22222222-2222-4222-8222-222222222222", title: "Vijfbeurtenkaart", startsAt: null, priceCents: 22000, imageUrl: null };
 const WEBINAR: ContentItem = { kind: "webinar", group: "webinars", id: "33333333-3333-4333-8333-333333333333", title: "Beter slapen", startsAt: null, priceCents: null, imageUrl: null };
-const ROWS = [EVENT, PRODUCT, WEBINAR];
+const PROMOTION: ContentItem = { kind: "promotion", group: "promotions", id: "55555555-5555-4555-8555-555555555555", title: "LENTE10", startsAt: null, priceCents: null, imageUrl: null, note: "Lentekorting", endsAt: "2099-01-01T00:00:00.000Z" };
+const ROWS = [EVENT, PRODUCT, WEBINAR, PROMOTION];
 
 type ListInput = { locale: string; q?: string; kind?: string };
 beforeEach(() => {
@@ -46,8 +48,11 @@ beforeEach(() => {
   actions.listEmailContent.mockImplementation((input: ListInput) =>
     Promise.resolve({ ok: true, data: ROWS.filter((r) => (!input.kind || r.kind === input.kind) && (!input.q || r.title.toLowerCase().includes(input.q.toLowerCase()))) }),
   );
-  actions.resolveEmailContent.mockImplementation((input: { productIds: string[]; sessionIds: string[]; webinarIds: string[] }) =>
-    Promise.resolve({ ok: true, data: ROWS.filter((r) => [...input.productIds, ...input.sessionIds, ...input.webinarIds].includes(r.id)) }),
+  actions.resolveEmailContent.mockImplementation((input: { productIds: string[]; sessionIds: string[]; webinarIds: string[]; promotionIds?: string[] }) =>
+    Promise.resolve({ ok: true, data: ROWS.filter((r) => [...input.productIds, ...input.sessionIds, ...input.webinarIds, ...(input.promotionIds ?? [])].includes(r.id)) }),
+  );
+  actions.previewUpcomingList.mockImplementation((input: { kind: string; count: number }) =>
+    Promise.resolve({ ok: true, data: input.kind === "events" ? [{ id: "r1", title: "Klankconcert", startsAt: "2099-05-01T18:00:00.000Z" }, { id: "r2", title: "Ademwerk", startsAt: "2099-05-08T18:00:00.000Z" }].slice(0, input.count) : [] }),
   );
 });
 afterEach(() => {
@@ -191,7 +196,7 @@ describe("BEAM content", () => {
     const library = within(await screen.findByTestId("content-library"));
     await library.findByText("Klankconcert");
     expect(actions.listEmailContent).toHaveBeenCalledWith({ locale: "nl-BE" });
-    expect(library.getAllByRole("heading").map((h) => h.textContent)).toEqual(["group_events1", "group_packages1", "group_webinars1"]);
+    expect(library.getAllByRole("heading").map((h) => h.textContent)).toEqual(["group_events1", "group_packages1", "group_webinars1", "group_promotions1"]);
     // The fact that matters: the price of a product, "on demand" for a webinar without a date.
     expect(library.getByText("Vijfbeurtenkaart").parentElement!.textContent).toContain("220");
     expect(library.getByText("Beter slapen").parentElement!.textContent).toContain("on_demand");
@@ -219,7 +224,7 @@ describe("BEAM content", () => {
     const t = open([{ id: "aaaaaaaaaa", type: "product", productId: PRODUCT.id, showPrice: true, ctaLabel: "Koop nu" }]);
     expect(t.canvas.getByTestId("content-card-empty").textContent).toContain("content_loading");
     const card = await t.canvas.findByTestId("content-card");
-    expect(actions.resolveEmailContent).toHaveBeenCalledWith({ locale: "nl-BE", productIds: [PRODUCT.id], sessionIds: [], webinarIds: [] });
+    expect(actions.resolveEmailContent).toHaveBeenCalledWith({ locale: "nl-BE", productIds: [PRODUCT.id], sessionIds: [], webinarIds: [], promotionIds: [] });
     expect(card.textContent).toContain("Vijfbeurtenkaart");
     expect(card.textContent).toContain("220");
 
@@ -232,6 +237,45 @@ describe("BEAM content", () => {
     // And undo brings the choice back.
     key(window, { key: "z", ctrlKey: true });
     expect(t.canvas.getByTestId("content-card").textContent).toContain("Vijfbeurtenkaart");
+  });
+});
+
+describe("the live blocks", () => {
+  it("an upcoming list shows the rows the email would show today, follows its rule and says when nothing matches", async () => {
+    const t = open([{ id: "aaaaaaaaaa", type: "upcoming", kind: "events", count: 2, ctaLabel: "Schrijf je in" }]);
+    const list = await t.canvas.findByTestId("upcoming-list");
+    expect(actions.previewUpcomingList).toHaveBeenCalledWith({ locale: "nl-BE", kind: "events", count: 2 });
+    expect(list.textContent).toContain("Klankconcert");
+    expect(list.textContent).toContain("Ademwerk");
+    expect(list.querySelectorAll("[data-upcoming-id]")).toHaveLength(2);
+
+    fireEvent.click(t.canvas.getByTestId("canvas-block-upcoming"));
+    fireEvent.change(screen.getByTestId("upcoming-count"), { target: { value: "1" } });
+    await waitFor(() => expect(t.canvas.getByTestId("upcoming-list").querySelectorAll("[data-upcoming-id]")).toHaveLength(1));
+    fireEvent.change(screen.getByTestId("upcoming-within"), { target: { value: "14" } });
+    await waitFor(() => expect(actions.previewUpcomingList).toHaveBeenLastCalledWith({ locale: "nl-BE", kind: "events", count: 1, withinDays: 14 }));
+  });
+
+  it("an upcoming list with nothing to show says the email leaves it out", async () => {
+    const t = open([{ id: "aaaaaaaaaa", type: "upcoming", kind: "webinars", count: 3, ctaLabel: "Schrijf je in" }]);
+    expect((await t.canvas.findByText("upcoming_empty")).closest("[data-testid='upcoming-empty']")).toBeTruthy();
+  });
+
+  it("a promotion code block shows the code and its last day, and its line of text is typed in place", async () => {
+    const t = open([{ id: "aaaaaaaaaa", type: "promotion", promotionId: PROMOTION.id, text: "Tien procent korting." }]);
+    const card = await t.canvas.findByTestId("content-card");
+    expect(actions.resolveEmailContent).toHaveBeenCalledWith({ locale: "nl-BE", productIds: [], sessionIds: [], webinarIds: [], promotionIds: [PROMOTION.id] });
+    expect(card.textContent).toContain("LENTE10");
+    expect(card.textContent).toContain("Tien procent korting.");
+    expect(card.textContent).toContain("promotion_until");
+  });
+
+  it("the palette's BEAM group offers both, and a new promotion asks for a code first", () => {
+    const t = open();
+    t.add("upcoming");
+    t.add("promotion");
+    expect(t.types()).toEqual(["upcoming", "promotion"]);
+    expect(t.canvas.getByTestId("content-card-empty").textContent).toContain("card_choose");
   });
 });
 

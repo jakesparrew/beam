@@ -6,12 +6,14 @@
  * dividers become a rule, dynamic blocks expand to the chosen variant. Tokens stay as
  * placeholders for `personalise()` with `escape: false`. Event blocks follow the lead-window view
  * of the `VariantChoice` exactly as the HTML part does (R2), and webinar blocks give title, date
- * and landing page link; an unknown webinar gives nothing.
+ * and landing page link; an unknown webinar gives nothing. An `upcoming` block gives its rows
+ * (title, date, button text and link) and a `promotion` block its line of text, the code and the
+ * end date; an empty list and a promotion that is not active give nothing.
  */
 import type { Block, LeafBlock } from "@beam/core/email";
 import { formatDateTime, formatMoney, t, URL_SEGMENT, type Locale } from "@beam/core/i18n";
 import { markdownToText } from "./markdown";
-import { EMPTY_CARDS, expandBlocks, leadWindowOpensAt, opensForYouText, SHOP_BASE_URL, webinarCardOf, type ResolvedCards, type VariantChoice } from "./to-mjml";
+import { EMPTY_CARDS, expandBlocks, leadWindowOpensAt, opensForYouText, promotionUntilText, SHOP_BASE_URL, webinarCardOf, type ResolvedCards, type VariantChoice } from "./to-mjml";
 
 export type ToTextContext = { locale: Locale; cards?: ResolvedCards; choice?: VariantChoice };
 
@@ -58,6 +60,17 @@ function leafText(block: LeafBlock, locale: Locale, cards: ResolvedCards, choice
       if (!card) return "";
       const when = card.startsAt ? `\n${formatDateTime(card.startsAt, locale, "long")}` : "";
       return `${card.title}${when}\n${block.ctaLabel} (${card.landingUrl})`;
+    }
+    case "upcoming":
+      // The rows the HTML part shows, one paragraph each; nothing when there is nothing to list.
+      return (cards.upcoming?.[block.id] ?? [])
+        .slice(0, block.count)
+        .map((row) => `${row.title}\n${formatDateTime(row.startsAt, locale, "long")}\n${block.ctaLabel} (${row.url})`)
+        .join("\n\n");
+    case "promotion": {
+      const card = cards.promotions?.[block.promotionId];
+      if (!card) return "";
+      return [block.text.trim(), card.code, card.endsAt ? promotionUntilText(card.endsAt, locale) : ""].filter(Boolean).join("\n");
     }
   }
 }

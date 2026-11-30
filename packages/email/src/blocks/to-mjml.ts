@@ -9,14 +9,19 @@
  * and webinar blocks use the cards resolved once per compile; an inactive or unknown card renders
  * nothing and adds a warning (rule 19).
  *
+ * An `upcoming` block renders the rows the resolver found for it (`ResolvedCards.upcoming`, by
+ * block id) as event cards, and a `promotion` block the code of an active promotion
+ * (`ResolvedCards.promotions`); with no rows, or no active promotion, they render nothing and add
+ * a warning, like the cards.
+ *
  * R2 (email-P8): an `event` block with `showLeadWindow` renders, for a reader who is not a lead,
  * "Opens for you on <date time>" and a link to the event instead of the booking button while the
  * card carries `opensForCustomersAt` (booking `getSessionCards`, scenario 3). Which reader the
  * markup is for is the `LEAD_WINDOW_KEY` entry of the `VariantChoice`: `0` is the lead view,
  * `fallback` (or absent) everyone else.
  */
-import { SPACE_SCALE, type Block, type BlockAlign, type BlockStyle, type ButtonBlock, type ColumnsBlock, type EventBlock, type LeafBlock, type WebinarBlock } from "@beam/core/email";
-import { formatDateTime, formatMoney, t, URL_SEGMENT, type Locale } from "@beam/core/i18n";
+import { promotionLastMoment, SPACE_SCALE, type Block, type BlockAlign, type BlockStyle, type ButtonBlock, type ColumnsBlock, type EventBlock, type LeafBlock, type UpcomingKind, type WebinarBlock } from "@beam/core/email";
+import { formatDate, formatDateTime, formatMoney, t, URL_SEGMENT, type Locale } from "@beam/core/i18n";
 import { BRAND, type Brand } from "../layout/brand";
 import type { Warning } from "./a11y";
 import { escapeKeepingTokens, markdownToHtml } from "./markdown";
@@ -31,13 +36,21 @@ export type ProductCard = { id: string; name: string; sku: string; priceCents: n
 export type EventCard = { id: string; title: string; startsAt: Date | string; url: string; active: boolean; opensForCustomersAt?: Date | string | null };
 /** Webinar's card (`webinar.getWebinarCards`, R2); unknown, draft, cancelled and archived webinars have no card. */
 export type WebinarCard = { id: string; title: string; startsAt: Date | string | null; landingUrl: string };
-/** Cards keyed by product id, session id and webinar id. */
+/** One row of an `upcoming` block: what is coming, when, and where its button leads (the event page, the booking page or the webinar's landing page). */
+export type UpcomingItem = { id: string; title: string; startsAt: Date | string; url: string };
+/** An active commerce promotion with a code (`commerce.listPromotionOptions`); a promotion that is not active has no card. */
+export type PromotionCard = { id: string; code: string; endsAt: Date | string | null };
+/** The rule of one `upcoming` block, by block id: the resolver answers with that block's rows. */
+export type UpcomingRef = { blockId: string; kind: UpcomingKind; count: number; withinDays?: number };
+/** Cards keyed by product id, session id and webinar id; the rows of `upcoming` blocks by block id; promotions by promotion id. */
 export type ResolvedCards = {
   products: Readonly<Record<string, ProductCard>>;
   events: Readonly<Record<string, EventCard>>;
   webinars?: Readonly<Record<string, WebinarCard>>;
+  upcoming?: Readonly<Record<string, readonly UpcomingItem[]>>;
+  promotions?: Readonly<Record<string, PromotionCard>>;
 };
-export type CardRefs = { productIds: string[]; sessionIds: string[]; webinarIds: string[] };
+export type CardRefs = { productIds: string[]; sessionIds: string[]; webinarIds: string[]; upcoming: UpcomingRef[]; promotionIds: string[] };
 export type ResolveCards = (refs: CardRefs) => Promise<ResolvedCards> | ResolvedCards;
 /** `webinar.getWebinarCards(tx, ids, locale)` bound to a transaction (R2). */
 export type ResolveWebinars = (ids: string[], locale: Locale) => Promise<readonly WebinarCard[]> | readonly WebinarCard[];
@@ -94,6 +107,11 @@ export function webinarCardOf(block: WebinarBlock, cards: ResolvedCards): Webina
 /** "Opens for you on <date time>" in the reader's locale (booking's portal format: full date, short time, Brussels). */
 export function opensForYouText(opensAt: Date | string, locale: Locale): string {
   return t(locale, "email.blocks.event_opens_for_you", { date: formatDateTime(opensAt, locale, "full") });
+}
+
+/** "Valid until <date>" in the reader's locale (the Brussels day the promotion ends). */
+export function promotionUntilText(endsAt: Date | string, locale: Locale): string {
+  return t(locale, "email.blocks.promotion_valid_until", { date: formatDate(promotionLastMoment(endsAt), locale, "long") });
 }
 
 type LeafCtx = { locale: Locale; brand: Brand; cards: ResolvedCards; imageBaseUrl: string; choice: VariantChoice; warnings?: Warning[] };
@@ -182,6 +200,31 @@ function leafMjml(block: LeafBlock, ctx: LeafCtx): string {
         buttonMjml(block.ctaLabel, card.landingUrl, "primary", brand, look(block, "last")),
       ].join("\n");
     }
+    case "upcoming": {
+      const rows = (ctx.cards.upcoming?.[block.id] ?? []).slice(0, block.count);
+      if (!rows.length) {
+        ctx.warnings?.push({ code: "upcoming_empty", locale, blockId: block.id, detail: block.kind });
+        return "";
+      }
+      // Each row as an event card: title, date and time, the block's button. The block's space above goes on the first row, the space below on the last.
+      const background = block.background ? ` container-background-color="${block.background}"` : "";
+      return rows
+        .flatMap((row, i) => [
+          `<mj-text padding="8px 40px"${i === 0 ? look(block, "first") : background}><p style="margin:0;font-weight:700;color:${brand.text}">${escapeKeepingTokens(row.title)}</p><p style="margin:4px 0 0;color:${brand.text}">${formatDateTime(row.startsAt, locale, "long")}</p></mj-text>`,
+          buttonMjml(block.ctaLabel, row.url, "primary", brand, i === rows.length - 1 ? look(block, "last") : background),
+        ])
+        .join("\n");
+    }
+    case "promotion": {
+      const card = ctx.cards.promotions?.[block.promotionId];
+      if (!card) {
+        ctx.warnings?.push({ code: "promotion_unavailable", locale, blockId: block.id, detail: block.promotionId });
+        return "";
+      }
+      // The code stands on a line of its own, so it still reads where styles are ignored.
+      const until = card.endsAt ? `<p style="margin:12px 0 0;color:${brand.muted};font-size:14px">${escapeKeepingTokens(promotionUntilText(card.endsAt, locale))}</p>` : "";
+      return `<mj-text padding="12px 40px" align="center"${look(block)}><p style="margin:0;color:${brand.text}">${escapeKeepingTokens(block.text)}</p><p style="margin:12px 0 0"><strong style="display:inline-block;padding:10px 24px;border:2px dashed ${brand.accent};border-radius:10px;color:${brand.text};font-size:24px;line-height:1.2;font-weight:700;letter-spacing:0.12em">${escapeKeepingTokens(card.code)}</strong></p>${until}</mj-text>`;
+    }
   }
 }
 
@@ -218,16 +261,20 @@ export function expandBlocks(blocks: readonly Block[], choice: VariantChoice = {
   return out;
 }
 
-/** The product, session and webinar ids a document references (every locale, every variant). */
+/** The product, session, webinar and promotion ids a document references and the rules of its `upcoming` blocks (every locale, every variant). */
 export function cardRefs(blocksList: readonly (readonly Block[])[]): CardRefs {
   const productIds = new Set<string>();
   const sessionIds = new Set<string>();
   const webinarIds = new Set<string>();
+  const promotionIds = new Set<string>();
+  const upcoming: UpcomingRef[] = [];
   const visit = (list: readonly Block[]) => {
     for (const b of list) {
       if (b.type === "product") productIds.add(b.productId);
       else if (b.type === "event") sessionIds.add(b.sessionId);
       else if (b.type === "webinar") webinarIds.add(b.webinarId);
+      else if (b.type === "promotion") promotionIds.add(b.promotionId);
+      else if (b.type === "upcoming") upcoming.push({ blockId: b.id, kind: b.kind, count: b.count, ...(b.withinDays ? { withinDays: b.withinDays } : {}) });
       else if (b.type === "columns") for (const c of b.columns) visit(c.blocks);
       else if (b.type === "dynamic") {
         for (const v of b.variants) visit(v.blocks);
@@ -236,7 +283,7 @@ export function cardRefs(blocksList: readonly (readonly Block[])[]): CardRefs {
     }
   };
   for (const blocks of blocksList) visit(blocks);
-  return { productIds: [...productIds], sessionIds: [...sessionIds], webinarIds: [...webinarIds] };
+  return { productIds: [...productIds], sessionIds: [...sessionIds], webinarIds: [...webinarIds], upcoming, promotionIds: [...promotionIds] };
 }
 
 /** The `mj-section` elements of one locale's blocks for one variant choice. */

@@ -228,7 +228,7 @@
       "canvas_hint": "Klik in de e-mail om te typen. Sleep blokken en BEAM-inhoud vanaf links, gebruik + tussen blokken, of versleep een blok aan zijn greep.",
       "palette_blocks": "Inhoud",
       "palette_content": "BEAM-inhoud",
-      "content_search": "Zoek evenementen, producten, webinars",
+      "content_search": "Zoek evenementen, producten, webinars, codes",
       "content_hint": "Sleep een item naar de e-mail, of klik erop om het na het geselecteerde blok toe te voegen.",
       "content_loading": "Laden…",
       "content_error": "De lijst kon niet geladen worden.",
@@ -354,7 +354,30 @@
       "space_s": "S",
       "space_m": "M",
       "space_l": "L",
-      "block_background": "Achtergrondkleur"
+      "block_background": "Achtergrondkleur",
+      "type_upcoming": "Agenda-overzicht",
+      "type_promotion": "Promotiecode",
+      "upcoming_kind": "Wat tonen",
+      "upcoming_kind_events": "Evenementen",
+      "upcoming_kind_day_sessions": "Dagsessies",
+      "upcoming_kind_night_sessions": "Nachtsessies",
+      "upcoming_kind_webinars": "Webinars",
+      "upcoming_count": "Hoeveel (1 tot 6)",
+      "upcoming_within": "Alleen binnen de volgende dagen (optioneel)",
+      "upcoming_within_placeholder": "Geen limiet",
+      "upcoming_help": "De lijst wordt ingevuld op het moment van verzenden, zodat ze altijd toont wat er echt aankomt. Sessies die begonnen of volzet zijn, blijven weg.",
+      "upcoming_empty": "Er is nu niets dat past: de e-mail laat dit blok weg.",
+      "upcoming_summary": "De volgende {count}: {kind}",
+      "upcoming_live": "Live lijst: zoals vandaag",
+      "field_promotion": "Promotie",
+      "picker_promotion": "Kies een promotiecode",
+      "promotion_text": "Tekstregel boven de code",
+      "promotion_text_placeholder": "Zeg wat de code oplevert",
+      "promotion_help": "De code en de einddatum komen van de promotie. Is ze niet meer actief op het moment van verzenden, dan blijft het blok weg.",
+      "promotion_until": "Geldig tot en met {date}",
+      "group_promotions": "Promotiecodes",
+      "warning_upcoming_empty": "Een agenda-overzicht heeft nu niets te tonen en blijft weg.",
+      "warning_promotion_unavailable": "Een promotiecodeblok verwijst naar een promotie die niet actief is en toont niets."
     },
     "preview": {
       "title": "Voorbeeld van sjabloon",
@@ -776,7 +799,8 @@
     },
     "blocks": {
       "event_opens_for_you": "Opent voor jou op {date}",
-      "event_view": "Bekijk het evenement"
+      "event_view": "Bekijk het evenement",
+      "promotion_valid_until": "Geldig tot en met {date}"
     },
     "ai": {
       "tab_manual": "Handmatig starten",

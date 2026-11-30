@@ -32,6 +32,15 @@ describe("templateCompleteness", () => {
     expect(completenessIssues(templateCompleteness({ subject: full, preheader: full, document: d }))).toEqual(["fr-BE:blocks.web0000001.ctaLabel"]);
   });
 
+  it("requires an upcoming list's button text and a promotion code's line of text", () => {
+    const blocks = (cta: string, text: string): BlockDocument["locales"]["en"] => [
+      { id: "upc0000001", type: "upcoming", kind: "events", count: 3, ctaLabel: cta },
+      { id: "pro0000001", type: "promotion", promotionId: "55555555-5555-4555-8555-555555555555", text },
+    ];
+    const d: BlockDocument = { schemaVersion: 1, locales: { "nl-BE": blocks("Schrijf je in", "Tien procent"), "fr-BE": blocks(" ", "Dix pour cent"), en: blocks("Sign up", "") } };
+    expect(completenessIssues(templateCompleteness({ subject: full, preheader: full, document: d }))).toEqual(["fr-BE:blocks.upc0000001.ctaLabel", "en:blocks.pro0000001.text"]);
+  });
+
   it("lists a missing subject and preheader per locale", () => {
     const result = templateCompleteness({ subject: { "nl-BE": "Hallo", en: "  " }, preheader: full, copy: null, document: null });
     expect(result).toEqual([

@@ -16,8 +16,8 @@
  */
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Badge, Button, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@beam/ui";
-import { BUTTON_RADIUS, EMAIL_FONTS, resolveTheme, SPACE_SCALE, type Block, type BlockAlign, type BlockStyle, type BlockType, type DynamicCondition, type EmailTheme } from "@beam/core/email";
-import { formatDateTime, formatMoney, type Locale } from "@beam/core/i18n";
+import { BUTTON_RADIUS, EMAIL_FONTS, promotionLastMoment, resolveTheme, SPACE_SCALE, type Block, type BlockAlign, type BlockStyle, type BlockType, type DynamicCondition, type EmailTheme, type PromotionBlock, type UpcomingBlock } from "@beam/core/email";
+import { formatDate, formatDateTime, formatMoney, type Locale } from "@beam/core/i18n";
 import {
   allLists,
   allowedIn,
@@ -43,7 +43,7 @@ import { BlockIcon, Icon } from "./icons";
 import { InlineText } from "./InlineText";
 import { isRoundTripSafe, markdownToDoc, type RichInline, type RichParagraph } from "./markdown-doc";
 import { RICH_TEXT_CLASS, RichTextBlock } from "./RichTextBlock";
-import { BEAM_DRAG, cardKey, dragType, lab, type ContentCards, type ContentKind, type DragPayload, type EditorLabels } from "./shared";
+import { BEAM_DRAG, cardKey, dragType, lab, upcomingKey, type ContentCards, type ContentKind, type DragPayload, type EditorLabels, type UpcomingLists } from "./shared";
 
 /** How the email looks on the canvas: the colours, font and button shape the compiled email uses. */
 export type Paper = { link: string; button: string; buttonText: string; buttonRadius: number; text: string; heading: string; background: string; surface: string; border: string; font: string };
@@ -82,7 +82,7 @@ function lookStyle(block: Block): CSSProperties {
 }
 
 /** The fixed frame of every BEAM email (`marketing-shell.ts`): the images the compiled email uses, served by this app. */
-const FRAME = { header: "#000000", logo: "/brand/email/logo-header.png", goldLine: "/brand/email/gold-line.png", footerLogo: "/brand/email/logo-footer-dark.png", footerText: "#5c5c5c" };
+const FRAME = { header: "#000000", logo: "/brand/email/logo-header.png", goldLine: "/brand/email/gold-line.png", footerLogo: "/brand/email/logo-footer-dark.png", footerText: "#5c5c5c", accent: "#d1a64a" };
 
 export type CanvasChange = {
   /** Quick changes with the same tag are one undo step (typing in one field). */
@@ -100,8 +100,10 @@ export type BlockCanvasProps = {
   onChange: (blocks: readonly Block[], change?: CanvasChange) => void;
   /** What is being dragged: set by the palette, the library or a block's handle. */
   dragRef: RefObject<DragPayload | null>;
-  /** The cards of the products, sessions and webinars the blocks point at. */
+  /** The cards of the products, sessions, webinars and promotions the blocks point at. */
   cards: ContentCards;
+  /** What the `upcoming` blocks list right now, by `upcomingKey`. */
+  lists?: UpcomingLists;
   /** The open locale: dates and prices on cards read as the email will. */
   locale: Locale;
   mergeFields: readonly string[];
@@ -170,7 +172,15 @@ function StaticText({ markdown, empty }: { markdown: string; empty: string }) {
 }
 
 const contentRef = (block: Block): { kind: ContentKind; id: string } | null =>
-  block.type === "product" ? { kind: "product", id: block.productId } : block.type === "event" ? { kind: "event", id: block.sessionId } : block.type === "webinar" ? { kind: "webinar", id: block.webinarId } : null;
+  block.type === "product"
+    ? { kind: "product", id: block.productId }
+    : block.type === "event"
+      ? { kind: "event", id: block.sessionId }
+      : block.type === "webinar"
+        ? { kind: "webinar", id: block.webinarId }
+        : block.type === "promotion"
+          ? { kind: "promotion", id: block.promotionId }
+          : null;
 
 /** A one-line summary of a block: its accessible name on the canvas. */
 function summary(block: Block, ctx: Pick<Ctx, "labels" | "cards">): string {
@@ -196,6 +206,10 @@ function summary(block: Block, ctx: Pick<Ctx, "labels" | "cards">): string {
       const ref = contentRef(block)!;
       return ctx.cards[cardKey(ref.kind, ref.id)]?.title ?? block.ctaLabel;
     }
+    case "upcoming":
+      return lab(labels, "upcoming_summary", { count: block.count, kind: lab(labels, `upcoming_kind_${block.kind}`) });
+    case "promotion":
+      return ctx.cards[cardKey("promotion", block.promotionId)]?.title ?? block.text;
     default:
       return "";
   }
@@ -388,18 +402,77 @@ function Pill({ value, onChange, primary, ctx, align = "center" }: { value: stri
 }
 
 /** A product, event or webinar block as the card the email shows: title, date or price, button; the artwork is a thumbnail for the editor. */
+/** A block that points at nothing the email can show: nothing chosen yet, gone, or still loading. */
+function CardEmpty({ block, ctx }: { block: Extract<Block, { type: "product" | "event" | "webinar" | "promotion" }>; ctx: Ctx }) {
+  const { labels } = ctx;
+  const ref = contentRef(block)!;
+  const card = ref.id === PLACEHOLDER_ID ? null : ctx.cards[cardKey(ref.kind, ref.id)];
+  return (
+    <div className="grid gap-1 rounded-md border border-dashed p-4 text-center font-sans text-sm" style={muted} data-testid="content-card-empty">
+      <span className="font-semibold">{lab(labels, `type_${block.type}`)}</span>
+      <span>{lab(labels, ref.id === PLACEHOLDER_ID ? "card_choose" : card === null ? "card_missing" : "content_loading")}</span>
+    </div>
+  );
+}
+
+/** An `upcoming` block as the email shows it today: one row per item (title, date, the block's button). With nothing to list the email leaves it out, and the canvas says so. */
+function UpcomingList({ block, onCta, ctx }: { block: UpcomingBlock; onCta: (v: string) => void; ctx: Ctx }) {
+  const { labels, locale } = ctx;
+  const rows = ctx.lists?.[upcomingKey(locale, block)];
+  const rule = lab(labels, "upcoming_summary", { count: block.count, kind: lab(labels, `upcoming_kind_${block.kind}`) });
+  if (!rows?.length) {
+    return (
+      <div className="grid gap-1 rounded-md border border-dashed p-4 text-center font-sans text-sm" style={muted} data-testid="upcoming-empty">
+        <span className="font-semibold">{rule}</span>
+        <span>{lab(labels, rows === undefined ? "content_loading" : rows === null ? "content_error" : "upcoming_empty")}</span>
+      </div>
+    );
+  }
+  return (
+    <div className="grid gap-2" data-testid="upcoming-list">
+      <p className="font-sans text-xs" style={{ color: muted.color }}>
+        {rule} · {lab(labels, "upcoming_live")}
+      </p>
+      {rows.slice(0, block.count).map((row) => (
+        <div key={row.id} data-upcoming-id={row.id}>
+          <p className="font-bold">{row.title}</p>
+          <p className="mt-1">{formatDateTime(row.startsAt, locale, "long")}</p>
+          <div className="pt-5 pb-3">
+            <Pill value={block.ctaLabel} onChange={onCta} primary ctx={ctx} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A `promotion` block as the email shows it: the line of text (typed in place), the code and its end date. */
+function PromotionCode({ block, onText, ctx }: { block: PromotionBlock; onText: (v: string) => void; ctx: Ctx }) {
+  const { labels, locale } = ctx;
+  const card = block.promotionId === PLACEHOLDER_ID ? null : ctx.cards[cardKey("promotion", block.promotionId)];
+  if (!card) return <CardEmpty block={block} ctx={ctx} />;
+  return (
+    <div className="text-center" data-testid="content-card" data-content-id={card.id}>
+      <InlineText value={block.text} onChange={onText} label={lab(labels, "promotion_text")} placeholder={lab(labels, "promotion_text_placeholder")} disabled={ctx.disabled} className="block" />
+      <p className="mt-3">
+        <strong className="inline-block" style={{ padding: "10px 24px", border: `2px dashed ${FRAME.accent}`, borderRadius: 10, fontSize: 24, lineHeight: 1.2, letterSpacing: "0.12em" }}>
+          {card.title}
+        </strong>
+      </p>
+      {card.endsAt ? (
+        <p className="mt-3 text-sm" style={{ color: FRAME.footerText }}>
+          {lab(labels, "promotion_until", { date: formatDate(promotionLastMoment(card.endsAt), locale, "long") })}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function Card({ block, ctaLabel, onCta, ctx }: { block: Extract<Block, { type: "product" | "event" | "webinar" }>; ctaLabel: string; onCta: (v: string) => void; ctx: Ctx }) {
   const { labels, locale } = ctx;
   const ref = contentRef(block)!;
   const card = ref.id === PLACEHOLDER_ID ? null : ctx.cards[cardKey(ref.kind, ref.id)];
-  if (!card) {
-    return (
-      <div className="grid gap-1 rounded-md border border-dashed p-4 text-center text-sm" style={muted} data-testid="content-card-empty">
-        <span className="font-semibold">{lab(labels, `type_${block.type}`)}</span>
-        <span>{lab(labels, ref.id === PLACEHOLDER_ID ? "card_choose" : card === null ? "card_missing" : "content_loading")}</span>
-      </div>
-    );
-  }
+  if (!card) return <CardEmpty block={block} ctx={ctx} />;
   const fact = block.type === "product" ? (block.showPrice && card.priceCents !== null ? formatMoney(card.priceCents, locale) : "") : card.startsAt ? formatDateTime(card.startsAt, locale, "long") : "";
   const past = block.type === "event" && !!card.startsAt && new Date(card.startsAt).getTime() <= ctx.now;
   return (
@@ -496,12 +569,16 @@ function Leaf({ block, selected, ctx }: { block: Block; selected: boolean; ctx: 
     case "event":
     case "webinar":
       return <Card block={block} ctaLabel={block.ctaLabel} onCta={(ctaLabel) => edit({ ...block, ctaLabel }, "cta")} ctx={ctx} />;
+    case "upcoming":
+      return <UpcomingList block={block} onCta={(ctaLabel) => edit({ ...block, ctaLabel }, "cta")} ctx={ctx} />;
+    case "promotion":
+      return <PromotionCode block={block} onText={(text) => edit({ ...block, text }, "text")} ctx={ctx} />;
     default:
       return null;
   }
 }
 
-const LEAF_PADDING: Partial<Record<BlockType, string>> = { button: "px-10 py-3", divider: "px-10 py-4", spacer: "px-10" };
+const LEAF_PADDING: Partial<Record<BlockType, string>> = { button: "px-10 py-3", divider: "px-10 py-4", spacer: "px-10", promotion: "px-10 py-3" };
 /** Whether a key press happened in a text: its keys edit the text, not the block. */
 const editable = (target: EventTarget) => target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !== null;
 

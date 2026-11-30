@@ -228,7 +228,7 @@
       "canvas_hint": "Click in the email to type. Drag blocks and BEAM content in from the left, use + between blocks, or drag a block by its handle to move it.",
       "palette_blocks": "Content",
       "palette_content": "BEAM content",
-      "content_search": "Search events, products, webinars",
+      "content_search": "Search events, products, webinars, codes",
       "content_hint": "Drag an item onto the email, or press it to add it after the selected block.",
       "content_loading": "Loading…",
       "content_error": "The list could not be loaded.",
@@ -354,7 +354,30 @@
       "space_s": "S",
       "space_m": "M",
       "space_l": "L",
-      "block_background": "Background colour"
+      "block_background": "Background colour",
+      "type_upcoming": "Upcoming list",
+      "type_promotion": "Promotion code",
+      "upcoming_kind": "What to list",
+      "upcoming_kind_events": "Events",
+      "upcoming_kind_day_sessions": "Day sessions",
+      "upcoming_kind_night_sessions": "Night sessions",
+      "upcoming_kind_webinars": "Webinars",
+      "upcoming_count": "How many (1 to 6)",
+      "upcoming_within": "Only within the next days (optional)",
+      "upcoming_within_placeholder": "No limit",
+      "upcoming_help": "The list is filled in when the email is sent, so it always shows what is really coming. Sessions that have started or are full are left out.",
+      "upcoming_empty": "Nothing matches right now: the email leaves this block out.",
+      "upcoming_summary": "The next {count}: {kind}",
+      "upcoming_live": "Live list: as it is today",
+      "field_promotion": "Promotion",
+      "picker_promotion": "Choose a promotion code",
+      "promotion_text": "Line of text above the code",
+      "promotion_text_placeholder": "Tell what the code gives",
+      "promotion_help": "The code and its end date come from the promotion. If it is no longer active when the email is sent, the block is left out.",
+      "promotion_until": "Valid until {date}",
+      "group_promotions": "Promotion codes",
+      "warning_upcoming_empty": "An upcoming list has nothing to show right now and is left out.",
+      "warning_promotion_unavailable": "A promotion code block refers to a promotion that is not active and shows nothing."
     },
     "preview": {
       "title": "Template preview",
@@ -776,7 +799,8 @@
     },
     "blocks": {
       "event_opens_for_you": "Opens for you on {date}",
-      "event_view": "View the event"
+      "event_view": "View the event",
+      "promotion_valid_until": "Valid until {date}"
     },
     "ai": {
       "tab_manual": "Start manually",

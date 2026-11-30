@@ -27,16 +27,17 @@ export const PLACEHOLDER_ID = "00000000-0000-4000-8000-000000000000";
  * The button text a new product, event or webinar card starts with, in the language of the tab it
  * lands in: an empty label left that language "incomplete" the moment something was dragged in.
  */
-const CARD_CTA: Record<"product" | "event" | "webinar", Record<Locale, string>> = {
+const CARD_CTA: Record<"product" | "event" | "webinar" | "upcoming", Record<Locale, string>> = {
   product: { "nl-BE": "Bekijk het aanbod", "fr-BE": "Voir l'offre", en: "View the offer" },
   event: { "nl-BE": "Schrijf je in", "fr-BE": "Inscrivez-vous", en: "Sign up" },
   webinar: { "nl-BE": "Schrijf je in", "fr-BE": "Inscrivez-vous", en: "Sign up" },
+  upcoming: { "nl-BE": "Schrijf je in", "fr-BE": "Inscrivez-vous", en: "Sign up" },
 };
 
 /** A new block of `type` with editable defaults; with `locale`, cards get their default button text. */
 export function newBlock(type: BlockType, locale?: Locale): Block {
   const id = newBlockId();
-  const cta = (kind: "product" | "event" | "webinar") => (locale ? CARD_CTA[kind][locale] : "");
+  const cta = (kind: keyof typeof CARD_CTA) => (locale ? CARD_CTA[kind][locale] : "");
   switch (type) {
     case "heading":
       return { id, type, level: 2, text: "" };
@@ -58,17 +59,22 @@ export function newBlock(type: BlockType, locale?: Locale): Block {
       return { id, type, sessionId: PLACEHOLDER_ID, ctaLabel: cta("event") };
     case "webinar":
       return { id, type, webinarId: PLACEHOLDER_ID, ctaLabel: cta("webinar") };
+    case "upcoming":
+      return { id, type, kind: "events", count: 3, ctaLabel: cta("upcoming") };
+    case "promotion":
+      return { id, type, promotionId: PLACEHOLDER_ID, text: "" };
     case "dynamic":
       return { id, type, variants: [{ when: { status: "member" }, blocks: [] }], fallback: [] };
   }
 }
 
-/** A `product`, `event` or `webinar` block that already points at `id` (a row of the BEAM content library). */
-export function newContentBlock(kind: "product" | "event" | "webinar", id: string, locale?: Locale): Block {
+/** A `product`, `event`, `webinar` or `promotion` block that already points at `id` (a row of the BEAM content library). */
+export function newContentBlock(kind: "product" | "event" | "webinar" | "promotion", id: string, locale?: Locale): Block {
   const block = newBlock(kind, locale);
   if (block.type === "product") return { ...block, productId: id };
   if (block.type === "event") return { ...block, sessionId: id };
   if (block.type === "webinar") return { ...block, webinarId: id };
+  if (block.type === "promotion") return { ...block, promotionId: id };
   return block;
 }
 
@@ -98,15 +104,11 @@ export function allowedIn(kind: ListKind, type: BlockType): boolean {
   return kind === "root" || (type !== "dynamic" && (kind === "dynamic" || type !== "columns"));
 }
 
-/** Every block type in palette order: the card blocks together, layout and dynamic content last. */
-export const PALETTE_TYPES: readonly BlockType[] = [
-  ...BLOCK_TYPES.filter((t) => t !== "columns" && t !== "dynamic" && t !== "webinar" && t !== "event" && t !== "product"),
-  "product",
-  "event",
-  "webinar",
-  "columns",
-  "dynamic",
-];
+/** The blocks filled by the platform, in palette order. */
+const PLATFORM_TYPES: readonly BlockType[] = ["product", "event", "webinar", "upcoming", "promotion"];
+
+/** Every block type in palette order: the platform's blocks together, layout and dynamic content last. */
+export const PALETTE_TYPES: readonly BlockType[] = [...BLOCK_TYPES.filter((t) => t !== "columns" && t !== "dynamic" && !PLATFORM_TYPES.includes(t)), ...PLATFORM_TYPES, "columns", "dynamic"];
 
 /** The block types a list of `kind` offers, in palette order. */
 export const typesFor = (kind: ListKind): readonly BlockType[] => PALETTE_TYPES.filter((t) => allowedIn(kind, t));

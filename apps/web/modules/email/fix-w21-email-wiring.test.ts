@@ -164,10 +164,10 @@ describe("SI-1: an invalid stored document ends the message failed", () => {
 describe("cards of previews and publish (request email-P8)", () => {
   it("resolveCardsFor copies opensForCustomersAt from booking's session card", async () => {
     const session = await leadMagnet();
-    const cards = await resolveCardsFor(h.db, "en")({ productIds: [], sessionIds: [session.id], webinarIds: [] });
+    const cards = await resolveCardsFor(h.db, "en")({ productIds: [], sessionIds: [session.id], webinarIds: [], upcoming: [], promotionIds: [] });
     expect(cards.events[session.id]?.opensForCustomersAt).toEqual(session.leadWindowEndAt);
     await release(session.id);
-    const after = await resolveCardsFor(h.db, "en")({ productIds: [], sessionIds: [session.id], webinarIds: [] });
+    const after = await resolveCardsFor(h.db, "en")({ productIds: [], sessionIds: [session.id], webinarIds: [], upcoming: [], promotionIds: [] });
     expect(after.events[session.id]?.opensForCustomersAt ?? null).toBeNull();
   });
 

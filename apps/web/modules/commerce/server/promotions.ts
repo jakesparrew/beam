@@ -15,8 +15,8 @@
 import { z } from "zod";
 import { orders, promotionRedemptions, promotions } from "@beam/db/schema";
 import { ORDER_CHANNELS, PRODUCT_KINDS, PROMOTION_KINDS, normalisePromoCode, type OrderChannel, type PromotionRow } from "@beam/core/commerce";
-import { LocalizedTextSchema, missingLocales } from "@beam/core/i18n";
-import { and, eq, gt, isNotNull, isNull, lte, ne, or, sql, ConflictError, NotFoundError, ValidationError, type Ctx, type DbOrTx } from "@/lib/ctx";
+import { LocalizedTextSchema, missingLocales, type Locale } from "@beam/core/i18n";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql, ConflictError, NotFoundError, ValidationError, type Ctx, type DbOrTx } from "@/lib/ctx";
 import { getCompany, getPersonStatus, isInSegment } from "@/modules/crm/api";
 
 export type PromotionDbRow = typeof promotions.$inferSelect;
@@ -281,4 +281,40 @@ export async function loadEligiblePromotions(
     out.push({ ...toPromotionRow(r), isEligible: await isPromotionEligible(tx, r, input, cache) });
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// Email's promotion code block
+// ---------------------------------------------------------------------------
+
+export type PromotionOption = { promotionId: string; code: string; name: string; kind: (typeof PROMOTION_KINDS)[number]; value: number; endsAt: Date | null };
+
+/**
+ * Email's content library, its promotion picker and its `promotion` block: promotions with a code
+ * that can be used at `now` (active, started, not ended, uses left), named in `locale`, the one
+ * that ends soonest first. Without `ids`: at most `limit` (1 to 100), `q` on the code or the name.
+ * With `ids`: exactly those, when they can be used; one that cannot is simply absent. Who may use
+ * a code (its eligibility rules) is decided at checkout, not here. No person data.
+ */
+export async function listPromotionOptions(db: DbOrTx, input: { locale: Locale; now: Date; limit: number; q?: string; ids?: string[] }): Promise<PromotionOption[]> {
+  if (input.ids && !input.ids.length) return [];
+  const name = sql<string>`coalesce(${promotions.name}->>${input.locale}, '')`;
+  const q = input.q?.trim();
+  const like = q ? `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
+  const rows = await db
+    .select({ promotionId: promotions.id, code: promotions.code, name, kind: promotions.kind, value: promotions.value, endsAt: promotions.endsAt })
+    .from(promotions)
+    .where(
+      and(
+        isNotNull(promotions.code),
+        eq(promotions.isActive, true),
+        lte(promotions.startsAt, input.now),
+        or(isNull(promotions.endsAt), gt(promotions.endsAt, input.now)),
+        or(isNull(promotions.maxUses), sql`${promotions.usesCount} < ${promotions.maxUses}`),
+        input.ids ? inArray(promotions.id, input.ids) : like ? sql`(${promotions.code} ilike ${like} or ${name} ilike ${like})` : undefined,
+      ),
+    )
+    .orderBy(sql`${promotions.endsAt} asc nulls last`, asc(promotions.code))
+    .limit(Math.max(1, Math.min(input.limit, 100)));
+  return rows.flatMap((r) => (r.code ? [{ ...r, code: r.code }] : []));
 }

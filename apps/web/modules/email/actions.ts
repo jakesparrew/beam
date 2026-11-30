@@ -92,7 +92,7 @@ import {
   updateCampaignRecord,
 } from "./server/campaigns";
 import { AcceptAiDraftInput, acceptAiDraftRecord, DiscardAiDraftInput, discardAiDraftRecord, RequestAiDraftInput, requestAiDraftRecord } from "./server/ai-draft";
-import { listContent, ListContentInput, resolveContent, ResolveContentInput } from "./server/content-library";
+import { listContent, ListContentInput, resolveContent, ResolveContentInput, resolveUpcoming, UpcomingListInput } from "./server/content-library";
 import { getAudienceEstimate } from "./server/plan";
 import {
   archiveTemplateRecord,
@@ -164,6 +164,12 @@ export const listEmailContent = action(
 export const resolveEmailContent = action(
   { name: "email.content_resolve", audience: "staff", permission: "email.write", input: ResolveContentInput, audit: false },
   (ctx, input) => resolveContent(ctx.tx, input, ctx.now),
+);
+
+/** The rows an `upcoming` block shows right now, for the canvas (read-only): the same rule the preview and the send apply. */
+export const previewUpcomingList = action(
+  { name: "email.upcoming_preview", audience: "staff", permission: "email.write", input: UpcomingListInput, audit: false },
+  async (ctx, input) => (await resolveUpcoming(ctx.tx, input, ctx.now)).map((row) => ({ id: row.id, title: row.title, startsAt: row.startsAt.toISOString() })),
 );
 
 /** Editor images may be at most 2 MB (rule 22; the editor refuses larger files before upload too). */

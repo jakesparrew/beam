@@ -8,8 +8,9 @@
  *
  * The format grows by addition only, so `schemaVersion` stays 1 and every stored document keeps
  * parsing: the optional document `theme` (`./theme`, only the fields that differ from BEAM's
- * look) and the optional per-block `align`, `spaceAbove`, `spaceBelow` and `background`. A
- * document without them is exactly a document from before they existed.
+ * look), the optional per-block `align`, `spaceAbove`, `spaceBelow` and `background`, and the
+ * leaf block types `upcoming` and `promotion`. A document without them is exactly a document from
+ * before they existed.
  */
 import { z } from "zod";
 import { LOCALES, type Locale } from "../i18n/locales";
@@ -27,8 +28,24 @@ export const BLOCK_TYPES = [
   "event",
   "dynamic",
   "webinar",
+  "upcoming",
+  "promotion",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
+
+/** What an `upcoming` block lists: the next events, day sessions, night sessions or webinars. */
+export const UPCOMING_KINDS = ["events", "day_sessions", "night_sessions", "webinars"] as const;
+export type UpcomingKind = (typeof UPCOMING_KINDS)[number];
+/** An `upcoming` block shows 1 to 6 items. */
+export const UPCOMING_MAX_COUNT = 6;
+
+/**
+ * The last moment a promotion that ends at `endsAt` can be used. A promotion's end is exclusive,
+ * so one that ends at midnight reads "valid until" the day before, not the day it is already over.
+ */
+export function promotionLastMoment(endsAt: Date | string): Date {
+  return new Date(new Date(endsAt).getTime() - 1000);
+}
 
 export const MAX_BLOCKS_PER_LOCALE = 200;
 export const MAX_DOCUMENT_BYTES = 256 * 1024;
@@ -75,9 +92,22 @@ export type ProductBlock = { id: string; type: "product"; productId: string; sho
 export type EventBlock = { id: string; type: "event"; sessionId: string; ctaLabel: string; showLeadWindow?: boolean } & BlockStyle;
 /** R2 (email-P8): a webinar card (`webinar.getWebinarCards`): title, Brussels date and time, and a button to its landing page. */
 export type WebinarBlock = { id: string; type: "webinar"; webinarId: string; ctaLabel: string } & BlockStyle;
+/**
+ * "The next N": items chosen by a rule, not by hand, resolved when the email is compiled for a
+ * preview and again when it is sent, so a recurring newsletter always shows what is really
+ * coming. Each row is a title, its Brussels date and time and a button with `ctaLabel`. Sessions
+ * that have started or are full are left out; with nothing to show the block renders nothing.
+ * `withinDays` limits the list to what starts in the next X days.
+ */
+export type UpcomingBlock = { id: string; type: "upcoming"; kind: UpcomingKind; count: number; withinDays?: number; ctaLabel: string } & BlockStyle;
+/**
+ * One active commerce promotion: its code shown large, the line of `text` above it and its end
+ * date when it has one. A promotion that is no longer active when the email is sent is left out.
+ */
+export type PromotionBlock = { id: string; type: "promotion"; promotionId: string; text: string } & BlockStyle;
 
 /** A block that holds no other blocks. */
-export type LeafBlock = HeadingBlock | TextBlock | ImageBlock | ButtonBlock | DividerBlock | SpacerBlock | ProductBlock | EventBlock | WebinarBlock;
+export type LeafBlock = HeadingBlock | TextBlock | ImageBlock | ButtonBlock | DividerBlock | SpacerBlock | ProductBlock | EventBlock | WebinarBlock | UpcomingBlock | PromotionBlock;
 export type Column = { width: number; blocks: LeafBlock[] };
 /** With a background and spacing, a `columns` block is the email's "section". */
 export type ColumnsBlock = { id: string; type: "columns"; columns: Column[]; stackOnMobile: boolean } & BlockStyle;
@@ -135,8 +165,22 @@ export const EventBlockSchema = z
   .object({ id: blockId, type: z.literal("event"), sessionId: z.string().uuid(), ctaLabel: z.string(), showLeadWindow: z.boolean().optional(), ...styled })
   .strict();
 export const WebinarBlockSchema = z.object({ id: blockId, type: z.literal("webinar"), webinarId: z.string().uuid(), ctaLabel: z.string(), ...styled }).strict();
+export const UpcomingBlockSchema = z
+  .object({
+    id: blockId,
+    type: z.literal("upcoming"),
+    kind: z.enum(UPCOMING_KINDS),
+    count: z.number().int().min(1).max(UPCOMING_MAX_COUNT),
+    withinDays: z.number().int().min(1).max(365).optional(),
+    ctaLabel: z.string(),
+    ...styled,
+  })
+  .strict();
+export const PromotionBlockSchema = z.object({ id: blockId, type: z.literal("promotion"), promotionId: z.string().uuid(), text: z.string(), ...styled }).strict();
 
 export const LeafBlockSchema = z.discriminatedUnion("type", [
+  UpcomingBlockSchema,
+  PromotionBlockSchema,
   HeadingBlockSchema,
   TextBlockSchema,
   ImageBlockSchema,

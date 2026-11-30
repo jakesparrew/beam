@@ -16,16 +16,18 @@
  */
 import { useCallback, useEffect, useState, type RefObject } from "react";
 import { Button, cn, Combobox, Input, type ComboboxOption } from "@beam/ui";
-import { formatDateTime, formatMoney, type Locale } from "@beam/core/i18n";
+import { promotionLastMoment } from "@beam/core/email";
+import { formatDate, formatDateTime, formatMoney, type Locale } from "@beam/core/i18n";
 import { listEmailContent } from "../../actions";
 import { Icon } from "./icons";
 import { BEAM_DRAG, lab, type ContentItem, type ContentKind, type DragPayload, type EditorLabels } from "./shared";
 
 /** The groups in library order. */
-const GROUPS = ["events", "sessions", "packages", "memberships", "vouchers", "items", "webinars"] as const;
+const GROUPS = ["events", "sessions", "packages", "memberships", "vouchers", "items", "webinars", "promotions"] as const;
 
-/** The fact that matters of a row: the price of a product, the start of an event, session or webinar. */
-export function contentFact(item: Pick<ContentItem, "kind" | "startsAt" | "priceCents">, locale: Locale, labels: EditorLabels): string {
+/** The fact that matters of a row: the price of a product, the start of an event, session or webinar, the name and end date of a promotion. */
+export function contentFact(item: Pick<ContentItem, "kind" | "startsAt" | "priceCents" | "note" | "endsAt">, locale: Locale, labels: EditorLabels): string {
+  if (item.kind === "promotion") return [item.note, item.endsAt ? lab(labels, "promotion_until", { date: formatDate(promotionLastMoment(item.endsAt), locale, "medium") }) : null].filter(Boolean).join(" · ");
   if (item.priceCents !== null) return formatMoney(item.priceCents, locale);
   if (item.startsAt) return formatDateTime(item.startsAt, locale, "medium");
   return item.kind === "webinar" ? lab(labels, "on_demand") : "";

@@ -175,7 +175,8 @@ export function versionTexts(version: Pick<VersionRow, "subject" | "preheader" |
         push(b.alt);
         push(b.href);
       }
-      else if (b.type === "product" || b.type === "event") push(b.ctaLabel);
+      else if (b.type === "product" || b.type === "event" || b.type === "upcoming") push(b.ctaLabel);
+      else if (b.type === "promotion") push(b.text);
     });
   }
   return out;

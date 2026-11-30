@@ -12,7 +12,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { Alert, AlertDescription, Button, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@beam/ui";
-import { resolveTheme, type Block, type BlockType, type ColumnsBlock, type DynamicBlock, type EmailTheme } from "@beam/core/email";
+import { resolveTheme, UPCOMING_KINDS, UPCOMING_MAX_COUNT, type Block, type BlockType, type ColumnsBlock, type DynamicBlock, type EmailTheme, type UpcomingKind } from "@beam/core/email";
 import type { Locale } from "@beam/core/i18n";
 import { BlockPalette, LEAF_TYPES } from "./BlockPalette";
 import { ContentPicker } from "./ContentLibrary";
@@ -304,6 +304,66 @@ export function BlockInspector({ block, onChange, labels, mergeFields, warnings,
         <>
           {picker("webinar", block.webinarId, (webinarId) => onChange({ ...block, webinarId }))}
           {text(lab(labels, "field_cta"), block.ctaLabel, (v) => onChange({ ...block, ctaLabel: v }))}
+        </>
+      );
+      break;
+    case "upcoming":
+      body = (
+        <>
+          <Field label={lab(labels, "upcoming_kind")}>
+            <Select value={block.kind} disabled={disabled} onValueChange={(v) => onChange({ ...block, kind: v as UpcomingKind })}>
+              <SelectTrigger aria-label={lab(labels, "upcoming_kind")} data-testid="upcoming-kind">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="admin-theme">
+                {UPCOMING_KINDS.map((kind) => (
+                  <SelectItem key={kind} value={kind}>
+                    {lab(labels, `upcoming_kind_${kind}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label={lab(labels, "upcoming_count")}>
+            <Input
+              type="number"
+              min={1}
+              max={UPCOMING_MAX_COUNT}
+              value={block.count}
+              disabled={disabled}
+              aria-label={lab(labels, "upcoming_count")}
+              data-testid="upcoming-count"
+              onChange={(e) => onChange({ ...block, count: Math.max(1, Math.min(UPCOMING_MAX_COUNT, Math.round(Number(e.target.value)) || 1)) })}
+            />
+          </Field>
+          <Field label={lab(labels, "upcoming_within")}>
+            <Input
+              type="number"
+              min={1}
+              max={365}
+              value={block.withinDays ?? ""}
+              placeholder={lab(labels, "upcoming_within_placeholder")}
+              disabled={disabled}
+              aria-label={lab(labels, "upcoming_within")}
+              data-testid="upcoming-within"
+              onChange={(e) => {
+                const days = Math.round(Number(e.target.value));
+                // Empty means no limit: the field is then not part of the block at all.
+                onChange(e.target.value.trim() && days >= 1 ? { ...block, withinDays: Math.min(365, days) } : (({ withinDays: _w, ...rest }) => rest)(block));
+              }}
+            />
+          </Field>
+          {text(lab(labels, "field_cta"), block.ctaLabel, (v) => onChange({ ...block, ctaLabel: v }))}
+          <p className="text-xs text-muted-foreground">{lab(labels, "upcoming_help")}</p>
+        </>
+      );
+      break;
+    case "promotion":
+      body = (
+        <>
+          {picker("promotion", block.promotionId, (promotionId) => onChange({ ...block, promotionId }))}
+          {text(lab(labels, "promotion_text"), block.text, (v) => onChange({ ...block, text: v }))}
+          <p className="text-xs text-muted-foreground">{lab(labels, "promotion_help")}</p>
         </>
       );
       break;

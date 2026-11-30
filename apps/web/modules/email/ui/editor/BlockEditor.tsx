@@ -52,7 +52,7 @@ import {
 } from "@beam/ui";
 import { compactTheme, resolveTheme, walkBlocks, type Block, type BlockDocument, type LocaleCompleteness } from "@beam/core/email";
 import { LOCALES, type Locale, type LocalizedText } from "@beam/core/i18n";
-import { previewTemplate, publishTemplateVersion, renameTemplate, resolveEmailContent, saveTemplateDraft, sendTestEmail, updateCampaign, uploadImage } from "../../actions";
+import { previewTemplate, previewUpcomingList, publishTemplateVersion, renameTemplate, resolveEmailContent, saveTemplateDraft, sendTestEmail, updateCampaign, uploadImage } from "../../actions";
 import { BlockCanvas, paperOf, type CanvasChange } from "./BlockCanvas";
 import { BlockInspector } from "./BlockInspector";
 import { BlockPalette } from "./BlockPalette";
@@ -60,7 +60,7 @@ import { ContentLibrary } from "./ContentLibrary";
 import { cloneWithNewIds, editorReducer, editorState, findBlock, insertBlock, newBlock, newContentBlock, placeAfter, PLACEHOLDER_ID, replaceBlock } from "./doc-ops";
 import { Icon, type IconName } from "./icons";
 import { PreviewFrame, type PreviewData } from "./PreviewFrame";
-import { cardKey, lab, type ContentCards, type ContentItem, type DragPayload, type EditorLabels } from "./shared";
+import { cardKey, lab, upcomingKey, type ContentCards, type ContentItem, type DragPayload, type EditorLabels, type UpcomingLists } from "./shared";
 import { ThemePanel } from "./StylePanel";
 import { TestSendDialog } from "./TestSendDialog";
 import { TokenPicker } from "./TokenPicker";
@@ -112,11 +112,20 @@ const NO_CARDS: ContentCards = {};
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TYPING = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 
-/** The `<kind>:<id>` of every product, session and webinar the blocks point at. */
+/** The `<kind>:<id>` of every product, session, webinar and promotion the blocks point at. */
 function contentKeys(blocks: readonly Block[]): string[] {
   const keys = new Set<string>();
   walkBlocks(blocks, (b) => {
-    const ref = b.type === "product" ? cardKey("product", b.productId) : b.type === "event" ? cardKey("event", b.sessionId) : b.type === "webinar" ? cardKey("webinar", b.webinarId) : null;
+    const ref =
+      b.type === "product"
+        ? cardKey("product", b.productId)
+        : b.type === "event"
+          ? cardKey("event", b.sessionId)
+          : b.type === "webinar"
+            ? cardKey("webinar", b.webinarId)
+            : b.type === "promotion"
+              ? cardKey("promotion", b.promotionId)
+              : null;
     if (ref && !ref.endsWith(PLACEHOLDER_ID)) keys.add(ref);
   });
   return [...keys].sort();
@@ -179,6 +188,7 @@ export function BlockEditor(props: BlockEditorProps) {
   const [campaignVersion, setCampaignVersion] = useState(rename && "campaignId" in rename ? rename.version : 0);
   /** The cards of what the blocks point at, per locale (titles are in the locale's language). */
   const [cards, setCards] = useState<Partial<Record<Locale, Record<string, ContentItem | null>>>>({});
+  const [lists, setLists] = useState<UpcomingLists>({});
   const rootRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragPayload | null>(null);
 
@@ -284,13 +294,29 @@ export function BlockEditor(props: BlockEditorProps) {
       if (!live) return;
       setCards((c) => ({ ...c, [locale]: { ...Object.fromEntries(keys.map((k) => [k, null])), ...c[locale], ...Object.fromEntries(found.map((item) => [cardKey(item.kind, item.id), item])) } }));
     };
-    resolveEmailContent({ locale, productIds: idsOf("product"), sessionIds: idsOf("event"), webinarIds: idsOf("webinar") })
+    resolveEmailContent({ locale, productIds: idsOf("product"), sessionIds: idsOf("event"), webinarIds: idsOf("webinar"), promotionIds: idsOf("promotion") })
       .then((result) => settle(result.ok ? result.data : []))
       .catch(() => settle([]));
     return () => {
       live = false;
     };
   }, [locale, missing]);
+
+  // What the `upcoming` blocks of the open locale list right now, asked once per rule: the canvas
+  // shows the rows the email would show today.
+  const askedLists = useRef(new Set<string>());
+  useEffect(() => {
+    walkBlocks(blocks, (b) => {
+      if (b.type !== "upcoming") return;
+      const key = upcomingKey(locale, b);
+      if (askedLists.current.has(key)) return;
+      askedLists.current.add(key);
+      const settle = (rows: UpcomingLists[string]) => setLists((l) => ({ ...l, [key]: rows }));
+      previewUpcomingList({ locale, kind: b.kind, count: b.count, ...(b.withinDays ? { withinDays: b.withinDays } : {}) })
+        .then((result) => settle(result.ok ? result.data : null))
+        .catch(() => settle(null));
+    });
+  }, [blocks, locale]);
   const rememberCard = useCallback((item: ContentItem) => setCards((c) => ({ ...c, [locale]: { ...c[locale], [cardKey(item.kind, item.id)]: item } })), [locale]);
 
   async function publish() {
@@ -588,6 +614,7 @@ export function BlockEditor(props: BlockEditorProps) {
             onChange={changeBlocks}
             dragRef={dragRef}
             cards={localeCards}
+            lists={lists}
             locale={locale}
             mergeFields={props.mergeFields}
             focusId={state.focusId}

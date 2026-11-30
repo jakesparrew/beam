@@ -95,8 +95,8 @@ function DeltaLine({ delta }: { delta: StatDelta }) {
   const tone = delta.direction === "flat" ? "text-muted-foreground" : good ? "text-[var(--status-ok)]" : "text-[var(--status-bad)]";
   const chip = delta.direction === "flat" ? "bg-muted" : good ? "bg-[var(--status-ok-soft)]" : "bg-[var(--status-bad-soft)]";
   return (
-    <span className="inline-flex items-center gap-1.5" data-slot="stat-delta" data-direction={delta.direction}>
-      <span className={cn("inline-flex items-center gap-1 font-semibold", tone)}>
+    <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5" data-slot="stat-delta" data-direction={delta.direction}>
+      <span className={cn("inline-flex items-center gap-1 font-semibold whitespace-nowrap", tone)}>
         <span aria-hidden="true" className={cn("grid size-4 place-items-center rounded-full", chip)}>
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-2.5">
             {delta.direction === "up" ? <path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10" /> : delta.direction === "down" ? <path d="M4.5 4.5l7 7M11.5 6v5.5H6" /> : <path d="M3.5 8h9" />}
@@ -105,7 +105,7 @@ function DeltaLine({ delta }: { delta: StatDelta }) {
         {delta.value}
       </span>
       {delta.label ? " " : null}
-      {delta.label ? <span className="text-muted-foreground">{delta.label}</span> : null}
+      {delta.label ? <span className="whitespace-nowrap text-muted-foreground">{delta.label}</span> : null}
     </span>
   );
 }
@@ -113,7 +113,7 @@ function DeltaLine({ delta }: { delta: StatDelta }) {
 /** The "(i)" after a label; its text is the tooltip and the accessible name. */
 export function InfoHint({ text }: { text: string }) {
   return (
-    <span role="img" aria-label={text} title={text} className="inline-grid size-3.5 cursor-help place-items-center text-muted-foreground/80">
+    <span role="img" aria-label={text} title={text} className="inline-grid size-3.5 cursor-help place-items-center align-[-2px] text-muted-foreground/80">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" className="size-3.5" aria-hidden="true">
         <circle cx="8" cy="8" r="6.25" />
         <path d="M8 7.25v4M8 4.9v.1" strokeLinecap="round" />
@@ -151,10 +151,15 @@ export function StatCard({
   return (
     <section data-slot="stat-card" className={cn("relative isolate overflow-hidden rounded-xl border border-border bg-card px-4 pt-3.5 pb-3.5", SHADOW, className)} {...rest}>
       <span aria-hidden="true" className="texture-dots pointer-events-none absolute top-0 right-0 -z-10 h-24 w-36 [mask-image:radial-gradient(ellipse_at_top_right,black_10%,transparent_70%)]" />
-      <div className="flex items-start justify-between gap-3">
-        <p className="flex min-w-0 items-center gap-1.5 pt-0.5 text-[0.8125rem] font-medium text-muted-foreground">
-          <span className="truncate">{label}</span>
-          {info ? <InfoHint text={info} /> : null}
+      <div className="flex items-start justify-between gap-2">
+        <p className="line-clamp-2 min-w-0 pt-0.5 text-[0.8125rem] leading-snug font-medium text-muted-foreground">
+          {label}
+          {info ? (
+            <>
+              {" "}
+              <InfoHint text={info} />
+            </>
+          ) : null}
         </p>
         {icon ? <IconBadge icon={icon} tone={tone} variant="solid" size="sm" /> : null}
       </div>
@@ -206,8 +211,8 @@ export function ChartCard({
 } & Omit<HTMLAttributes<HTMLElement>, "title">) {
   return (
     <section data-slot="chart-card" aria-labelledby={titleId} className={cn("flex min-w-0 flex-col rounded-xl border border-border bg-card", SHADOW, className)} {...rest}>
-      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pt-4">
-        <div className="flex min-w-0 items-start gap-2.5">
+      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pt-4 sm:flex-nowrap">
+        <div className="flex min-w-0 flex-1 items-start gap-2.5">
           {icon ? <IconBadge icon={icon} size="sm" className="mt-px" /> : null}
           <div className="grid min-w-0 gap-0.5">
             <h2 id={titleId} className="scroll-mt-4 text-[0.9375rem] leading-6 font-semibold tracking-[-0.01em]">
@@ -216,7 +221,7 @@ export function ChartCard({
             {subtitle ? <p className="text-[0.75rem] text-muted-foreground">{subtitle}</p> : null}
           </div>
         </div>
-        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
       </header>
       <div className={cn("min-w-0 flex-1", flush ? "pt-3" : "px-5 pt-4 pb-5")}>{children}</div>
       {footer ? <footer className="border-t border-border px-5 py-3 text-[0.75rem] text-muted-foreground">{footer}</footer> : null}

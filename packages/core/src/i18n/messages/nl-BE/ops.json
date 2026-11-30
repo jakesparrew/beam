@@ -156,7 +156,10 @@
         "greeting_afternoon": "Goedemiddag, {name}",
         "greeting_evening": "Goedenavond, {name}",
         "open_bookings": "Alle boekingen",
-        "to_do_hint": "Lijsten van klanten die je best contacteert. Open een lijst om te zien wie, en maak er een taak van met +."
+        "to_do_hint": "Lijsten van klanten die je best contacteert. Open een lijst om te zien wie, en maak er een taak van met +.",
+        "col_list": "Lijst",
+        "col_count": "Aantal",
+        "all_clear": "Alles in orde: niets op te volgen."
       },
       "daily": {
         "day_switch": "Kies de dag",
@@ -228,8 +231,8 @@
         "kpi_clients": "Klanten",
         "kpi_clients_sub": "{count, plural, =0 {geen nieuwe klanten} one {# nieuwe klant} other {# nieuwe klanten}}",
         "kpi_revenue": "Omzet",
-        "kpi_week": "Komende 7 dagen",
-        "kpi_week_sub": "vrije plaatsen in {count, plural, one {# sessie} other {# sessies}}",
+        "kpi_week": "Vrije plaatsen",
+        "kpi_week_sub": "in {count, plural, one {# sessie} other {# sessies}}, komende 7 dagen",
         "vs_last_week": "t.o.v. vorige week",
         "week_title": "Bezetting deze week",
         "week_busiest": "Drukste momenten",
@@ -283,6 +286,21 @@
         "fill_open_session": "Sessie openen",
         "fill_add_booking": "Boeking toevoegen",
         "fill_mail": "Klanten mailen om te vullen",
+        "chart_view": "Periode van de grafiek",
+        "chart_day": "Dag",
+        "chart_week": "Week",
+        "chart_avg_label": "gemiddelde bezetting",
+        "chart_summary": "Gemiddelde bezetting: {avg}%. Volzet: {full}. Bijna volzet: {almost}. Met vrije plaatsen: {free}. Voorbij: {past}.",
+        "legend_booked": "Geboekt",
+        "day_sessions_title": "Sessies op {date}",
+        "clients_more": "Nog {count} tonen",
+        "kpi_occupancy_info": "Geboekte en vastgehouden plaatsen ten opzichte van de capaciteit van de sessies van de dag, vergeleken met dezelfde weekdag vorige week.",
+        "kpi_clients_info": "Klanten met een boeking op deze dag; eerste bezoeken worden apart geteld.",
+        "kpi_revenue_info": "Betaalde bestellingen van de dag, btw inbegrepen en terugbetalingen afgetrokken, vergeleken met dezelfde weekdag vorige week.",
+        "kpi_sessions": "Sessies",
+        "kpi_sessions_info": "Geplande sessies op deze dag (zonder geannuleerde sessies en webinars).",
+        "kpi_sessions_sub": "{count, plural, =0 {geen volzet} other {# volzet}}",
+        "kpi_week_info": "Vrije plaatsen in open sessies de komende 7 dagen.",
         "opp_short": {
           "first_visit": "Eerste bezoek",
           "package_low": "Laatste {kind}tegoed",
@@ -292,7 +310,15 @@
           "free_session_unused": "Gratis {kind}sessie over"
         }
       },
-      "count_tasks": "{count, plural, one {# taak} other {# taken}}"
+      "count_tasks": "{count, plural, one {# taak} other {# taken}}",
+      "assistant": {
+        "intro_ask": "Stel een vraag over boekingen, klanten en omzet.",
+        "intro_assistant": "Bekijk wat de websiteassistent doet en neem zijn gesprekken over.",
+        "placeholder": "Waarmee kan ik je helpen?",
+        "chip_contact_week": "Wie deze week contacteren",
+        "chip_top_revenue": "Beste klanten dit jaar",
+        "chip_month_change": "Evolutie van de omzet"
+      }
     },
     "period": {
       "day": "Dag",

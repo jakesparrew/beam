@@ -156,7 +156,10 @@
         "greeting_afternoon": "Good afternoon, {name}",
         "greeting_evening": "Good evening, {name}",
         "open_bookings": "All bookings",
-        "to_do_hint": "Lists of clients worth contacting. Open a list to see who, and turn it into a task with +."
+        "to_do_hint": "Lists of clients worth contacting. Open a list to see who, and turn it into a task with +.",
+        "col_list": "List",
+        "col_count": "Count",
+        "all_clear": "All clear: nothing to follow up."
       },
       "daily": {
         "day_switch": "Choose the day",
@@ -228,8 +231,8 @@
         "kpi_clients": "Clients",
         "kpi_clients_sub": "{count, plural, =0 {no new clients} one {# new client} other {# new clients}}",
         "kpi_revenue": "Revenue",
-        "kpi_week": "Next 7 days",
-        "kpi_week_sub": "free places in {count, plural, one {# session} other {# sessions}}",
+        "kpi_week": "Free places",
+        "kpi_week_sub": "in {count, plural, one {# session} other {# sessions}} over the next 7 days",
         "vs_last_week": "vs last week",
         "week_title": "Occupancy this week",
         "week_busiest": "Busiest times",
@@ -283,6 +286,21 @@
         "fill_open_session": "Open session",
         "fill_add_booking": "Add booking",
         "fill_mail": "Email clients to fill it",
+        "chart_view": "Chart period",
+        "chart_day": "Day",
+        "chart_week": "Week",
+        "chart_avg_label": "average occupancy",
+        "chart_summary": "Average occupancy: {avg}%. Full: {full}. Almost full: {almost}. With free places: {free}. Over: {past}.",
+        "legend_booked": "Booked",
+        "day_sessions_title": "Sessions on {date}",
+        "clients_more": "Show {count} more",
+        "kpi_occupancy_info": "Booked and held places out of the capacity of the day's sessions, compared with the same weekday last week.",
+        "kpi_clients_info": "Clients with a booking on this day; first visits are counted apart.",
+        "kpi_revenue_info": "Paid orders of the day, VAT included and refunds deducted, compared with the same weekday last week.",
+        "kpi_sessions": "Sessions",
+        "kpi_sessions_info": "Sessions planned on this day (cancelled sessions and webinars left out).",
+        "kpi_sessions_sub": "{count, plural, =0 {none full} other {# full}}",
+        "kpi_week_info": "Free places in open sessions over the next 7 days.",
         "opp_short": {
           "first_visit": "First visit",
           "package_low": "Last {kind} credit",
@@ -292,7 +310,15 @@
           "free_session_unused": "Free {kind} session left"
         }
       },
-      "count_tasks": "{count, plural, one {# task} other {# tasks}}"
+      "count_tasks": "{count, plural, one {# task} other {# tasks}}",
+      "assistant": {
+        "intro_ask": "Ask anything about bookings, clients and revenue.",
+        "intro_assistant": "See what the website assistant does and pick up its conversations.",
+        "placeholder": "How can I help you today?",
+        "chip_contact_week": "Who to contact this week",
+        "chip_top_revenue": "Top clients this year",
+        "chip_month_change": "Revenue trend"
+      }
     },
     "period": {
       "day": "Day",

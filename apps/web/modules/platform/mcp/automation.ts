@@ -8,7 +8,7 @@ import { NotFoundError } from "@/lib/ctx";
 import { getAutomationOverview, listAutomationSummaries } from "@/modules/automation/api";
 import { getTemplateRefs } from "@/modules/email/api";
 import { defineTool, type McpTool } from "./registry";
-import { beamLink, page, paged, SMALL_AUDIENCE, withoutPersonIds } from "./shared";
+import { beamLink, CONTENT_BUDGET, fit, page, paged, SMALL_AUDIENCE, withoutPersonIds } from "./shared";
 
 const STATUSES = ["draft", "active", "paused", "archived"] as const;
 
@@ -73,10 +73,15 @@ export const automationTools: readonly McpTool[] = [
       if (!automation) throw new NotFoundError();
       const templates = new Map((await getTemplateRefs(ctx.tx, automation.emailSteps.map((s) => s.template))).map((t) => [t.slug, t]));
       const s = automation.stats;
+      const definition = withoutPersonIds(withoutWebhookSecrets(automation.definition)) as { steps?: unknown[] } | null;
+      // Forty steps of long Slack texts would not fit one result: the first steps that do.
+      const steps = definition?.steps ?? [];
+      const shown = fit(steps, CONTENT_BUDGET);
       return {
         ...automation,
         stats: s.activeCount + s.completedCount + s.exitedCount < SMALL_AUDIENCE ? { smallAudience: true, lastRunAt: s.lastRunAt, note: SMALL_NOTE } : s,
-        definition: withoutPersonIds(withoutWebhookSecrets(automation.definition)),
+        definition: shown.length < steps.length ? { ...definition, steps: shown } : definition,
+        ...(shown.length < steps.length ? { stepsCut: `Only the first ${shown.length} of ${steps.length} steps fit one result; the automation in BEAM shows all of them.` } : {}),
         emailSteps: automation.emailSteps.map((s) => {
           const t = templates.get(s.template);
           return { ...s, templateInBeam: t ? { id: t.id, name: t.name, kind: t.kind, status: t.status, isSystem: t.isSystem } : null };

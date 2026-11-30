@@ -161,6 +161,17 @@ describe("get_automation", () => {
     expect(await h.db.select().from(automations)).toEqual(before);
   });
 
+  it("an automation too long for one result shows its first steps and says how many are left", async () => {
+    const steps = Array.from({ length: 40 }, (_, i) => ({ key: `slack${i}`, type: "notify_slack" as const, text: `Step ${i} ${"x".repeat(1990)}` }));
+    const long = await makeAutomation(h.db, { slug: "mcp-long", group: await makeGroup(h.db, { name: "Long journeys" }), definition: def({ steps }) });
+    const data = await t.run("get_automation", { automationId: long.id });
+    const shown = (data.definition as Definition).steps;
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.length).toBeLessThan(40);
+    expect(shown.map((s) => s.key)).toEqual(steps.slice(0, shown.length).map((s) => s.key));
+    expect(String(data.stepsCut)).toMatch(new RegExp(`first ${shown.length} of 40 steps`));
+  });
+
   it("gives no counts until five people entered, then all of them", async () => {
     const one = await t.run("get_automation", { automationId: id.welcome });
     expect(JSON.stringify(one.stats)).not.toMatch(/:\d/);

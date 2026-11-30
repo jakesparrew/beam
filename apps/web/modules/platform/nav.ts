@@ -64,6 +64,18 @@ export const nav = [
     order: 920,
   },
   {
+    // Not in the sidebar: a row under "Team and access" on `/admin/settings`, while the flag is on.
+    key: "platform.connections",
+    area: "admin",
+    section: "settings",
+    labelKey: "platform.nav.connections",
+    href: "/admin/settings/connections",
+    permission: "users.manage",
+    flag: "ff_platform_mcp_connector",
+    icon: "key",
+    order: 925,
+  },
+  {
     key: "platform.system",
     area: "admin",
     section: "system",

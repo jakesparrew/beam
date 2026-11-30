@@ -484,6 +484,13 @@
       "when": 1795776326429,
       "tag": "0068_products_food_drink",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796064123525,
+      "tag": "0069_oauth_connector",
+      "breakpoints": true
     }
   ]
 }

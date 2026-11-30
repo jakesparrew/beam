@@ -690,3 +690,77 @@ export const monthlyReports = pgTable("monthly_reports", {
   sentByUserId: uuid().references(() => users.id),
   ...timestamps(),
 });
+
+// ---------------------------------------------------------------------------
+// OAuth 2.1 authorization server of the MCP connector (staff only)
+// ---------------------------------------------------------------------------
+
+export const oauthTokensKind = pgEnum("oauth_tokens_kind", ["access", "refresh"]);
+
+/** A public OAuth client that registered itself (RFC 7591). No secret is ever issued; `id` is the `client_id`. */
+export const oauthClients = pgTable(
+  "oauth_clients",
+  {
+    id: id(),
+    name: text().notNull(),
+    redirectUris: text().array().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("oauth_clients_name_ck", sql`length(${t.name}) between 1 and 200`),
+    check("oauth_clients_redirect_uris_ck", sql`cardinality(${t.redirectUris}) between 1 and 10`),
+  ],
+);
+
+/**
+ * One consent of a staff user for a client. It carries its single-use authorization code (only
+ * the sha256 hash, with the PKCE challenge and the redirect URI the code is bound to) and anchors
+ * the tokens: revoking the grant ends them all.
+ */
+export const oauthGrants = pgTable(
+  "oauth_grants",
+  {
+    id: id(),
+    clientId: uuid()
+      .notNull()
+      .references(() => oauthClients.id, { onDelete: "cascade" }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    scope: text().notNull(),
+    /** The MCP endpoint URL the tokens are bound to (RFC 8707). */
+    resource: text().notNull(),
+    redirectUri: text().notNull(),
+    codeHash: text().notNull().unique("oauth_grants_code_hash_unique"),
+    codeChallenge: text().notNull(),
+    codeExpiresAt: tstz().notNull(),
+    codeUsedAt: tstz(),
+    lastUsedAt: tstz(),
+    revokedAt: tstz(),
+    ...timestamps(),
+  },
+  (t) => [
+    index("oauth_grants_user_idx").on(t.userId),
+    index("oauth_grants_client_idx").on(t.clientId),
+  ],
+);
+
+/** Access and refresh tokens: only the sha256 hash is stored. A used refresh token keeps its row, so reuse is detected. */
+export const oauthTokens = pgTable(
+  "oauth_tokens",
+  {
+    id: id(),
+    grantId: uuid()
+      .notNull()
+      .references(() => oauthGrants.id, { onDelete: "cascade" }),
+    kind: oauthTokensKind().notNull(),
+    tokenHash: text().notNull().unique("oauth_tokens_token_hash_unique"),
+    expiresAt: tstz().notNull(),
+    usedAt: tstz(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("oauth_tokens_grant_idx").on(t.grantId),
+    index("oauth_tokens_expires_idx").on(t.expiresAt),
+  ],
+);

@@ -549,6 +549,10 @@
           "assistant": "Rollen, modellen, kostenplafonds en bezoekerslimieten van de assistent.",
           "ads": "De advertentieaccounts waarvan de cijfers dagelijks worden opgehaald.",
           "platform_connections": "Wie Claude met BEAM heeft verbonden, en verbindingen verbreken."
+        },
+        "soon": "Binnenkort",
+        "soon_desc": {
+          "platform_connections": "Verbind uw eigen Claude met BEAM om nieuwsbrieven en doelgroepen klaar te zetten."
         }
       }
     },
@@ -1102,7 +1106,8 @@
       "error_title": "Deze verbinding kan niet worden gemaakt",
       "error_unknown_client": "BEAM kent deze app niet. Verwijder de connector in Claude en voeg hem opnieuw toe.",
       "error_invalid_redirect_uri": "De app vroeg om terug te keren naar een adres dat ze niet heeft geregistreerd. Er is niets verbonden.",
-      "error_no_permission": "Uw rol in BEAM mag de Claude-connector niet gebruiken. Vraag een eigenaar om toegang tot e-mail."
+      "error_no_permission": "Uw rol in BEAM mag de Claude-connector niet gebruiken. Vraag een eigenaar om toegang tot e-mail.",
+      "soon_intro": "Binnenkort verbindt u uw eigen Claude met BEAM. Claude zet dan nieuwsbrieven, doelgroepen en campagnes voor u klaar; versturen doet u altijd zelf in BEAM."
     }
   }
 }

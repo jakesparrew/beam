@@ -549,6 +549,10 @@
           "assistant": "Roles, models, spend caps and visitor limits of the assistant.",
           "ads": "The ad accounts whose figures are pulled every day.",
           "platform_connections": "Who connected Claude to BEAM, and disconnecting."
+        },
+        "soon": "Coming soon",
+        "soon_desc": {
+          "platform_connections": "Connect your own Claude to BEAM to prepare newsletters and audiences."
         }
       }
     },
@@ -1102,7 +1106,8 @@
       "error_title": "This connection cannot be made",
       "error_unknown_client": "BEAM does not know this app. Remove the connector in Claude and add it again.",
       "error_invalid_redirect_uri": "The app asked to return to an address it did not register. Nothing was connected.",
-      "error_no_permission": "Your BEAM role cannot use the Claude connector. Ask an owner for access to email."
+      "error_no_permission": "Your BEAM role cannot use the Claude connector. Ask an owner for access to email.",
+      "soon_intro": "Soon you can connect your own Claude to BEAM. Claude will prepare newsletters, audiences and campaigns for you; sending is always done by you in BEAM."
     }
   }
 }

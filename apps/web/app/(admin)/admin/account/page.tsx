@@ -100,6 +100,16 @@ export default async function AccountPage() {
         <SignOutButton label={tr("platform.shell.sign_out")} variant="default" />
       </section>
 
+      {!connections && canConnect ? (
+        <section aria-labelledby="connector-title" className="grid gap-2" data-testid="connector-soon">
+          <h2 id="connector-title" className="flex items-center gap-2 text-lg font-semibold">
+            {tr("platform.connector.title")}
+            <span className="rounded-full border border-[#c9973a]/40 bg-[#c9973a]/10 px-2 py-0.5 text-[0.6875rem] font-semibold text-[#8a6420]">{tr("platform.settings.overview.soon")}</span>
+          </h2>
+          <p className="text-sm text-muted-foreground">{tr("platform.connector.soon_intro")}</p>
+        </section>
+      ) : null}
+
       {connections && (canConnect || connections.length > 0) ? (
         <section aria-labelledby="connector-title" className="grid gap-4">
           <h2 id="connector-title" className="text-lg font-semibold">

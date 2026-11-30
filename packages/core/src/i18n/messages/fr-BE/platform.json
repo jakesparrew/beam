@@ -549,6 +549,10 @@
           "assistant": "Rôles, modèles, plafonds de dépenses et limites visiteurs de l'assistant.",
           "ads": "Les comptes publicitaires dont les chiffres sont récupérés chaque jour.",
           "platform_connections": "Qui a connecté Claude à BEAM, et déconnexion."
+        },
+        "soon": "Bientôt",
+        "soon_desc": {
+          "platform_connections": "Connectez votre propre Claude à BEAM pour préparer newsletters et audiences."
         }
       }
     },
@@ -1102,7 +1106,8 @@
       "error_title": "Cette connexion ne peut pas être établie",
       "error_unknown_client": "BEAM ne connaît pas cette application. Supprimez le connecteur dans Claude et ajoutez-le à nouveau.",
       "error_invalid_redirect_uri": "L’application a demandé à revenir vers une adresse qu’elle n’a pas enregistrée. Rien n’a été connecté.",
-      "error_no_permission": "Votre rôle dans BEAM ne peut pas utiliser le connecteur Claude. Demandez à un propriétaire l’accès aux e-mails."
+      "error_no_permission": "Votre rôle dans BEAM ne peut pas utiliser le connecteur Claude. Demandez à un propriétaire l’accès aux e-mails.",
+      "soon_intro": "Bientôt, vous connecterez votre propre Claude à BEAM. Claude préparera newsletters, audiences et campagnes ; l’envoi se fait toujours par vous dans BEAM."
     }
   }
 }

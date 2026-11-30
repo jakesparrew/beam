@@ -208,11 +208,15 @@ describe("the first tools", () => {
     expectNoPerson("get_segment (small dynamic)", one);
   });
 
-  it("list_segments pages by 50", async () => {
-    await h.db.insert(segments).values(Array.from({ length: 55 }, (_, i) => ({ name: `Paged ${String(i).padStart(2, "0")}`, kind: "static" as const })));
+  it("list_segments pages by 50, and a page of the longest descriptions fits one result", async () => {
+    const { MAX_RESULT_CHARS } = await import("./registry");
+    await h.db.insert(segments).values(Array.from({ length: 55 }, (_, i) => ({ name: `Paged ${String(i).padStart(2, "0")} ${"n".repeat(190)}`, description: "d".repeat(1000), kind: "static" as const })));
     const first = await run("list_segments");
     expect(first).toMatchObject({ page: 1, pageSize: 50 });
     expect(first.segments as unknown[]).toHaveLength(50);
+    expect(JSON.stringify(first).length).toBeLessThan(MAX_RESULT_CHARS);
+    expect(String(first.note)).toMatch(/cut[\s\S]*get_segment/);
+    expect((first.segments as { description: string }[]).find((s) => s.description?.startsWith("ddd"))!.description).toMatch(/^d{280}…$/);
     const second = await run("list_segments", { page: 2 });
     expect((second.segments as unknown[]).length).toBe((first.total as number) - 50);
   });
@@ -359,5 +363,48 @@ describe("the first tools", () => {
     for (const field of ["schemaVersion", "markdown", "fileId", "ctaLabel", "stackOnMobile", "fallback", "assessmentOutcome"]) expect(schema, field).toContain(`"${field}"`);
     expect((data.tokens as { names: string[] }).names).toEqual([...core.EMAIL_TOKENS]);
     expectNoPerson("describe_email_blocks", data);
+  });
+});
+
+describe("every tool", () => {
+  it("runs once here, and no result carries a person-level key or a seeded person", async () => {
+    const { ensurePersonProfileView } = await import("@/modules/crm/segments/test-fixtures");
+    const { makeAutomation, makeGroup } = await import("@/modules/automation/engine/automation-p2.fixtures");
+    await ensurePersonProfileView(h.db);
+    const automationId = (await makeAutomation(h.db, { slug: "mcp-every-tool", group: await makeGroup(h.db, { name: "Every tool" }) })).id;
+    const everyone = { op: "and", rules: [{ type: "field", field: "status", cmp: "in", value: ["lead", "customer", "member"] }] };
+    const made: Record<string, unknown> = {};
+    // In order: a later call uses what an earlier one made. A new tool is not done until it has its line here.
+    const calls: Record<string, () => Record<string, unknown>> = {
+      whoami: () => ({}),
+      list_segments: () => ({}),
+      get_segment: () => ({ segmentId: seeded.segmentId }),
+      list_campaigns: () => ({}),
+      get_campaign: () => ({ campaignId: seeded.campaignId }),
+      list_templates: () => ({}),
+      get_template: () => ({ templateId: seeded.templateId }),
+      describe_email_blocks: () => ({}),
+      search_content: () => ({}),
+      create_newsletter_draft: () => ({ name: "Every tool", purpose: "newsletter", subject: { en: "Hello {{first_name}}" }, document: { locales: { en: [{ type: "text", markdown: "Hello." }] } } }),
+      update_newsletter_draft: () => ({ templateId: made.create_newsletter_draft, preheader: { en: "News" } }),
+      preview_newsletter: () => ({ templateId: made.create_newsletter_draft, locale: "en", as: "member" }),
+      send_test_to_me: () => ({ templateId: made.create_newsletter_draft, locales: ["en"] }),
+      describe_segment_rules: () => ({}),
+      estimate_audience: () => ({ definition: everyone }),
+      create_segment: () => ({ name: "Everyone by rule", definition: everyone }),
+      update_segment: () => ({ segmentId: made.create_segment, name: "Everyone, renamed" }),
+      create_campaign_draft: () => ({ name: "Every tool", purpose: "newsletter", templateId: made.create_newsletter_draft, segmentId: made.create_segment }),
+      check_campaign: () => ({ campaignId: made.create_campaign_draft }),
+      update_campaign_draft: () => ({ campaignId: made.create_campaign_draft, name: "Every tool, renamed", segmentId: null }),
+      archive_segment: () => ({ segmentId: made.create_segment }),
+      list_automations: () => ({}),
+      get_automation: () => ({ automationId }),
+    };
+    expect(Object.keys(calls).sort()).toEqual(TOOLS.map((tool) => tool.name).sort());
+    for (const [name, args] of Object.entries(calls)) {
+      const data = await run(name, args());
+      if (name.startsWith("create_")) made[name] = data.id;
+      expectNoPerson(name, data);
+    }
   });
 });

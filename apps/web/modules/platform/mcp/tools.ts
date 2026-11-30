@@ -39,6 +39,9 @@ import { CONTENT_BUDGET, fit, namesPerson, NO_SENDING, NONE, page, paged, purpos
 const segmentCount = (s: { kind: "dynamic" | "static"; lastCount: number | null }) =>
   s.kind === "static" ? { memberCount: s.lastCount } : s.lastCount !== null && s.lastCount < SMALL_AUDIENCE ? { memberCount: null, smallAudience: true } : { memberCount: ruleCount(s.lastCount) };
 
+/** A segment description in list_segments, in characters. */
+const LIST_DESCRIPTION = 280;
+
 type Cut = { version: "current" | "draft"; locale: string; fromBlock: number; shown: number; total: number };
 
 /** One version of a template for `get_template`: the languages asked and, per language, the blocks from `offset` on that fit the budget. */
@@ -117,17 +120,27 @@ export const TOOLS: readonly McpTool[] = [
     title: "List segments",
     description:
       "The audiences (segments) a campaign can be sent to: id, name, description, kind (dynamic = a rule BEAM keeps up to date, static = a fixed list picked by hand) and the stored member count " +
-      `(not given for a dynamic segment of fewer than ${SMALL_AUDIENCE} people). Archived segments are left out. Never returns members.`,
+      `(not given for a dynamic segment of fewer than ${SMALL_AUDIENCE} people). Archived segments are left out. A description longer than ${LIST_DESCRIPTION} characters is cut; get_segment gives all of it. Never returns members.`,
     input: z.strictObject({ page }),
     permissions: ["persons.read"],
     access: "read",
     run: async (ctx, input) => {
       const list = paged(await getSegmentSummaries(ctx.tx), input.page);
+      // Fifty descriptions of up to 1,000 characters would not fit one result.
+      const cut = list.items.some((s) => (s.description?.length ?? 0) > LIST_DESCRIPTION);
       return {
         total: list.total,
         page: list.page,
         pageSize: list.pageSize,
-        segments: list.items.map((s) => ({ id: s.id, name: s.name, description: s.description, kind: s.kind, ...segmentCount(s), countedAt: s.lastCountedAt })),
+        segments: list.items.map((s) => ({
+          id: s.id,
+          name: s.name,
+          description: s.description && s.description.length > LIST_DESCRIPTION ? `${s.description.slice(0, LIST_DESCRIPTION)}…` : s.description,
+          kind: s.kind,
+          ...segmentCount(s),
+          countedAt: s.lastCountedAt,
+        })),
+        ...(cut ? { note: `Descriptions longer than ${LIST_DESCRIPTION} characters are cut (they end in …); get_segment gives the whole text.` } : {}),
       };
     },
   }),

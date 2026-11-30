@@ -28,6 +28,7 @@ import {
   featureFlags,
   jobs,
   monthlyReports,
+  oauthGrants,
   roles,
   securityIncidents,
   supportRequests,
@@ -81,12 +82,15 @@ import { rowsOf, sensitiveKey, setCurrentKeyVersion } from "@/lib/sensitive";
 import { checkPasswordPolicy, dummyHash, hashPassword, needsRehash, verifyPassword } from "@/lib/password";
 import { checkRateLimits } from "@/lib/rate-limit";
 import { generateTotpSecret, totpUri, verifyTotp as checkTotp } from "@/lib/totp";
+import { checkAuthorizeRequest, CONNECT_PERMISSION, createGrant, denialRedirect, mcpEnabled, revokeGrant, revokeUserGrants, type AuthorizeRequest } from "./oauth/server";
 import { ROLE_KEY_RE, roleKeyFor, searchAudit } from "./queries";
 
 const Email = z.string().trim().toLowerCase().email().max(254);
 const LocaleInput = z.enum(LOCALES);
 const Password = z.string().min(1).max(256);
-const ReturnTo = z.string().max(500).optional();
+// Long enough for the connector's authorization request (`/admin/oauth/authorize?...` with its
+// redirect URI, PKCE challenge and state), which signs in first and then comes back.
+const ReturnTo = z.string().max(4000).optional();
 
 const minutes = (n: number) => n * 60_000;
 
@@ -442,6 +446,7 @@ export const resetPassword = action(
       .set({ passwordHash: await hashPassword(input.password), passwordChangedAt: ctx.now, failedLogins: 0, lockedUntil: null })
       .where(eq(users.id, user.id));
     await deleteUserSessions(ctx.tx, user.id);
+    await revokeUserGrants(ctx.tx, user.id, ctx.now);
     await writeAuditRow(ctx.tx, { actor: { kind: user.audience, id: user.id }, requestId: ctx.requestId, ip: ctx.ip }, { action: "auth.password_reset", entityType: "users", entityId: user.id });
     if (user.audience === "staff") {
       await notifySecurityChange(ctx, { userId: user.id, email: user.email, locale: user.locale, change: "password_reset", auditAction: "auth.password_reset" });
@@ -469,6 +474,7 @@ export const changeMyPassword = action(
     await assertPolicy(input.newPassword, user.audience, user.email);
     await ctx.tx.update(users).set({ passwordHash: await hashPassword(input.newPassword), passwordChangedAt: ctx.now }).where(eq(users.id, user.id));
     await deleteUserSessions(ctx.tx, user.id, session.sessionToken);
+    await revokeUserGrants(ctx.tx, user.id, ctx.now);
     if (user.audience === "staff") {
       await ctx.audit({ action: "auth.password_changed", entityType: "users", entityId: user.id });
       await notifySecurityChange(ctx, { userId: user.id, email: user.email, locale: user.locale, change: "password_changed", auditAction: "auth.password_changed" });
@@ -519,7 +525,8 @@ export const revokeAllSessions = action(
   { name: "sessions.revoke_all", audience: "staff", permission: "users.manage", input: z.object({ userId: z.string().uuid() }), audit: false },
   async (ctx, input): Promise<{ count: number }> => {
     const count = await deleteUserSessions(ctx.tx, input.userId);
-    await ctx.audit({ action: "auth.session_revoked", entityType: "users", entityId: input.userId, newValue: { all: true, count } });
+    const connections = await revokeUserGrants(ctx.tx, input.userId, ctx.now);
+    await ctx.audit({ action: "auth.session_revoked", entityType: "users", entityId: input.userId, newValue: { all: true, count, connections } });
     return { count };
   },
 );
@@ -717,7 +724,10 @@ export const setUserStatus = action(
       if (user.id === staffOf(ctx).userId) throw new ConflictError("cannot_disable_self");
     }
     await ctx.tx.update(users).set({ status: input.status }).where(eq(users.id, user.id));
-    if (input.status === "disabled") await deleteUserSessions(ctx.tx, user.id);
+    if (input.status === "disabled") {
+      await deleteUserSessions(ctx.tx, user.id);
+      await revokeUserGrants(ctx.tx, user.id, ctx.now);
+    }
     await ctx.audit({
       action: input.status === "disabled" ? "users.disable" : "users.enable",
       entityType: "users",
@@ -736,6 +746,7 @@ export const resetUserMfa = action(
     if (user.roleKey === "owner" && user.id !== staffOf(ctx).userId) requireRole(ctx, ["owner"]);
     await ctx.tx.update(users).set({ totpSecretEnc: null, recoveryCodesEnc: null, secretKeyVersion: null, mfaEnrolledAt: null }).where(eq(users.id, user.id));
     await deleteUserSessions(ctx.tx, user.id);
+    await revokeUserGrants(ctx.tx, user.id, ctx.now);
     await ctx.audit({ action: "users.reset_mfa", entityType: "users", entityId: user.id, newValue: { reason: input.reason } });
     await notifySecurityChange(ctx, { userId: user.id, email: user.email, locale: user.locale, change: "mfa_reset", auditAction: "users.reset_mfa" });
     return {};
@@ -1407,5 +1418,63 @@ export const sendMonthlyReport = action(
     }
     await ctx.audit({ action: "reports.monthly_send", entityType: "monthly_reports", entityId: row.id, newValue: { month_on: row.monthOn, recipients: recipients.length } });
     return { recipients: recipients.length };
+  },
+);
+
+// ---------------------------------------------------------------------------
+// The Claude connector: consent and connections (`oauth/server.ts`)
+// ---------------------------------------------------------------------------
+
+/** The query of the authorization request, as the consent screen received it; every value is checked again here. */
+const AuthorizeInput = z.object({
+  client_id: z.string().max(100).optional(),
+  redirect_uri: z.string().max(2000).optional(),
+  response_type: z.string().max(50).optional(),
+  code_challenge: z.string().max(200).optional(),
+  code_challenge_method: z.string().max(20).optional(),
+  state: z.string().max(4000).optional(),
+  scope: z.string().max(500).optional(),
+  resource: z.string().max(2000).optional(),
+});
+
+/** The request the staff member is answering, or the reason it cannot be answered. */
+async function consentRequest(ctx: Ctx, input: z.infer<typeof AuthorizeInput>): Promise<{ redirectTo: string } | AuthorizeRequest> {
+  if (!(await mcpEnabled())) throw new NotFoundError();
+  const check = await checkAuthorizeRequest(ctx.tx, input);
+  if (check.kind === "invalid") throw new AppError("validation", check.reason);
+  return check.kind === "redirect" ? { redirectTo: check.url } : check.request;
+}
+
+/** "Allow" on the consent screen: records the grant and returns where to send the browser (the client, with the code). */
+export const approveConnection = action(
+  { name: "oauth.approve", audience: "staff", permission: CONNECT_PERMISSION, input: AuthorizeInput, audit: false },
+  async (ctx, input): Promise<{ redirectTo: string }> => {
+    const request = await consentRequest(ctx, input);
+    if ("redirectTo" in request) return request;
+    const { grantId, redirectTo } = await createGrant(ctx.tx, { request, userId: staffOf(ctx).userId }, ctx.now);
+    await ctx.audit({ action: "oauth.approve", entityType: "oauth_grants", entityId: grantId, newValue: { client_id: request.clientId, client_name: request.clientName, redirect_host: request.redirectHost } });
+    return { redirectTo };
+  },
+);
+
+/** "Deny": nothing is stored; the client gets `access_denied`. */
+export const denyConnection = action(
+  { name: "oauth.deny", audience: "staff", input: AuthorizeInput, audit: false },
+  async (ctx, input): Promise<{ redirectTo: string }> => {
+    const request = await consentRequest(ctx, input);
+    return "redirectTo" in request ? request : { redirectTo: denialRedirect(request) };
+  },
+);
+
+/** Ends a connection at once. One's own for every staff member; another's needs `users.manage`. */
+export const revokeConnection = action(
+  { name: "oauth.revoke", audience: "staff", input: z.object({ grantId: z.string().uuid() }), audit: false },
+  async (ctx, input): Promise<Record<string, never>> => {
+    const [grant] = await ctx.tx.select({ userId: oauthGrants.userId, clientId: oauthGrants.clientId }).from(oauthGrants).where(eq(oauthGrants.id, input.grantId));
+    if (!grant) throw new NotFoundError();
+    if (grant.userId !== staffOf(ctx).userId) ctx.require("users.manage");
+    await revokeGrant(ctx.tx, input.grantId, ctx.now);
+    await ctx.audit({ action: "oauth.revoke", entityType: "oauth_grants", entityId: input.grantId, newValue: { user_id: grant.userId, client_id: grant.clientId } });
+    return {};
   },
 );

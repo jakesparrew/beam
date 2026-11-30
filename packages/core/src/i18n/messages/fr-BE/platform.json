@@ -213,7 +213,8 @@
       "assistant": "Assistant IA",
       "email_templates": "Modèles d'e-mail",
       "bookings": "Réservations",
-      "orders": "Commandes & paiements"
+      "orders": "Commandes & paiements",
+      "connections": "Connecteur Claude"
     },
     "report": {
       "title": "Signaler un problème",
@@ -546,7 +547,8 @@
           "platform_support_register": "Chaque problème signalé par l'équipe.",
           "ai": "Budget mensuel, plafond quotidien, prix des modèles et traitements sensibles.",
           "assistant": "Rôles, modèles, plafonds de dépenses et limites visiteurs de l'assistant.",
-          "ads": "Les comptes publicitaires dont les chiffres sont récupérés chaque jour."
+          "ads": "Les comptes publicitaires dont les chiffres sont récupérés chaque jour.",
+          "platform_connections": "Qui a connecté Claude à BEAM, et déconnexion."
         }
       }
     },
@@ -1064,6 +1066,43 @@
       "enter_hint": "ou appuyez sur Entrée ↵",
       "yes": "Oui",
       "no": "Non"
+    },
+    "connector": {
+      "title": "Connecteur Claude",
+      "intro": "Connectez Claude à BEAM pour lire et préparer des newsletters. Claude agit au nom du membre de l’équipe qui le connecte et ne peut jamais rien envoyer.",
+      "own_intro": "Connectez Claude à BEAM pour lire et préparer des newsletters en votre nom. Claude ne peut jamais rien envoyer.",
+      "url_label": "Adresse du connecteur",
+      "copy": "Copier",
+      "copied": "Copié",
+      "steps_title": "Ajouter BEAM dans Claude",
+      "step_1": "Dans Claude, ouvrez Connectors et choisissez « Add custom connector ». Avec un abonnement Team ou Enterprise, un propriétaire de l’organisation Claude le fait une seule fois pour tout le monde.",
+      "step_2": "Donnez-lui le nom BEAM, collez l’adresse du connecteur et laissez les autres réglages tels quels.",
+      "step_3": "Choisissez Connect, connectez-vous avec votre identifiant BEAM et choisissez Autoriser.",
+      "claude_code": "Dans Claude Code, exécutez cette commande, puis tapez /mcp pour vous connecter :",
+      "connections_title": "Connexions",
+      "connections_all_intro": "Chaque application connectée par un membre de l’équipe. Déconnecter met fin à son accès immédiatement.",
+      "col_client": "Application",
+      "col_user": "Membre de l’équipe",
+      "col_connected": "Connectée le",
+      "col_last_used": "Dernière utilisation",
+      "never_used": "Pas encore utilisée",
+      "revoke": "Déconnecter",
+      "empty": "Rien n’est connecté.",
+      "consent_title": "Connecter {client} à BEAM ?",
+      "consent_intro": "{client} demande à travailler dans BEAM en votre nom, {name}.",
+      "consent_can": "Elle peut lire les segments, les campagnes et les modèles d’e-mail, et préparer des newsletters.",
+      "consent_cannot": "Elle ne peut rien envoyer ni planifier, et ne reçoit aucune donnée client : uniquement des chiffres et du contenu.",
+      "consent_redirect": "Après votre choix, vous retournez vers {host}. Ne continuez que si vous avez lancé cette demande vous-même dans Claude.",
+      "consent_loopback": "Cette application fonctionne sur votre propre ordinateur.",
+      "consent_revoke_hint": "Vous pouvez déconnecter à tout moment dans Mon compte.",
+      "allow": "Autoriser",
+      "deny": "Refuser",
+      "working": "Un instant…",
+      "failed": "Cela n’a pas fonctionné. Fermez cette fenêtre et recommencez depuis Claude.",
+      "error_title": "Cette connexion ne peut pas être établie",
+      "error_unknown_client": "BEAM ne connaît pas cette application. Supprimez le connecteur dans Claude et ajoutez-le à nouveau.",
+      "error_invalid_redirect_uri": "L’application a demandé à revenir vers une adresse qu’elle n’a pas enregistrée. Rien n’a été connecté.",
+      "error_no_permission": "Votre rôle dans BEAM ne peut pas utiliser le connecteur Claude. Demandez à un propriétaire l’accès aux e-mails."
     }
   }
 }

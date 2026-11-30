@@ -213,7 +213,8 @@
       "assistant": "AI-assistent",
       "email_templates": "E-mailsjablonen",
       "bookings": "Boekingen",
-      "orders": "Bestellingen & betalingen"
+      "orders": "Bestellingen & betalingen",
+      "connections": "Claude-connector"
     },
     "report": {
       "title": "Een probleem melden",
@@ -546,7 +547,8 @@
           "platform_support_register": "Elk probleem dat het team meldde.",
           "ai": "Maandbudget, daglimiet, modelprijzen en gevoelige verwerking.",
           "assistant": "Rollen, modellen, kostenplafonds en bezoekerslimieten van de assistent.",
-          "ads": "De advertentieaccounts waarvan de cijfers dagelijks worden opgehaald."
+          "ads": "De advertentieaccounts waarvan de cijfers dagelijks worden opgehaald.",
+          "platform_connections": "Wie Claude met BEAM heeft verbonden, en verbindingen verbreken."
         }
       }
     },
@@ -1064,6 +1066,43 @@
       "enter_hint": "of druk op Enter ↵",
       "yes": "Ja",
       "no": "Nee"
+    },
+    "connector": {
+      "title": "Claude-connector",
+      "intro": "Verbind Claude met BEAM om nieuwsbrieven te lezen en voor te bereiden. Claude werkt als de medewerker die de verbinding maakt en kan nooit iets versturen.",
+      "own_intro": "Verbind Claude met BEAM om in uw naam nieuwsbrieven te lezen en voor te bereiden. Claude kan nooit iets versturen.",
+      "url_label": "Adres van de connector",
+      "copy": "Kopiëren",
+      "copied": "Gekopieerd",
+      "steps_title": "BEAM toevoegen in Claude",
+      "step_1": "Open in Claude Connectors en kies “Add custom connector”. Bij een Team- of Enterprise-abonnement doet een eigenaar van de Claude-organisatie dit één keer voor iedereen.",
+      "step_2": "Geef de naam BEAM op, plak het adres van de connector en laat de andere instellingen ongewijzigd.",
+      "step_3": "Kies Connect, meld u aan met uw BEAM-login en kies Toestaan.",
+      "claude_code": "Voer in Claude Code deze opdracht uit en typ daarna /mcp om u aan te melden:",
+      "connections_title": "Verbindingen",
+      "connections_all_intro": "Elke app die een medewerker heeft verbonden. Verbreken stopt de toegang meteen.",
+      "col_client": "App",
+      "col_user": "Medewerker",
+      "col_connected": "Verbonden",
+      "col_last_used": "Laatst gebruikt",
+      "never_used": "Nog niet gebruikt",
+      "revoke": "Verbinding verbreken",
+      "empty": "Er is niets verbonden.",
+      "consent_title": "{client} verbinden met BEAM?",
+      "consent_intro": "{client} vraagt om in BEAM te werken in uw naam, {name}.",
+      "consent_can": "Het kan segmenten, campagnes en e-mailsjablonen lezen en nieuwsbrieven voorbereiden.",
+      "consent_cannot": "Het kan niets versturen of inplannen en krijgt geen klantgegevens: alleen aantallen en inhoud.",
+      "consent_redirect": "Na uw keuze gaat u terug naar {host}. Ga alleen verder als u dit zelf in Claude hebt gestart.",
+      "consent_loopback": "Deze app draait op uw eigen computer.",
+      "consent_revoke_hint": "U kunt de verbinding altijd verbreken onder Mijn account.",
+      "allow": "Toestaan",
+      "deny": "Weigeren",
+      "working": "Even geduld…",
+      "failed": "Dat is niet gelukt. Sluit dit venster en begin opnieuw vanuit Claude.",
+      "error_title": "Deze verbinding kan niet worden gemaakt",
+      "error_unknown_client": "BEAM kent deze app niet. Verwijder de connector in Claude en voeg hem opnieuw toe.",
+      "error_invalid_redirect_uri": "De app vroeg om terug te keren naar een adres dat ze niet heeft geregistreerd. Er is niets verbonden.",
+      "error_no_permission": "Uw rol in BEAM mag de Claude-connector niet gebruiken. Vraag een eigenaar om toegang tot e-mail."
     }
   }
 }

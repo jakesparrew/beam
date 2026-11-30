@@ -52,12 +52,18 @@ async function postSlack(ctx: JobCtx, input: { fingerprint: string; severity: "c
 // platform.prune_ephemeral
 // ---------------------------------------------------------------------------
 
-async function pruneEphemeral(ctx: JobCtx): Promise<{ sessions: number; tokens: number; rateLimits: number }> {
+async function pruneEphemeral(ctx: JobCtx): Promise<{ sessions: number; tokens: number; rateLimits: number; oauth: number }> {
   const n = async (q: ReturnType<typeof sql>) => rowsOf(await ctx.tx.execute(q)).length;
   const sessions = await n(sql`delete from auth_sessions where expires_at < now() or absolute_expires_at < now() returning id`);
   const tokens = await n(sql`delete from auth_verification_tokens where expires_at < now() returning identifier`);
   const rateLimits = await n(sql`delete from rate_limits where expires_at < now() returning key`);
-  return { sessions, tokens, rateLimits };
+  // The Claude connector (`oauth/server.ts`): expired tokens, grants with no token left (an unused
+  // code, a revoked or lapsed connection) and clients that got no consent within 30 days.
+  const oauth =
+    (await n(sql`delete from oauth_tokens where expires_at < now() returning id`)) +
+    (await n(sql`delete from oauth_grants g where g.code_expires_at < now() and not exists (select 1 from oauth_tokens t where t.grant_id = g.id) returning g.id`)) +
+    (await n(sql`delete from oauth_clients c where c.created_at < now() - interval '30 days' and not exists (select 1 from oauth_grants g where g.client_id = c.id) returning c.id`));
+  return { sessions, tokens, rateLimits, oauth };
 }
 
 // ---------------------------------------------------------------------------

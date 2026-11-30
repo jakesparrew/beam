@@ -145,4 +145,10 @@ export const settings = [
   }),
 ] as const;
 
-export const flags = [] as const;
+export const flags = [
+  {
+    key: "ff_platform_mcp_connector",
+    description:
+      "Claude connector: the MCP endpoint with OAuth sign-in for staff. Only state 'on' enables it; the discovery, registration and token calls carry no user, so 'testers' counts as off",
+  },
+] as const;

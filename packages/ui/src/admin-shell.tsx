@@ -510,7 +510,7 @@ export function AdminShell({
             </p>
           </div>
           {search ? <TopSearch search={search} /> : null}
-          <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5">
+          <div className="flex min-w-max flex-1 items-center justify-end gap-2.5">
             {user.isTester && labels.tester ? <StatusPill tone="warn">{labels.tester}</StatusPill> : null}
             {headerSlot}
           </div>

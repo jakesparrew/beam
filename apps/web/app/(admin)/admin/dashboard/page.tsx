@@ -196,7 +196,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             rows={rows}
             canCreateTask={card.canCreateTask}
             listHref={card.key === "overdue_tasks" ? "/admin/tasks" : expand ? null : cardHref(card.key)}
-            linkHref={card.linkHref ? (card.linkHref as Route) : null}
+            linkHref={card.linkHref ?? null}
             labels={{
               title: tr(`ops.dashboard.card.${card.key}.title`),
               count: tr(card.key === "overdue_tasks" ? "ops.dashboard.count_tasks" : "ops.dashboard.count", { count: card.count }),

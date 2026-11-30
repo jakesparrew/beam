@@ -9,7 +9,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
-import { IconBadge, StatusPill, type StatusTone } from "@beam/ui";
+import { IconBadge, NavIcon, StatusPill, type StatusTone } from "@beam/ui";
 import type { ActionCardKey } from "@beam/core/ops";
 import { createTaskFromCard } from "../dashboard/actions";
 
@@ -125,7 +125,7 @@ export function ActionCard({
           {labels.count}
         </StatusPill>
         <span aria-hidden="true" className="grid size-6 place-items-center rounded-md text-muted-foreground transition-transform group-open:rotate-90">
-          ›
+          <NavIcon icon="chevron-right" className="size-4" />
         </span>
       </summary>
       <div className="bg-[var(--bo-row-hover)] px-5 pt-1 pb-3 md:pl-16">

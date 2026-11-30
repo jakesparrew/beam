@@ -529,7 +529,7 @@ function ClientsList({ clients, q, tr, locale, now }: { clients: DayClient[]; q:
       <SegmentedTabs
         label={tr(`${K}.clients_title`)}
         linkAs={Link}
-        className="w-full"
+        variant="chip"
         items={CLIENT_FILTERS.map((f) => ({ key: f, label: tr(`${K}.who_${f}`), count: count(f), href: dashboardHref(q, { who: f }, "daily-clients-title"), active: f === filter }))}
       />
       {clients.length === 0 || shown.length === 0 ? (

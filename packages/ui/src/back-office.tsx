@@ -245,7 +245,8 @@ export type SegmentedItem = {
 
 /**
  * One choice among a few views, as links: `pill` is the compact segmented control (filters, a
- * period), `underline` the tab row under a page header. `linkAs` renders each item (pass
+ * period), `underline` the tab row under a page header, `chip` a wrapping row of rounded quick
+ * filters for narrow places (the list toolbar's look). `linkAs` renders each item (pass
  * `next/link`'s `Link` for client navigation); props such as `data-testid` land on the `nav`.
  */
 export function SegmentedTabs({
@@ -259,7 +260,7 @@ export function SegmentedTabs({
 }: {
   label: string;
   items: SegmentedItem[];
-  variant?: "pill" | "underline";
+  variant?: "pill" | "underline" | "chip";
   linkAs?: ElementType;
   /** The `aria-current` value of the active item. */
   current?: "true" | "page" | "date";
@@ -271,7 +272,9 @@ export function SegmentedTabs({
       data-slot="segmented-tabs"
       data-variant={variant}
       className={cn(
-        variant === "pill" ? "inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-border bg-muted p-0.5" : "flex max-w-full items-center gap-5 overflow-x-auto border-b border-border",
+        variant === "pill" && "inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-border bg-muted p-0.5",
+        variant === "underline" && "flex max-w-full items-center gap-5 overflow-x-auto border-b border-border",
+        variant === "chip" && "flex flex-wrap items-center gap-1.5",
         className,
       )}
       {...rest}
@@ -283,9 +286,13 @@ export function SegmentedTabs({
           aria-current={it.active ? current : undefined}
           className={cn(
             "inline-flex shrink-0 items-center gap-1.5 text-[0.8125rem] font-medium whitespace-nowrap transition-colors [&_svg]:size-3.5",
-            variant === "pill"
-              ? cn("h-7 rounded-md px-2.5", it.active ? "bg-card text-foreground shadow-[0_1px_2px_rgb(16_16_20/0.08)] ring-1 ring-border" : "text-muted-foreground hover:text-foreground")
-              : cn("-mb-px h-10 border-b-2 px-0.5", it.active ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"),
+            variant === "pill" && cn("h-7 rounded-md px-2.5", it.active ? "bg-card text-foreground shadow-[0_1px_2px_rgb(16_16_20/0.08)] ring-1 ring-border" : "text-muted-foreground hover:text-foreground"),
+            variant === "underline" && cn("-mb-px h-10 border-b-2 px-0.5", it.active ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"),
+            variant === "chip" &&
+              cn(
+                "h-7 rounded-full border px-2.5 text-[0.75rem]",
+                it.active ? "border-[var(--bo-gold)]/45 bg-[var(--status-gold-soft)] text-[var(--status-gold)]" : "border-border bg-card text-muted-foreground hover:border-foreground/20 hover:text-foreground",
+              ),
           )}
         >
           {it.icon ? <NavIcon icon={it.icon} className="size-3.5" /> : null}

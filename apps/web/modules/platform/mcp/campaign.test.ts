@@ -287,6 +287,14 @@ describe("check_campaign", () => {
     expect(data.audience).toMatchObject({ segment: { kind: "dynamic" }, total: null, reachable: null, smallAudience: true });
     expect(codes(data.warnings)).toEqual(["small_audience"]);
     expect(JSON.stringify([data.audience, data.languages, data.blockers, data.warnings])).not.toMatch(/"(total|reachable|recipients)":\s*\d|\b[0-4] (of|recipients|people)/);
+    // Which languages two people read is not said either: with content in Dutch only, both other languages count.
+    const partial = await t.run("create_campaign_draft", { name: "For two, Dutch content", purpose: "newsletter", templateId: id.dutchOnly, segmentId: segment.id });
+    const languages = ((await t.run("check_campaign", { campaignId: partial.id })).blockers as Finding[]).filter((f) => f.code === "missing_translation");
+    expect(languages.map((f) => f.message.split(" ")[0])).toEqual(["fr-BE", "en"]);
+    for (const f of languages) expect(f.message).toMatch(/too small to say here which languages it reads/);
+    // Without an audience there is nobody to read a language: a complete published template has nothing missing.
+    const open = await t.run("create_campaign_draft", { name: "No audience yet", purpose: "newsletter", templateId: id.dutchOnly });
+    expect(codes((await t.run("check_campaign", { campaignId: open.id })).blockers)).toEqual(["no_segment", "test_not_sent"]);
     // A static list of staff keeps its totals (as get_segment gives them), without a breakdown.
     const few = await t.run("create_campaign_draft", { name: "For the French", purpose: "newsletter", templateId: id.template, segmentId: id.french });
     const hand = await t.run("check_campaign", { campaignId: few.id });

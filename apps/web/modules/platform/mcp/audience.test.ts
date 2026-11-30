@@ -292,6 +292,7 @@ describe("archive_segment", () => {
     const created = await t.run("create_segment", { name: "To retire", definition: tagRule("aud-big") });
     const data = await t.run("archive_segment", { segmentId: created.id });
     expect(data).toEqual({ id: created.id, name: "To retire", isArchived: true });
+    no("archive_segment", data);
     expect(await segmentRow(String(created.id))).toMatchObject({ isArchived: true, name: "To retire" });
     expect(((await t.run("list_segments")).segments as { id: string }[]).some((s) => s.id === created.id)).toBe(false);
   });

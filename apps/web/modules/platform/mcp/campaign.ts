@@ -47,20 +47,23 @@ function findings(c: CampaignCheck, breakdown: boolean, blurred: boolean): { blo
   else if (c.segment.isArchived) blockers.push({ code: "segment_archived", message: `The segment '${c.segment.name}' is archived.`, fix: `Choose another segment with update_campaign_draft, or on the Audience step: ${audienceStep}` });
 
   if (failed("content")) blockers.push({ code: "no_content", message: "The template has no content.", fix: `Write it with update_newsletter_draft, or in the editor: ${editor}` });
+  // Which languages a handful of people read is a breakdown too: for a small audience every language counts.
+  const small = !!c.estimate && !breakdown;
   for (const l of c.locales) {
     if (!l.missing.length) continue;
     const readers = breakdown && l.recipients > 0;
     // Scheduling publishes the draft, and publishing needs every language; a published version only has to cover its readers.
-    if (readers || c.template.hasDraft) {
-      blockers.push({
-        code: "missing_translation",
-        message: `${l.locale} is incomplete (${l.missing.slice(0, 12).join(", ")}).${readers ? ` ${l.recipients} recipients read it.` : c.template.hasDraft ? " Scheduling publishes the draft, and publishing needs all three languages." : ""}`,
-        fix: `Complete ${l.locale} with update_newsletter_draft, or in the editor: ${editor}`,
-      });
-    }
-  }
-  if (failed("locales") && !blockers.some((b) => b.code === "missing_translation")) {
-    blockers.push({ code: "missing_translation", message: "A language this audience reads is incomplete.", fix: `Complete every language with update_newsletter_draft, or in the editor: ${editor}` });
+    if (!readers && !small && !c.template.hasDraft) continue;
+    const why = readers
+      ? `${l.recipients} recipients read it.`
+      : small
+        ? "The audience is too small to say here which languages it reads, so every language counts."
+        : "Scheduling publishes the draft, and publishing needs all three languages.";
+    blockers.push({
+      code: "missing_translation",
+      message: `${l.locale} is incomplete (${l.missing.slice(0, 12).join(", ")}). ${why}`,
+      fix: `Complete ${l.locale} with update_newsletter_draft, or in the editor: ${editor}`,
+    });
   }
   if (c.publishProblem?.code === "unknown_token") {
     blockers.push({

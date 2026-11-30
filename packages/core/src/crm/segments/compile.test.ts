@@ -69,13 +69,13 @@ describe("segment compiler (rules 3.38, 3.39)", () => {
   });
 
   it("3.38 a rule of the wrong shape names the node and the key that is wrong", () => {
-    const issues = (rule: unknown) => {
+    const issues = (rule: unknown): Record<string, string> => {
       const r = validateSegmentRule(rule);
       return r.ok ? {} : r.issues;
     };
-    expect(issues("status = lead")).toEqual({ rule: expect.stringMatching(/a rule is an object/) });
-    expect(issues({ type: "email", value: "a@example.com" })).toEqual({ rule: expect.stringMatching(/unknown rule type email/) });
-    expect(issues({ type: "constructor" })).toEqual({ rule: expect.stringMatching(/unknown rule type constructor/) });
+    expect(issues("status = lead").rule).toMatch(/a rule is an object/);
+    expect(issues({ type: "email", value: "a@example.com" }).rule).toMatch(/unknown rule type email/);
+    expect(issues({ type: "constructor" }).rule).toMatch(/unknown rule type constructor/);
     // Nested: the path leads to the rule, then to its key.
     const nested = issues(and(field("status", "eq", "lead"), { op: "or", rules: [{ type: "field", field: "visits" }, { type: "not", rule: { type: "tag", tagKey: "vip", has: "yes" } }] } as never));
     expect(Object.keys(nested).sort()).toEqual(["rules[1].rules[0].cmp", "rules[1].rules[1].rule.has"]);

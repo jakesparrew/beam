@@ -1,106 +1,134 @@
 "use client";
 /**
- * The visual canvas of the block editor (email spec section 5, `/admin/templates/[id]` and the
- * campaign editor; owner's review, section 10: "a visual email builder"): the blocks of the open
- * locale drawn as the email looks, on desktop or mobile width, with select, drag and drop, move
- * up and down, and remove. Also the pure tree helpers the editor uses: every block id is unique
- * within a locale, so blocks are found, replaced, moved and removed by id at any depth.
+ * The canvas of the block editor (email spec section 5, `/admin/templates/[id]` and the campaign
+ * editor; owner's review: "fully buildable like Mailchimp, with input from the platform"): the
+ * blocks of the open locale drawn as the email, at desktop or mobile width, and built in place.
+ *
+ * - Type in place: heading text, button labels and card buttons are plain text on the canvas
+ *   (`InlineText`); a text block is a Tiptap editor on its Markdown (`RichTextBlock`).
+ * - Drag anywhere: a block type from the palette, a row of the BEAM content library or a block's
+ *   own handle can be dropped at any place of any list (the top list, a column, a variant or the
+ *   fallback of a dynamic block) that may hold it; a gold line shows where it will land.
+ * - Without dragging: a "+" between blocks opens the block list; the toolbar of the hovered or
+ *   selected block moves it up or down (Alt+Arrow too), moves it to another list, duplicates it
+ *   or deletes it. Every change goes through `onChange`, so the editor can undo it.
+ * - Product, event and webinar blocks draw the card of the item they point at.
  */
-import { useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
-import { Badge, Button, cn } from "@beam/ui";
-import { newBlockId, type Block, type BlockType } from "@beam/core/email";
+import { Fragment, useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { Badge, Button, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@beam/ui";
+import type { Block, BlockType, DynamicCondition } from "@beam/core/email";
+import { formatDateTime, formatMoney, type Locale } from "@beam/core/i18n";
+import {
+  allLists,
+  allowedIn,
+  canMove,
+  duplicateBlock,
+  insertBlock,
+  listKind,
+  listsOf,
+  locate,
+  moveBlock,
+  moveBlockTo,
+  newBlock,
+  newContentBlock,
+  PLACEHOLDER_ID,
+  removeBlock,
+  replaceBlock,
+  ROOT,
+  typesFor,
+  type ListKey,
+  type Place,
+} from "./doc-ops";
+import { Icon } from "./icons";
+import { InlineText } from "./InlineText";
+import { isRoundTripSafe, markdownToDoc, type RichInline, type RichParagraph } from "./markdown-doc";
+import { RICH_TEXT_CLASS, RichTextBlock } from "./RichTextBlock";
+import { BEAM_DRAG, cardKey, dragType, lab, type ContentCards, type ContentKind, type DragPayload, type EditorLabels } from "./shared";
 
-export type EditorLabels = Readonly<Record<string, string>>;
+/** BEAM email colours, mirroring `BRAND` of `packages/email/src/layout/brand.ts` (the client cannot import that package). */
+const PAPER = { color: "#8a5a14", button: "#d1a64a", buttonText: "#000000", text: "#111111", muted: "#5c5c5c", background: "#f4ead3", surface: "#ffffff", border: "#eadfc4", font: "Poppins, 'Helvetica Neue', Helvetica, Arial, sans-serif" };
 
-/** A label, or the key while the catalogue lacks it (never throws in the client). */
-export const lab = (labels: EditorLabels, key: string, params: Record<string, string | number> = {}): string =>
-  (labels[key] ?? key).replace(/\{(\w+)\}/g, (m, name: string) => (name in params ? String(params[name]) : m));
+export type CanvasChange = {
+  /** Quick changes with the same tag are one undo step (typing in one field). */
+  tag?: string;
+  /** The block to select afterwards; null clears the selection. */
+  select?: string | null;
+  /** Also put the caret in the selected block (a block that was just added). */
+  focus?: boolean;
+};
 
-/** A new block of `type` with editable defaults. */
-export function newBlock(type: BlockType): Block {
-  const id = newBlockId();
-  switch (type) {
-    case "heading":
-      return { id, type, level: 2, text: "" };
-    case "text":
-      return { id, type, markdown: "" };
-    case "image":
-      return { id, type, fileId: "00000000-0000-4000-8000-000000000000", alt: "", width: 600 };
-    case "button":
-      return { id, type, label: "", href: "https://beam.be", style: "primary" };
-    case "divider":
-      return { id, type };
-    case "spacer":
-      return { id, type, height: 24 };
-    case "columns":
-      return { id, type, stackOnMobile: true, columns: [{ width: 50, blocks: [] }, { width: 50, blocks: [] }] };
-    case "product":
-      return { id, type, productId: "00000000-0000-4000-8000-000000000000", showPrice: true, ctaLabel: "" };
-    case "event":
-      return { id, type, sessionId: "00000000-0000-4000-8000-000000000000", ctaLabel: "" };
-    case "webinar":
-      return { id, type, webinarId: "00000000-0000-4000-8000-000000000000", ctaLabel: "" };
-    case "dynamic":
-      return { id, type, variants: [{ when: { status: "member" }, blocks: [] }], fallback: [] };
-  }
+export type BlockCanvasProps = {
+  blocks: readonly Block[];
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  onChange: (blocks: readonly Block[], change?: CanvasChange) => void;
+  /** What is being dragged: set by the palette, the library or a block's handle. */
+  dragRef: RefObject<DragPayload | null>;
+  /** The cards of the products, sessions and webinars the blocks point at. */
+  cards: ContentCards;
+  /** The open locale: dates and prices on cards read as the email will. */
+  locale: Locale;
+  mergeFields: readonly string[];
+  /** A block that was just added and should get the caret. */
+  focusId?: string | null;
+  /** Block ids with an accessibility or card warning. */
+  warnedIds: ReadonlySet<string>;
+  labels: EditorLabels;
+  disabled?: boolean;
+  /** Width of the email: desktop 600 px or mobile 375 px (columns stack when they may). */
+  width?: 600 | 375;
+};
+
+type Ctx = BlockCanvasProps & {
+  hoverId: string | null;
+  setHover: (id: string | null) => void;
+  /** Where the dragged thing will land. */
+  drop: Place | null;
+  /** The moment the canvas was opened: a session that started before it is past. */
+  now: number;
+  insert: (type: BlockType, at: Place) => void;
+  over: (e: DragEvent<HTMLElement>, list: ListKey, container: HTMLElement) => void;
+};
+
+const muted = { color: PAPER.muted, borderColor: PAPER.border };
+
+/** A text block that is not being edited (before the editor mounts, or when it must stay Markdown): the same look, read with the same grammar. */
+function StaticText({ markdown, empty }: { markdown: string; empty: string }) {
+  if (!markdown.trim()) return <p style={{ color: PAPER.muted, opacity: 0.6 }}>{empty}</p>;
+  const inline = (nodes: RichInline[] = []) =>
+    nodes.map((n, i) =>
+      n.type === "hardBreak" ? (
+        <br key={i} />
+      ) : (
+        <Fragment key={i}>{(n.marks ?? []).reduce<ReactNode>((child, m) => (m.type === "bold" ? <strong>{child}</strong> : m.type === "italic" ? <em>{child}</em> : <a>{child}</a>), n.text)}</Fragment>
+      ),
+    );
+  const para = (p: RichParagraph | undefined) => inline(p?.content);
+  return (
+    <div className={RICH_TEXT_CLASS}>
+      {markdownToDoc(markdown).content.map((node, i) => {
+        if (node.type === "paragraph") return <p key={i}>{para(node)}</p>;
+        const List = node.type === "bulletList" ? "ul" : "ol";
+        return (
+          <List key={i}>
+            {node.content.map((item, j) => (
+              <li key={j}>
+                <p>{para(item.content[0])}</p>
+              </li>
+            ))}
+          </List>
+        );
+      })}
+    </div>
+  );
 }
 
-/** A deep copy with fresh ids (copying a locale's structure to another locale keeps ids unique there). */
-export function cloneWithNewIds<B extends Block>(block: B): B {
-  const copy = structuredClone(block) as Block;
-  copy.id = newBlockId();
-  if (copy.type === "columns") copy.columns = copy.columns.map((c) => ({ ...c, blocks: c.blocks.map((b) => cloneWithNewIds(b)) }));
-  if (copy.type === "dynamic") {
-    copy.variants = copy.variants.map((v) => ({ ...v, blocks: v.blocks.map((b) => cloneWithNewIds(b)) }));
-    copy.fallback = copy.fallback.map((b) => cloneWithNewIds(b));
-  }
-  return copy as B;
-}
+const contentRef = (block: Block): { kind: ContentKind; id: string } | null =>
+  block.type === "product" ? { kind: "product", id: block.productId } : block.type === "event" ? { kind: "event", id: block.sessionId } : block.type === "webinar" ? { kind: "webinar", id: block.webinarId } : null;
 
-type AnyList = Block[];
-
-/** Applies `fn` to every block list of the tree (the top list and every nested list). */
-function mapLists(list: AnyList, fn: (list: AnyList) => AnyList): AnyList {
-  return fn(list).map((b) => {
-    if (b.type === "columns") return { ...b, columns: b.columns.map((c) => ({ ...c, blocks: mapLists(c.blocks, fn) as typeof c.blocks })) };
-    if (b.type === "dynamic") {
-      return { ...b, variants: b.variants.map((v) => ({ ...v, blocks: mapLists(v.blocks, fn) as typeof v.blocks })), fallback: mapLists(b.fallback, fn) as typeof b.fallback };
-    }
-    return b;
-  });
-}
-
-export function findBlock(list: readonly Block[], id: string): Block | null {
-  for (const b of list) {
-    if (b.id === id) return b;
-    const nested = b.type === "columns" ? b.columns.flatMap((c) => c.blocks) : b.type === "dynamic" ? [...b.variants.flatMap((v) => v.blocks), ...b.fallback] : [];
-    const hit = findBlock(nested, id);
-    if (hit) return hit;
-  }
-  return null;
-}
-
-export function replaceBlock(list: AnyList, id: string, next: Block): AnyList {
-  return mapLists(list, (l) => l.map((b) => (b.id === id ? next : b)));
-}
-
-export function removeBlock(list: AnyList, id: string): AnyList {
-  return mapLists(list, (l) => l.filter((b) => b.id !== id));
-}
-
-export function moveBlock(list: AnyList, id: string, delta: -1 | 1): AnyList {
-  return mapLists(list, (l) => {
-    const i = l.findIndex((b) => b.id === id);
-    const j = i + delta;
-    if (i === -1 || j < 0 || j >= l.length) return l;
-    const copy = [...l];
-    [copy[i], copy[j]] = [copy[j]!, copy[i]!];
-    return copy;
-  });
-}
-
-/** A one-line summary of a block for the canvas. */
-function summary(block: Block, labels: EditorLabels): string {
+/** A one-line summary of a block: its accessible name on the canvas. */
+function summary(block: Block, ctx: Pick<Ctx, "labels" | "cards">): string {
+  const { labels } = ctx;
   switch (block.type) {
     case "heading":
       return block.text || lab(labels, "empty_text");
@@ -114,312 +142,495 @@ function summary(block: Block, labels: EditorLabels): string {
       return `${block.height} px`;
     case "columns":
       return block.columns.map((c) => `${c.width}%`).join(" | ");
-    case "product":
-      return block.ctaLabel || block.productId;
-    case "event":
-      return block.ctaLabel || block.sessionId;
-    case "webinar":
-      return block.ctaLabel || block.webinarId;
     case "dynamic":
       return lab(labels, "dynamic_summary", { count: block.variants.length });
+    case "product":
+    case "event":
+    case "webinar": {
+      const ref = contentRef(block)!;
+      return ctx.cards[cardKey(ref.kind, ref.id)]?.title ?? block.ctaLabel;
+    }
     default:
       return "";
   }
 }
 
-/** Moves block `id` to the place of `overId` when both sit in the same list (drag and drop); otherwise unchanged. */
-export function reorderBlock(list: AnyList, id: string, overId: string): AnyList {
-  if (id === overId) return list;
-  return mapLists(list, (l) => {
-    const from = l.findIndex((b) => b.id === id);
-    const to = l.findIndex((b) => b.id === overId);
-    if (from === -1 || to === -1) return l;
-    const copy = [...l];
-    const [moved] = copy.splice(from, 1);
-    copy.splice(to, 0, moved!);
-    return copy;
-  });
-}
+const conditionText = (when: DynamicCondition, labels: EditorLabels) => ("status" in when ? lab(labels, `persona_${when.status}`) : `${lab(labels, "condition_assessment")}: ${when.assessmentOutcome.formSlug}`);
 
-/** The drag types of the canvas: a block being moved, or a new block from the palette. */
-export const BLOCK_DRAG = "application/x-beam-email-block";
-export const PALETTE_DRAG = "application/x-beam-email-palette";
-
-/** BEAM email colours, mirroring `BRAND` of `packages/email/src/layout/brand.ts` (the client cannot import that package). */
-const PAPER = { color: "#8a5a14", button: "#d1a64a", buttonText: "#000000", text: "#111111", muted: "#5c5c5c", background: "#f4ead3", surface: "#ffffff", border: "#eadfc4", font: "Poppins, 'Helvetica Neue', Helvetica, Arial, sans-serif" };
-/** The placeholder id of a new image, product, event or webinar block. */
-const PLACEHOLDER_ID = "00000000-0000-4000-8000-000000000000";
-
-/** Inline Markdown of a text block as React nodes: bold, italic, links; tokens stay as typed. */
-function inline(text: string): ReactNode[] {
-  return text.split(/(\{\{[^}]*\}\}|\*\*[^*]+\*\*|\[[^\]]+\]\([^)\s]+\)|\*[^*\s][^*]*\*|_[^_\s][^_]*_)/g).map((part, i) => {
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) return <strong key={i}>{part.slice(2, -2)}</strong>;
-    if (part.startsWith("[")) return <span key={i} style={{ color: PAPER.color, textDecoration: "underline" }}>{part.slice(1, part.indexOf("]("))}</span>;
-    if (/^([*_]).+\1$/.test(part) && !part.startsWith("{{")) return <em key={i}>{part.slice(1, -1)}</em>;
-    return part;
-  });
-}
-
-/** The limited Markdown of a text block (paragraphs, bullet and numbered lists) as spans (they sit inside a button). */
-function MarkdownPreview({ markdown, empty }: { markdown: string; empty: string }) {
-  if (!markdown.trim()) return <span className="block italic" style={{ color: PAPER.muted }}>{empty}</span>;
+/** The "+" that opens the block list for one place. */
+function InsertMenu({ at, ctx, className }: { at: Place; ctx: Ctx; className?: string }) {
+  const { labels } = ctx;
   return (
-    <>
-      {markdown.replace(/\r\n?/g, "\n").split(/\n{2,}/).map((para, p) => (
-        <span key={p} className="mb-2 block last:mb-0">
-          {para.split("\n").map((line, i) => {
-            const bullet = /^\s*[-*]\s+(.*)$/.exec(line);
-            return (
-              <span key={i} className={cn("block", bullet && "pl-4")}>
-                {bullet ? <>{"• "}{inline(bullet[1] ?? "")}</> : inline(line)}
-              </span>
-            );
-          })}
-        </span>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={lab(labels, "add_here")}
+          title={lab(labels, "add_here")}
+          data-testid="insert-here"
+          className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border bg-card font-sans text-foreground shadow-xs transition-opacity hover:border-ring focus-visible:outline-2 focus-visible:outline-ring", className)}
+        >
+          <Icon name="plus" className="size-3" />
+        </button>
+      </DropdownMenuTrigger>
+      {/* The new block takes the focus, not the "+" that opened the list; a click in the list is not a click on the block around it. */}
+      <DropdownMenuContent className="admin-theme" onCloseAutoFocus={(e) => e.preventDefault()} onClick={(e) => e.stopPropagation()}>
+        <DropdownMenuLabel>{lab(labels, "palette")}</DropdownMenuLabel>
+        {typesFor(listKind(at.list)).map((type) => (
+          <DropdownMenuItem key={type} data-block-type={type} onSelect={() => ctx.insert(type, at)}>
+            {lab(labels, `type_${type}`)}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+const InsertionLine = () => <div className="pointer-events-none absolute inset-x-1 -top-[1.5px] z-30 h-[3px] rounded-full bg-ring" data-testid="insertion-line" />;
+
+const isDropAt = (ctx: Ctx, at: Place) => ctx.drop?.list === at.list && ctx.drop.index === at.index;
+
+/** The place between two blocks: the insertion line while dragging, and a "+" on hover or focus. */
+function Gap({ at, ctx }: { at: Place; ctx: Ctx }) {
+  return (
+    <div className="group/gap relative z-10 h-0" data-gap="">
+      {isDropAt(ctx, at) ? <InsertionLine /> : null}
+      {ctx.disabled ? null : (
+        <div className="absolute inset-x-0 -top-2 flex h-4 items-center justify-center">
+          <InsertMenu at={at} ctx={ctx} className="opacity-0 group-hover/gap:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BlockList({ list, blocks, ctx }: { list: ListKey; blocks: readonly Block[]; ctx: Ctx }) {
+  const { labels, disabled } = ctx;
+  const end = { list, index: blocks.length };
+  return (
+    <div data-list={list} className="relative" onDragOver={(e) => ctx.over(e, list, e.currentTarget)}>
+      {blocks.map((b, index) => (
+        <Fragment key={b.id}>
+          <Gap at={{ list, index }} ctx={ctx} />
+          <BlockView block={b} at={{ list, index }} ctx={ctx} />
+        </Fragment>
       ))}
-    </>
+      {list === ROOT ? (
+        disabled ? (
+          blocks.length ? null : (
+            <p className="p-6 text-center text-sm" style={muted}>
+              {lab(labels, "canvas_empty")}
+            </p>
+          )
+        ) : (
+          <div className="relative px-10 pt-3 pb-1">
+            {isDropAt(ctx, end) ? <InsertionLine /> : null}
+            <div data-testid="canvas-drop-end" className={cn("flex items-center justify-center gap-2 rounded-md border border-dashed px-3 text-center text-sm", blocks.length ? "py-3" : "py-10")} style={muted}>
+              <InsertMenu at={end} ctx={ctx} />
+              {lab(labels, blocks.length ? "drop_here" : "canvas_empty")}
+            </div>
+          </div>
+        )
+      ) : blocks.length ? (
+        <Gap at={end} ctx={ctx} />
+      ) : (
+        <div className={cn("flex min-h-10 items-center justify-center gap-1.5 rounded-xs border border-dashed px-2 py-2 text-xs", isDropAt(ctx, end) && "border-ring bg-ring/10")} style={isDropAt(ctx, end) ? { color: PAPER.muted } : muted}>
+          {disabled ? null : <InsertMenu at={end} ctx={ctx} />}
+          {lab(labels, disabled ? "empty_list" : "drop_in_list")}
+        </div>
+      )}
+    </div>
   );
 }
 
-function CardPreview({ title, cta, labels }: { title: string; cta: string; labels: EditorLabels }) {
+/** The other lists block `block` may move to, named for the "Move to" menu. */
+function moveTargets(ctx: Ctx, block: Block, at: Place): { key: ListKey; size: number; label: string }[] {
+  const { labels, blocks } = ctx;
+  const lists = allLists(blocks);
+  const names = new Map<string, string>();
+  const seen: Partial<Record<BlockType, number>> = {};
+  for (const l of lists) {
+    for (const b of l.blocks) {
+      if (b.type !== "columns" && b.type !== "dynamic") continue;
+      seen[b.type] = (seen[b.type] ?? 0) + 1;
+      names.set(b.id, `${lab(labels, `type_${b.type}`)} ${seen[b.type]}`);
+    }
+  }
+  return lists
+    .filter((l) => l.key !== at.list && allowedIn(listKind(l.key), block.type) && !l.key.startsWith(`${block.id}:`))
+    .map((l) => {
+      if (l.key === ROOT) return { key: l.key, size: l.blocks.length, label: lab(labels, "move_to_root") };
+      const [parent, slot] = l.key.split(":") as [string, string];
+      const part = slot === "f" ? lab(labels, "fallback") : lab(labels, slot.startsWith("c") ? "column_n" : "variant_n", { n: Number(slot.slice(1)) + 1 });
+      return { key: l.key, size: l.blocks.length, label: `${names.get(parent) ?? ""} › ${part}` };
+    });
+}
+
+function Toolbar({ block, at, ctx, onDragStart }: { block: Block; at: Place; ctx: Ctx; onDragStart: (e: DragEvent<HTMLElement>) => void }) {
+  const { labels, blocks, onChange } = ctx;
+  const targets = moveTargets(ctx, block, at);
+  const tool = (icon: "up" | "down" | "copy" | "trash", label: string, run: () => void, off = false) => (
+    <Button type="button" size="sm" variant="ghost" className="size-7 p-0" aria-label={lab(labels, label)} title={lab(labels, label)} disabled={off} onClick={run}>
+      <Icon name={icon} />
+    </Button>
+  );
   return (
-    <span className="block rounded border p-3" style={{ borderColor: PAPER.border }}>
-      <span className="block font-bold">{title}</span>
-      <span className="mt-2 inline-block rounded-md px-4 py-2 text-sm font-semibold" style={{ background: PAPER.button, color: PAPER.buttonText, borderRadius: 15 }}>
-        {cta || lab(labels, "empty_text")}
+    <div
+      className="absolute right-2 bottom-full z-20 mb-0.5 flex items-center gap-0.5 rounded-md border bg-card p-0.5 font-sans text-sm text-foreground shadow-sm"
+      role="toolbar"
+      aria-label={lab(labels, "block_toolbar")}
+      data-testid="block-toolbar"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <span
+        role="img"
+        aria-label={lab(labels, "drag_handle")}
+        title={lab(labels, "drag_handle")}
+        draggable
+        onDragStart={onDragStart}
+        data-testid="drag-handle"
+        className="flex h-7 w-6 cursor-grab items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground active:cursor-grabbing"
+      >
+        <Icon name="grip" />
       </span>
-    </span>
+      {tool("up", "move_up", () => onChange(moveBlock(blocks, block.id, -1)), !canMove(blocks, block.id, -1))}
+      {tool("down", "move_down", () => onChange(moveBlock(blocks, block.id, 1)), !canMove(blocks, block.id, 1))}
+      {targets.length ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" size="sm" variant="ghost" className="size-7 p-0" aria-label={lab(labels, "move_to")} title={lab(labels, "move_to")} data-testid="move-to">
+              <Icon name="move" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="admin-theme" align="end">
+            <DropdownMenuLabel>{lab(labels, "move_to")}</DropdownMenuLabel>
+            {targets.map((t) => (
+              <DropdownMenuItem key={t.key} onSelect={() => onChange(moveBlockTo(blocks, block.id, { list: t.key, index: t.size }), { select: block.id })}>
+                {t.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+      {tool("copy", "duplicate", () => {
+        const { blocks: next, copyId } = duplicateBlock(blocks, block.id);
+        onChange(next, { select: copyId });
+      })}
+      {tool("trash", "remove", () => onChange(removeBlock(blocks, block.id), { select: null }))}
+    </div>
   );
 }
 
-/** How a leaf block looks in the email (an approximation of the MJML output; the live preview below renders the real one). */
-function LeafPreview({ block, labels }: { block: Block; labels: EditorLabels }) {
+/** The button of a button block or of a card, with its text typed in place. */
+function Pill({ value, onChange, primary, ctx }: { value: string; onChange: (v: string) => void; primary: boolean; ctx: Ctx }) {
+  return (
+    <div className="text-center">
+      <span className="inline-block max-w-full px-[30px] py-[14px] font-semibold" style={{ borderRadius: 15, ...(primary ? { background: PAPER.button, color: PAPER.buttonText } : { background: PAPER.surface, color: PAPER.text, border: `2px solid ${PAPER.text}` }) }}>
+        <InlineText value={value} onChange={onChange} label={lab(ctx.labels, "field_label")} placeholder={lab(ctx.labels, "button_placeholder")} disabled={ctx.disabled} className="inline-block" />
+      </span>
+    </div>
+  );
+}
+
+/** A product, event or webinar block as the card the email shows: title, date or price, button; the artwork is a thumbnail for the editor. */
+function Card({ block, ctaLabel, onCta, ctx }: { block: Extract<Block, { type: "product" | "event" | "webinar" }>; ctaLabel: string; onCta: (v: string) => void; ctx: Ctx }) {
+  const { labels, locale } = ctx;
+  const ref = contentRef(block)!;
+  const card = ref.id === PLACEHOLDER_ID ? null : ctx.cards[cardKey(ref.kind, ref.id)];
+  if (!card) {
+    return (
+      <div className="grid gap-1 rounded-md border border-dashed p-4 text-center text-sm" style={muted} data-testid="content-card-empty">
+        <span className="font-semibold">{lab(labels, `type_${block.type}`)}</span>
+        <span>{lab(labels, ref.id === PLACEHOLDER_ID ? "card_choose" : card === null ? "card_missing" : "content_loading")}</span>
+      </div>
+    );
+  }
+  const fact = block.type === "product" ? (block.showPrice && card.priceCents !== null ? formatMoney(card.priceCents, locale) : "") : card.startsAt ? formatDateTime(card.startsAt, locale, "long") : "";
+  const past = block.type === "event" && !!card.startsAt && new Date(card.startsAt).getTime() <= ctx.now;
+  return (
+    <div data-testid="content-card" data-content-id={card.id}>
+      <div className="flex items-start gap-3">
+        {card.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- the artwork of the event or product, from the files route
+          <img src={card.imageUrl} alt="" draggable={false} className="size-14 shrink-0 rounded-sm object-cover" />
+        ) : null}
+        <div className="min-w-0">
+          <p className="font-bold">{card.title}</p>
+          {fact ? <p className="mt-1">{fact}</p> : null}
+          {past ? (
+            <p className="mt-1 text-sm font-sans" style={{ color: "#b4380a" }}>
+              {lab(labels, "card_past")}
+            </p>
+          ) : null}
+        </div>
+      </div>
+      <div className="pt-5 pb-1">
+        <Pill value={ctaLabel} onChange={onCta} primary ctx={ctx} />
+      </div>
+    </div>
+  );
+}
+
+/** How a leaf block looks in the email, editable in place (the live preview below renders the real MJML). */
+function Leaf({ block, selected, ctx }: { block: Block; selected: boolean; ctx: Ctx }) {
+  const { labels, blocks, onChange, disabled } = ctx;
+  const edit = (next: Block, field: string) => onChange(replaceBlock(blocks, block.id, next), { tag: `${block.id}:${field}` });
   switch (block.type) {
     case "heading": {
       const size = block.level === 1 ? 26 : block.level === 2 ? 21 : 18;
-      return <span className="block font-bold leading-tight" style={{ fontSize: size }}>{block.text || <span className="italic" style={{ color: PAPER.muted }}>{lab(labels, "empty_text")}</span>}</span>;
+      return (
+        <InlineText
+          value={block.text}
+          onChange={(text) => edit({ ...block, text }, "text")}
+          label={lab(labels, "field_text")}
+          placeholder={lab(labels, "heading_placeholder")}
+          disabled={disabled}
+          className="block font-medium"
+          style={{ fontSize: size, lineHeight: 1.3 }}
+        />
+      );
     }
-    case "text":
-      return <MarkdownPreview markdown={block.markdown} empty={lab(labels, "empty_text")} />;
+    case "text": {
+      const fallback = <StaticText markdown={block.markdown} empty={lab(labels, "text_placeholder")} />;
+      if (!isRoundTripSafe(block.markdown)) {
+        return (
+          <div data-testid="markdown-only">
+            {fallback}
+            <p className="mt-1 rounded-sm border border-dashed px-2 py-1 font-sans text-xs" style={muted}>
+              {lab(labels, "markdown_only")}
+            </p>
+          </div>
+        );
+      }
+      return <RichTextBlock markdown={block.markdown} onChange={(markdown) => edit({ ...block, markdown }, "markdown")} active={selected} labels={labels} mergeFields={ctx.mergeFields} disabled={disabled} fallback={fallback} />;
+    }
     case "image":
       return block.fileId === PLACEHOLDER_ID ? (
-        <span className="flex h-32 items-center justify-center rounded border border-dashed text-sm" style={{ color: PAPER.muted, borderColor: PAPER.border }}>
+        <div className="flex h-32 items-center justify-center rounded-md border border-dashed text-sm" style={muted}>
           {lab(labels, "type_image")}
-        </span>
+        </div>
       ) : (
         // eslint-disable-next-line @next/next/no-img-element -- an email image, shown as the email shows it
-        <img src={`/api/public/files/${block.fileId}`} alt={block.alt} className="mx-auto block h-auto max-w-full" style={{ width: block.width ?? 600 }} />
+        <img src={`/api/public/files/${block.fileId}`} alt={block.alt} draggable={false} className="mx-auto block h-auto max-w-full" style={{ width: block.width ?? 600 }} />
       );
     case "button":
-      return (
-        <span className="block text-center">
-          <span
-            className="inline-block rounded-md px-6 py-3 font-semibold"
-            style={block.style === "primary" ? { background: PAPER.button, color: PAPER.buttonText, borderRadius: 15 } : { background: PAPER.surface, color: PAPER.text, border: `2px solid ${PAPER.text}`, borderRadius: 15 }}
-          >
-            {block.label || lab(labels, "empty_text")}
-          </span>
-        </span>
-      );
+      return <Pill value={block.label} onChange={(label) => edit({ ...block, label }, "label")} primary={block.style === "primary"} ctx={ctx} />;
     case "divider":
-      return <span className="my-2 block h-px" style={{ background: PAPER.border }} />;
+      return <div className="h-px" style={{ background: PAPER.border }} />;
     case "spacer":
-      return <span className="block rounded-sm border border-dashed border-transparent hover:border-current" style={{ height: block.height, color: PAPER.border }} />;
+      return <div style={{ height: block.height }} />;
     case "product":
-      return <CardPreview title={lab(labels, "type_product")} cta={block.ctaLabel} labels={labels} />;
     case "event":
-      return <CardPreview title={lab(labels, "type_event")} cta={block.ctaLabel} labels={labels} />;
     case "webinar":
-      return <CardPreview title={lab(labels, "type_webinar")} cta={block.ctaLabel} labels={labels} />;
+      return <Card block={block} ctaLabel={block.ctaLabel} onCta={(ctaLabel) => edit({ ...block, ctaLabel }, "cta")} ctx={ctx} />;
     default:
       return null;
   }
 }
 
-export type BlockCanvasProps = {
-  blocks: readonly Block[];
-  selectedId: string | null;
-  onSelect: (id: string) => void;
-  onChange: (blocks: Block[]) => void;
-  /** A palette block dropped on the canvas: before the top-level block `beforeId`, or at the end. */
-  onInsert?: (type: BlockType, beforeId: string | null) => void;
-  /** Block ids with an accessibility or card warning. */
-  warnedIds: ReadonlySet<string>;
-  labels: EditorLabels;
-  disabled?: boolean;
-  /** Width of the email: desktop 600 px or mobile 375 px (columns stack when they may). */
-  width?: 600 | 375;
-};
+const LEAF_PADDING: Partial<Record<BlockType, string>> = { button: "px-10 py-3", divider: "px-10 py-4", spacer: "px-10" };
+/** Whether a key press happened in a text: its keys edit the text, not the block. */
+const editable = (target: EventTarget) => target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !== null;
 
-const hasDrag = (e: DragEvent, type: string) => Array.from(e.dataTransfer.types).includes(type);
-
-function VisualBlock({ block, top, props }: { block: Block; top: boolean; props: BlockCanvasProps }) {
-  const { labels, selectedId, onSelect, onChange, blocks, disabled } = props;
-  const [over, setOver] = useState(false);
+function BlockView({ block, at, ctx }: { block: Block; at: Place; ctx: Ctx }) {
+  const { labels, selectedId, disabled, blocks, onChange, focusId, dragRef } = ctx;
+  const ref = useRef<HTMLDivElement>(null);
   const selected = selectedId === block.id;
-  const move = (delta: -1 | 1) => onChange(moveBlock([...blocks], block.id, delta));
   const container = block.type === "columns" || block.type === "dynamic";
+  const stacked = block.type === "columns" && block.stackOnMobile && ctx.width === 375;
+  // Blocks without text of their own can be dragged by their body; the others by the handle.
+  const bodyDrag = !disabled && (block.type === "image" || block.type === "divider" || block.type === "spacer");
+  const name = summary(block, ctx);
 
-  function onKeyDown(e: KeyboardEvent<HTMLButtonElement>) {
-    if (!e.altKey || disabled || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
-    e.preventDefault();
-    move(e.key === "ArrowUp" ? -1 : 1);
-  }
-  function onDragOver(e: DragEvent<HTMLDivElement>) {
-    if (disabled) return;
-    const moving = hasDrag(e, BLOCK_DRAG);
-    if (!moving && !(top && hasDrag(e, PALETTE_DRAG))) return;
-    e.preventDefault();
+  useEffect(() => {
+    if (focusId !== block.id) return;
+    // After the editors of a new block have mounted: the caret goes into its text, else onto the block.
+    const timer = setTimeout(() => {
+      const el = ref.current;
+      (el?.querySelector<HTMLElement>('[contenteditable]:not([contenteditable="false"])') ?? el)?.focus();
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [focusId, block.id]);
+
+  function startDrag(e: DragEvent<HTMLElement>) {
     e.stopPropagation();
-    setOver(true);
+    e.dataTransfer.setData(BEAM_DRAG, block.id);
+    e.dataTransfer.effectAllowed = "move";
+    if (ref.current) e.dataTransfer.setDragImage(ref.current, 24, 16);
+    dragRef.current = { from: "canvas", id: block.id, type: block.type };
   }
-  function onDrop(e: DragEvent<HTMLDivElement>) {
-    setOver(false);
-    const id = e.dataTransfer.getData(BLOCK_DRAG);
-    const type = e.dataTransfer.getData(PALETTE_DRAG);
-    if (id) {
+  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (disabled || editable(e.target)) return;
+    if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault();
       e.stopPropagation();
-      onChange(reorderBlock([...blocks], id, block.id));
-    } else if (type && top && props.onInsert) {
+      const next = moveBlock(blocks, block.id, e.key === "ArrowUp" ? -1 : 1);
+      if (next !== blocks) onChange(next);
+    } else if (e.target === e.currentTarget && (e.key === "Delete" || e.key === "Backspace")) {
       e.preventDefault();
-      e.stopPropagation();
-      props.onInsert(type as BlockType, block.id);
+      onChange(removeBlock(blocks, block.id), { select: null });
     }
   }
-
-  const nested: { title: string; list: readonly Block[] }[] =
-    block.type === "columns"
-      ? block.columns.map((c, i) => ({ title: lab(labels, "column_n", { n: i + 1 }), list: c.blocks }))
-      : block.type === "dynamic"
-        ? [...block.variants.map((v, i) => ({ title: lab(labels, "variant_n", { n: i + 1 }), list: v.blocks })), { title: lab(labels, "fallback"), list: block.fallback }]
-        : [];
-  const stacked = block.type === "columns" && (block.stackOnMobile && props.width === 375);
+  const select = (e: { stopPropagation: () => void }) => {
+    e.stopPropagation();
+    if (!selected) ctx.onSelect(block.id);
+  };
 
   return (
     <div
-      draggable={!disabled}
-      onDragStart={(e) => {
-        e.stopPropagation();
-        e.dataTransfer.setData(BLOCK_DRAG, block.id);
-        e.dataTransfer.effectAllowed = "move";
-      }}
-      onDragOver={onDragOver}
-      onDragLeave={() => setOver(false)}
-      onDrop={onDrop}
+      ref={ref}
+      role="group"
+      aria-label={`${lab(labels, `type_${block.type}`)}${name ? `: ${name}` : ""}`}
+      aria-current={selected || undefined}
+      aria-keyshortcuts={disabled ? undefined : "Alt+ArrowUp Alt+ArrowDown"}
+      tabIndex={0}
       data-testid={`canvas-block-${block.type}`}
+      data-block-id={block.id}
+      draggable={bodyDrag || undefined}
+      onDragStart={bodyDrag ? startDrag : undefined}
+      onFocus={select}
+      onClick={select}
+      onMouseOver={(e) => {
+        e.stopPropagation();
+        if (ctx.hoverId !== block.id) ctx.setHover(block.id);
+      }}
+      onKeyDown={onKeyDown}
       className={cn(
-        "group relative rounded-sm outline-offset-2",
-        selected ? "outline-2 outline-primary [outline-style:solid]" : "hover:outline-1 hover:outline-dashed hover:outline-primary/60",
-        over && "before:absolute before:-top-1 before:left-0 before:right-0 before:h-0.5 before:bg-primary",
-        !disabled && "cursor-grab",
+        "relative rounded-xs -outline-offset-1",
+        selected ? "outline-2 outline-ring" : ctx.hoverId === block.id && !disabled ? "outline-1 outline-ring/70 outline-dashed" : "",
+        bodyDrag && "cursor-grab active:cursor-grabbing",
       )}
     >
-      <button
-        type="button"
-        onClick={() => onSelect(block.id)}
-        onKeyDown={onKeyDown}
-        aria-pressed={selected}
-        aria-label={`${lab(labels, `type_${block.type}`)}${container ? "" : `: ${summary(block, labels)}`}`}
-        aria-keyshortcuts={disabled ? undefined : "Alt+ArrowUp Alt+ArrowDown"}
-        data-block-id={block.id}
-        className={cn("block w-full rounded-sm px-6 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", container && "py-1")}
-      >
-        {container ? (
-          <span className="flex items-center gap-2 text-xs" style={{ color: PAPER.muted }}>
+      {container ? (
+        <>
+          <div className="flex items-center gap-2 px-3 pt-2 pb-1 font-sans text-xs" style={{ color: PAPER.muted }}>
             <Badge variant="secondary">{lab(labels, `type_${block.type}`)}</Badge>
-            {summary(block, labels)}
-          </span>
-        ) : (
-          <LeafPreview block={block} labels={labels} />
-        )}
-        {props.warnedIds.has(block.id) ? <Badge variant="destructive" className="mt-1">{lab(labels, "warning")}</Badge> : null}
-      </button>
-      {nested.length ? (
-        <div className={cn("gap-2 px-2 pb-2", block.type === "columns" && !stacked ? "flex" : "grid")}>
-          {nested.map((n, i) => (
-            <div
-              key={n.title}
-              className={cn("min-w-0 rounded-sm border border-dashed p-1", block.type === "dynamic" && "bg-muted/20")}
-              style={block.type === "columns" && !stacked ? { flexBasis: `${block.columns[i]?.width ?? 50}%` } : undefined}
-            >
-              <span className="block px-1 text-[10px] uppercase tracking-wide" style={{ color: PAPER.muted }}>
-                {n.title}
-              </span>
-              {n.list.length ? (
-                n.list.map((b) => <VisualBlock key={b.id} block={b} top={false} props={props} />)
-              ) : (
-                <span className="block px-1 py-2 text-xs italic" style={{ color: PAPER.muted }}>
-                  {lab(labels, "empty_list")}
-                </span>
-              )}
-            </div>
-          ))}
+            {name}
+          </div>
+          <div className={cn("gap-2 px-2 pb-2", block.type === "columns" && !stacked ? "flex" : "grid")}>
+            {listsOf(block).map((nested, i) => (
+              <div
+                key={nested.key}
+                className={cn("min-w-0 rounded-xs border border-dashed p-1", block.type === "dynamic" && "bg-muted/20")}
+                style={{ borderColor: PAPER.border, ...(block.type === "columns" && !stacked ? { flexBasis: `${block.columns[i]?.width ?? 50}%` } : {}) }}
+              >
+                <div className="px-1 pb-1 font-sans text-[10px] tracking-wide uppercase" style={{ color: PAPER.muted }}>
+                  {block.type === "columns"
+                    ? lab(labels, "column_n", { n: i + 1 })
+                    : i < block.variants.length
+                      ? `${lab(labels, "variant_n", { n: i + 1 })} · ${conditionText(block.variants[i]!.when, labels)}`
+                      : lab(labels, "fallback")}
+                </div>
+                <BlockList list={nested.key} blocks={nested.blocks} ctx={ctx} />
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <div className={LEAF_PADDING[block.type] ?? "px-10 py-2"}>
+          <Leaf block={block} selected={selected} ctx={ctx} />
         </div>
+      )}
+      {ctx.warnedIds.has(block.id) ? (
+        <Badge variant="destructive" className="absolute top-1 left-1 font-sans">
+          {lab(labels, "warning")}
+        </Badge>
       ) : null}
-      {selected && !disabled ? (
-        <div className="absolute -top-3 right-1 z-10 flex gap-0.5 rounded-md border bg-background p-0.5 shadow-sm" data-testid="block-toolbar">
-          <Button type="button" size="sm" variant="ghost" className="h-6 px-1.5" aria-label={lab(labels, "move_up")} onClick={() => move(-1)}>
-            ↑
-          </Button>
-          <Button type="button" size="sm" variant="ghost" className="h-6 px-1.5" aria-label={lab(labels, "move_down")} onClick={() => move(1)}>
-            ↓
-          </Button>
-          <Button type="button" size="sm" variant="ghost" className="h-6 px-1.5" aria-label={lab(labels, "remove")} onClick={() => onChange(removeBlock([...blocks], block.id))}>
-            ✕
-          </Button>
-        </div>
-      ) : null}
+      {!disabled && (selected || ctx.hoverId === block.id) ? <Toolbar block={block} at={at} ctx={ctx} onDragStart={startDrag} /> : null}
     </div>
   );
 }
 
 /**
- * The visual canvas: the open locale's blocks drawn as the email looks, on the email's paper at
- * desktop or mobile width. Press a block to edit it in the side panel; drag a block onto another
- * to move it there (within its own list), or use the toolbar or Alt+Arrow keys; drop a palette
- * block onto a top-level block to insert it before, or onto the end zone to append it.
+ * The visual canvas: the open locale's blocks on the email's paper at desktop or mobile width.
+ * Click in a text to type; drag from the palette, the BEAM content library or a block's handle to
+ * any place; or use "+" and the block toolbar.
  */
 export function BlockCanvas(props: BlockCanvasProps) {
-  const { labels, disabled, onInsert } = props;
-  const [overEnd, setOverEnd] = useState(false);
+  const { blocks, labels, disabled, dragRef, onChange } = props;
+  const [hoverId, setHover] = useState<string | null>(null);
+  const [drop, setDrop] = useState<Place | null>(null);
+  const [now] = useState(() => Date.now());
+  const paper = useRef<HTMLDivElement>(null);
+
+  // A drag that ends anywhere (dropped elsewhere, or cancelled) leaves no insertion line and no payload behind.
+  useEffect(() => {
+    const clear = () => {
+      setDrop(null);
+      dragRef.current = null;
+    };
+    window.addEventListener("dragend", clear);
+    return () => window.removeEventListener("dragend", clear);
+  }, [dragRef]);
+
+  const added = (block: Block, at: Place) => {
+    const next = insertBlock(blocks, at, block);
+    if (next !== blocks) onChange(next, { select: block.id, focus: true });
+  };
+  const ctx: Ctx = {
+    ...props,
+    hoverId,
+    setHover,
+    drop,
+    now,
+    insert: (type, at) => added(newBlock(type), at),
+    over: (e, list, container) => {
+      const drag = dragRef.current;
+      if (disabled || !drag || !e.dataTransfer.types.includes(BEAM_DRAG)) return;
+      // A list that may not hold the block lets the event rise to the list around it.
+      if (!allowedIn(listKind(list), dragType(drag)) || (drag.from === "canvas" && list.startsWith(`${drag.id}:`))) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = drag.from === "canvas" ? "move" : "copy";
+      const items = Array.from(container.querySelectorAll<HTMLElement>(":scope > [data-block-id]"));
+      const before = items.findIndex((el) => {
+        const box = el.getBoundingClientRect();
+        return e.clientY < box.top + box.height / 2;
+      });
+      const index = before === -1 ? items.length : before;
+      // Next to itself a block would not move: no line.
+      const from = drag.from === "canvas" ? locate(blocks, drag.id) : null;
+      const next = from && from.list === list && (index === from.index || index === from.index + 1) ? null : { list, index };
+      setDrop((d) => (d?.list === next?.list && d?.index === next?.index ? d : next));
+    },
+  };
+
   return (
-    <div className="overflow-x-auto rounded-md p-3" style={{ background: PAPER.background }} data-testid="email-canvas">
+    <div
+      className="overflow-x-auto rounded-lg border px-4 pt-12 pb-6"
+      style={{ background: PAPER.background }}
+      data-testid="email-canvas"
+      onClick={() => props.onSelect(null)}
+      onMouseLeave={() => setHover(null)}
+      onDragOver={(e) => {
+        const root = paper.current?.querySelector<HTMLElement>(`[data-list="${ROOT}"]`);
+        if (root) ctx.over(e, ROOT, root);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrop(null);
+      }}
+      onDrop={(e) => {
+        const drag = dragRef.current;
+        if (!drag || !e.dataTransfer.types.includes(BEAM_DRAG)) return;
+        e.preventDefault();
+        dragRef.current = null;
+        setDrop(null);
+        if (!drop) return;
+        if (drag.from === "canvas") {
+          const next = moveBlockTo(blocks, drag.id, drop);
+          if (next !== blocks) onChange(next, { select: drag.id });
+        } else added(drag.from === "palette" ? newBlock(drag.type) : newContentBlock(drag.item.kind, drag.item.id), drop);
+      }}
+    >
       <div
-        className="mx-auto grid gap-1 py-4 shadow-sm"
+        ref={paper}
+        className="mx-auto py-4 shadow-sm"
         style={{ width: props.width ?? 600, maxWidth: "100%", background: PAPER.surface, color: PAPER.text, fontFamily: PAPER.font, fontSize: 16, lineHeight: 1.5 }}
         role="group"
         aria-label={lab(labels, "canvas")}
+        onClick={(e) => e.stopPropagation()}
       >
-        {props.blocks.map((b) => (
-          <VisualBlock key={b.id} block={b} top props={props} />
-        ))}
-        {!disabled && onInsert ? (
-          <div
-            onDragOver={(e) => {
-              if (!hasDrag(e, PALETTE_DRAG)) return;
-              e.preventDefault();
-              setOverEnd(true);
-            }}
-            onDragLeave={() => setOverEnd(false)}
-            onDrop={(e) => {
-              setOverEnd(false);
-              const type = e.dataTransfer.getData(PALETTE_DRAG);
-              if (!type) return;
-              e.preventDefault();
-              onInsert(type as BlockType, null);
-            }}
-            data-testid="canvas-drop-end"
-            className={cn("mx-6 rounded-md border border-dashed p-4 text-center text-sm", overEnd ? "border-primary bg-primary/5" : "")}
-            style={{ color: PAPER.muted }}
-          >
-            {props.blocks.length ? lab(labels, "drop_here") : lab(labels, "canvas_empty")}
-          </div>
-        ) : !props.blocks.length ? (
-          <p className="p-6 text-center text-sm" style={{ color: PAPER.muted }}>
-            {lab(labels, "canvas_empty")}
-          </p>
-        ) : null}
+        <BlockList list={ROOT} blocks={blocks} ctx={ctx} />
       </div>
     </div>
   );

@@ -10,6 +10,8 @@ import {
   canMove,
   COALESCE_MS,
   duplicateBlock,
+  editorReducer,
+  editorState,
   findBlock,
   HISTORY_LIMIT,
   historyOf,
@@ -20,12 +22,15 @@ import {
   moveBlockTo,
   newBlock,
   newContentBlock,
+  placeAfter,
   pushHistory,
   redoHistory,
   removeBlock,
   replaceBlock,
   ROOT,
   undoHistory,
+  type EditorAction,
+  type EditorState,
 } from "./doc-ops";
 
 const A = "aaaaaaaaaa";
@@ -250,5 +255,67 @@ describe("undo history", () => {
     for (let i = 1; i <= HISTORY_LIMIT + 20; i++) h = pushHistory(h, i, { now: i });
     expect(h.past).toHaveLength(HISTORY_LIMIT);
     expect(h.past[0]).toBe(20);
+  });
+});
+
+describe("editor state", () => {
+  const start = () => editorState({ subject: { "nl-BE": "Onderwerp" }, preheader: {}, document: { schemaVersion: 1, locales: { "nl-BE": doc } } }, "nl-BE");
+  const nl = (s: EditorState) => s.history.present.document.locales["nl-BE"]!;
+  const run = (s: EditorState, ...actions: EditorAction[]) => actions.reduce(editorReducer, s);
+
+  it("undoes blocks, subject and preview text of every language as one history", () => {
+    const first = start();
+    const s = run(
+      first,
+      { type: "blocks", blocks: removeBlock(doc, COLS), select: null, now: 1 },
+      { type: "text", field: "subject", value: "Nieuw onderwerp", now: 5000 },
+      { type: "locale", locale: "fr-BE" },
+      { type: "text", field: "preheader", value: "Aperçu", now: 9000 },
+      { type: "blocks", blocks: [newBlock("heading")], select: "x", focus: true, now: 13_000 },
+    );
+    expect(s.history.present).toMatchObject({ subject: { "nl-BE": "Nieuw onderwerp" }, preheader: { "fr-BE": "Aperçu" } });
+    expect(s.history.present.document.locales["fr-BE"]).toHaveLength(1);
+    expect(s).toMatchObject({ locale: "fr-BE", selectedId: "x", focusId: "x" });
+    const back = run(s, { type: "undo" }, { type: "undo" }, { type: "undo" }, { type: "undo" });
+    expect(back.history.present).toBe(first.history.present);
+    expect(run(back, { type: "undo" })).toBe(back);
+    // Redo brings everything back, the deleted block's absence included.
+    const again = run(back, { type: "redo" }, { type: "redo" }, { type: "redo" }, { type: "redo" });
+    expect(again.history.present).toBe(s.history.present);
+    expect(ids(nl(again))).toEqual([A, B, DYN]);
+    expect(run(again, { type: "redo" })).toBe(again);
+  });
+
+  it("opens the language tab a change was made in when it is undone or redone", () => {
+    const s = run(start(), { type: "blocks", blocks: moveBlock(doc, B, -1), now: 1 }, { type: "locale", locale: "en" });
+    expect(s.locale).toBe("en");
+    const undone = run(s, { type: "undo" });
+    expect(undone.locale).toBe("nl-BE");
+    expect(ids(nl(undone))).toEqual([A, B, COLS, DYN]);
+    expect(run(undone, { type: "locale", locale: "fr-BE" }, { type: "redo" }).locale).toBe("nl-BE");
+  });
+
+  it("folds typing in one field into one step, and keeps the selection out of the history", () => {
+    const typed = (text: string, now: number): EditorAction => ({ type: "blocks", blocks: replaceBlock(doc, A, { id: A, type: "heading", level: 1, text }), tag: `${A}:text`, now });
+    const s = run(start(), { type: "select", id: A }, typed("H", 1000), typed("Hi", 1300), typed("Hi!", 1600));
+    expect(s.history.past).toHaveLength(1);
+    expect(s.selectedId).toBe(A);
+    expect(findBlock(nl(run(s, { type: "undo" })), A)).toMatchObject({ text: "Hello" });
+    // A change that changes nothing (a move at the edge) adds no step.
+    const same = run(s, { type: "blocks", blocks: nl(s), now: 9000 });
+    expect(same.history).toBe(s.history);
+    // Switching the tab clears the selection and is not a step either.
+    expect(run(s, { type: "locale", locale: "en" })).toMatchObject({ selectedId: null, history: s.history });
+  });
+
+  it("places a pressed palette entry after the selected block, where the list allows it", () => {
+    expect(placeAfter(doc, null, "text")).toEqual({ list: ROOT, index: 4 });
+    expect(placeAfter(doc, A, "dynamic")).toEqual({ list: ROOT, index: 1 });
+    expect(placeAfter(doc, D, "text")).toEqual({ list: `${COLS}:c0`, index: 1 });
+    // A column cannot hold columns or a dynamic block: after the block around it.
+    expect(placeAfter(doc, D, "columns")).toEqual({ list: ROOT, index: 3 });
+    expect(placeAfter(doc, I, "dynamic")).toEqual({ list: ROOT, index: 4 });
+    expect(placeAfter(doc, G, "columns")).toEqual({ list: `${DYN}:v0`, index: 1 });
+    expect(placeAfter(doc, "zzzzzzzzzz", "text")).toEqual({ list: ROOT, index: 4 });
   });
 });

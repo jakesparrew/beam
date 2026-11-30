@@ -165,6 +165,8 @@ export function RichTextBlock({ markdown, onChange, active, labels, mergeFields,
   useEffect(() => {
     onChangeRef.current = onChange;
   });
+  /** The Markdown this editor last wrote: when it comes back as the value, the text is already there. */
+  const written = useRef<string | null>(null);
   const editor = useEditor({
     immediatelyRender: false,
     editable: !disabled,
@@ -175,7 +177,13 @@ export function RichTextBlock({ markdown, onChange, active, labels, mergeFields,
       // A block, a palette entry or a library row dropped on the text belongs to the canvas.
       handleDrop: (_view, event) => !!event.dataTransfer?.types.includes(BEAM_DRAG),
     },
-    onUpdate: ({ editor: e }) => onChangeRef.current(docToMarkdown(e.getJSON())),
+    onUpdate: ({ editor: e }) => {
+      const next = docToMarkdown(e.getJSON());
+      // An empty new paragraph or list item changes the editor, not the Markdown.
+      if (next === written.current) return;
+      written.current = next;
+      onChangeRef.current(next);
+    },
   });
   const state = useEditorState({
     editor,
@@ -199,10 +207,15 @@ export function RichTextBlock({ markdown, onChange, active, labels, mergeFields,
 
   useEffect(() => {
     if (!editor) return;
-    // While the block is selected the text is only replaced when it says something else (undo,
-    // the side panel), never under the caret; once it is left, what the Markdown could not keep goes.
+    // While the block is selected the text is never replaced under the caret: not when the value
+    // is what the editor itself wrote (a space just typed at the end of a line is not in the
+    // Markdown's canonical form yet), and otherwise only when it says something else (undo, the
+    // side panel). Once the block is left, what the Markdown could not keep goes.
+    if (active && markdown === written.current) return;
     const doc = markdownToDoc(markdown);
-    if (!active || docToMarkdown(editor.getJSON()) !== docToMarkdown(doc)) editor.commands.setContent(doc, { emitUpdate: false });
+    if (active && docToMarkdown(editor.getJSON()) === docToMarkdown(doc)) return;
+    written.current = null;
+    editor.commands.setContent(doc, { emitUpdate: false });
   }, [editor, markdown, active]);
 
   if (!editor) return <>{fallback}</>;

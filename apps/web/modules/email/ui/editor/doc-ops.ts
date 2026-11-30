@@ -11,7 +11,8 @@
  * Also the undo history of the editor: a past, a present and a future, where quick changes with
  * the same tag (typing in one field) fold into one step.
  */
-import { newBlockId, type Block, type BlockType, type LeafBlock } from "@beam/core/email";
+import { BLOCK_TYPES, newBlockId, type Block, type BlockDocument, type BlockType, type LeafBlock } from "@beam/core/email";
+import type { Locale, LocalizedText } from "@beam/core/i18n";
 
 export const ROOT = "root";
 export type ListKey = string;
@@ -84,6 +85,19 @@ export const listKind = (key: ListKey): ListKind => (key === ROOT ? "root" : key
 export function allowedIn(kind: ListKind, type: BlockType): boolean {
   return kind === "root" || (type !== "dynamic" && (kind === "dynamic" || type !== "columns"));
 }
+
+/** Every block type in palette order: the card blocks together, layout and dynamic content last. */
+export const PALETTE_TYPES: readonly BlockType[] = [
+  ...BLOCK_TYPES.filter((t) => t !== "columns" && t !== "dynamic" && t !== "webinar" && t !== "event" && t !== "product"),
+  "product",
+  "event",
+  "webinar",
+  "columns",
+  "dynamic",
+];
+
+/** The block types a list of `kind` offers, in palette order. */
+export const typesFor = (kind: ListKind): readonly BlockType[] => PALETTE_TYPES.filter((t) => allowedIn(kind, t));
 
 /** Applies `fn` to every list of the tree (the top list and every nested list) with its key. */
 function mapLists(list: readonly Block[], fn: (list: Block[], key: ListKey) => Block[], key: ListKey = ROOT): Block[] {
@@ -222,4 +236,78 @@ export function undoHistory<T>(h: History<T>): History<T> {
 export function redoHistory<T>(h: History<T>): History<T> {
   if (!h.future.length) return h;
   return { past: [...h.past, h.present], present: h.future[0]!, future: h.future.slice(1), tag: null, at: 0 };
+}
+
+// ---------------------------------------------------------------------------
+// Editor state
+// ---------------------------------------------------------------------------
+
+/** One undoable state of the whole draft: subject, preview text and the blocks of every language. */
+export type Snapshot = {
+  subject: LocalizedText;
+  preheader: LocalizedText;
+  document: BlockDocument;
+  /** The language tab this state was made in: undo and redo open it, so the change is seen. */
+  locale: Locale;
+};
+
+export type EditorState = {
+  history: History<Snapshot>;
+  locale: Locale;
+  selectedId: string | null;
+  /** A block that was just added and gets the caret. */
+  focusId: string | null;
+};
+
+export type EditorAction =
+  | { type: "text"; field: "subject" | "preheader"; value: string; now: number }
+  | { type: "blocks"; blocks: readonly Block[]; tag?: string; select?: string | null; focus?: boolean; now: number }
+  | { type: "undo" }
+  | { type: "redo" }
+  | { type: "locale"; locale: Locale }
+  | { type: "select"; id: string | null };
+
+export const editorState = (draft: Omit<Snapshot, "locale">, locale: Locale): EditorState => ({ history: historyOf({ ...draft, locale }), locale, selectedId: null, focusId: null });
+
+/** Every change of the draft goes through here, so undo and redo cover the whole document state. */
+export function editorReducer(state: EditorState, action: EditorAction): EditorState {
+  const { history, locale } = state;
+  const present = history.present;
+  switch (action.type) {
+    case "text": {
+      const next = { ...present, [action.field]: { ...present[action.field], [locale]: action.value }, locale };
+      return { ...state, history: pushHistory(history, next, { tag: `${action.field}:${locale}`, now: action.now }) };
+    }
+    case "blocks": {
+      const selectedId = action.select === undefined ? state.selectedId : action.select;
+      const focusId = action.focus && action.select ? action.select : state.focusId;
+      if (action.blocks === present.document.locales[locale]) return { ...state, selectedId, focusId };
+      const next = { ...present, document: { ...present.document, locales: { ...present.document.locales, [locale]: [...action.blocks] } }, locale };
+      return { history: pushHistory(history, next, { ...(action.tag ? { tag: action.tag } : {}), now: action.now }), locale, selectedId, focusId };
+    }
+    case "undo": {
+      const next = undoHistory(history);
+      return next === history ? state : { ...state, history: next, locale: present.locale, focusId: null };
+    }
+    case "redo": {
+      const next = redoHistory(history);
+      return next === history ? state : { ...state, history: next, locale: next.present.locale, focusId: null };
+    }
+    case "locale":
+      return action.locale === locale ? state : { ...state, locale: action.locale, selectedId: null, focusId: null };
+    case "select":
+      return action.id === state.selectedId ? state : { ...state, selectedId: action.id };
+  }
+}
+
+/**
+ * Where a new block of `type` goes when it is added "after block `id`" (a press in the palette or
+ * the library): right after it when its list may hold the type, else after the top-level block
+ * around it; at the end when no block is selected.
+ */
+export function placeAfter(list: readonly Block[], id: string | null, type: BlockType): Place {
+  const at = id ? locate(list, id) : null;
+  if (!id || !at) return { list: ROOT, index: list.length };
+  if (allowedIn(listKind(at.list), type)) return { list: at.list, index: at.index + 1 };
+  return { list: ROOT, index: list.findIndex((b) => findBlock([b], id) !== null) + 1 };
 }

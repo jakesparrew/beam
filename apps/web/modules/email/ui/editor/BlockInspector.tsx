@@ -4,14 +4,22 @@
  * the token picker on text fields, image upload through platform's `uploadImage` (files above
  * 2 MB are refused before upload; `image/png|jpeg|gif|webp` only), and the block's accessibility
  * and card warnings (rule 15b) next to the fields they concern. R2 (email-P8): the `webinar`
- * block (webinar id and button text) and the event block's "Show the lead window" switch.
+ * block and the event block's "Show the lead window" switch.
+ *
+ * Text is typed in place on the canvas; the panel keeps the same fields for headings and buttons
+ * (with the token picker) and, for a text block, "Edit as Markdown". A product, event or webinar
+ * is chosen with a searchable picker (`ContentPicker`) that shows its title and date or price.
  */
 import { useState, type ReactNode } from "react";
-import { Alert, AlertDescription, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@beam/ui";
+import { Alert, AlertDescription, Button, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@beam/ui";
 import type { Block, BlockType, ColumnsBlock, DynamicBlock } from "@beam/core/email";
-import { lab, newBlock, type EditorLabels } from "./BlockCanvas";
+import type { Locale } from "@beam/core/i18n";
 import { BlockPalette, LEAF_TYPES } from "./BlockPalette";
+import { ContentPicker } from "./ContentLibrary";
+import { newBlock, PLACEHOLDER_ID } from "./doc-ops";
 import { DynamicBlockEditor } from "./DynamicBlockEditor";
+import { isRoundTripSafe } from "./markdown-doc";
+import { cardKey, lab, type ContentCards, type ContentItem, type ContentKind, type EditorLabels } from "./shared";
 import { TokenPicker } from "./TokenPicker";
 
 /** Larger files are refused before upload (rule 22). */
@@ -28,6 +36,11 @@ export type BlockInspectorProps = {
   /** Warning messages of this block (already translated). */
   warnings: readonly string[];
   uploadImage: UploadImage;
+  /** The open locale and the cards of what its blocks point at, for the product, event and webinar pickers. */
+  locale: Locale;
+  cards: ContentCards;
+  /** An item was picked: the canvas can draw its card at once. */
+  onCard: (item: ContentItem) => void;
   disabled?: boolean;
 };
 
@@ -131,10 +144,30 @@ function ColumnsEditor({ block, onChange, labels, disabled }: { block: ColumnsBl
   );
 }
 
-export function BlockInspector({ block, onChange, labels, mergeFields, warnings, uploadImage, disabled }: BlockInspectorProps) {
+export function BlockInspector({ block, onChange, labels, mergeFields, warnings, uploadImage, locale, cards, onCard, disabled }: BlockInspectorProps) {
+  /** The text block whose Markdown is open in the panel. */
+  const [markdownOf, setMarkdownOf] = useState<string | null>(null);
   if (!block) return <p className="text-sm text-muted-foreground">{lab(labels, "inspector_empty")}</p>;
   const text = (label: string, value: string, set: (v: string) => void, multiline = false) => (
     <TokenText label={label} value={value} onChange={set} multiline={multiline} labels={labels} mergeFields={mergeFields} disabled={disabled} />
+  );
+  /** The searchable picker of a product, event or webinar block (the same list as the BEAM content library). */
+  const picker = (kind: ContentKind, id: string, set: (id: string) => void) => (
+    <Field label={lab(labels, `field_${kind}`)}>
+      <ContentPicker
+        kind={kind}
+        value={id === PLACEHOLDER_ID ? null : id}
+        chosen={id === PLACEHOLDER_ID ? null : cards[cardKey(kind, id)]}
+        locale={locale}
+        labels={labels}
+        disabled={disabled}
+        onPick={(item) => {
+          onCard(item);
+          set(item.id);
+        }}
+        onClear={() => set(PLACEHOLDER_ID)}
+      />
+    </Field>
   );
   let body: ReactNode = null;
   switch (block.type) {
@@ -157,14 +190,31 @@ export function BlockInspector({ block, onChange, labels, mergeFields, warnings,
         </>
       );
       break;
-    case "text":
+    case "text": {
+      // Typed in place on the canvas; the Markdown stays reachable, and is the only way in for a
+      // text the visual editor could not keep as it is.
+      const forced = !isRoundTripSafe(block.markdown);
+      const open = forced || markdownOf === block.id;
       body = (
         <>
-          {text(lab(labels, "field_markdown"), block.markdown, (v) => onChange({ ...block, markdown: v }), true)}
-          <p className="text-xs text-muted-foreground">{lab(labels, "markdown_help")}</p>
+          <p className="text-xs text-muted-foreground">{lab(labels, forced ? "markdown_only" : "text_inline_help")}</p>
+          {forced ? null : (
+            <div>
+              <Button type="button" size="sm" variant="outline" aria-expanded={open} onClick={() => setMarkdownOf(open ? null : block.id)} data-testid="edit-as-markdown">
+                {lab(labels, open ? "hide_markdown" : "edit_markdown")}
+              </Button>
+            </div>
+          )}
+          {open ? (
+            <>
+              {text(lab(labels, "field_markdown"), block.markdown, (v) => onChange({ ...block, markdown: v }), true)}
+              <p className="text-xs text-muted-foreground">{lab(labels, "markdown_help")}</p>
+            </>
+          ) : null}
         </>
       );
       break;
+    }
     case "image":
       body = (
         <>
@@ -214,9 +264,7 @@ export function BlockInspector({ block, onChange, labels, mergeFields, warnings,
     case "product":
       body = (
         <>
-          <Field label={lab(labels, "field_product_id")}>
-            <Input value={block.productId} disabled={disabled} onChange={(e) => onChange({ ...block, productId: e.target.value.trim() })} />
-          </Field>
+          {picker("product", block.productId, (productId) => onChange({ ...block, productId }))}
           <label className="flex items-center gap-2 text-sm">
             <Switch checked={block.showPrice} disabled={disabled} onCheckedChange={(v) => onChange({ ...block, showPrice: v })} />
             {lab(labels, "show_price")}
@@ -228,9 +276,7 @@ export function BlockInspector({ block, onChange, labels, mergeFields, warnings,
     case "event":
       body = (
         <>
-          <Field label={lab(labels, "field_session_id")}>
-            <Input value={block.sessionId} disabled={disabled} onChange={(e) => onChange({ ...block, sessionId: e.target.value.trim() })} />
-          </Field>
+          {picker("event", block.sessionId, (sessionId) => onChange({ ...block, sessionId }))}
           {text(lab(labels, "field_cta"), block.ctaLabel, (v) => onChange({ ...block, ctaLabel: v }))}
           <label className="flex items-center gap-2 text-sm">
             <Switch
@@ -250,9 +296,7 @@ export function BlockInspector({ block, onChange, labels, mergeFields, warnings,
     case "webinar":
       body = (
         <>
-          <Field label={lab(labels, "field_webinar_id")}>
-            <Input value={block.webinarId} disabled={disabled} onChange={(e) => onChange({ ...block, webinarId: e.target.value.trim() })} />
-          </Field>
+          {picker("webinar", block.webinarId, (webinarId) => onChange({ ...block, webinarId }))}
           {text(lab(labels, "field_cta"), block.ctaLabel, (v) => onChange({ ...block, ctaLabel: v }))}
         </>
       );

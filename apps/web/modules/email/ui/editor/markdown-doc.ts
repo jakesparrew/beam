@@ -112,28 +112,25 @@ const paragraph = (content: RichInline[]): RichParagraph => (content.length ? { 
 /** Markdown to the document Tiptap edits (the block split of the renderer's `parseBlocks`). */
 export function markdownToDoc(markdown: string): RichDoc {
   const content: RichDoc["content"] = [];
-  // The open paragraph or list; a blank line closes it, a line of another kind replaces it.
-  let para: RichInline[] | null = null;
-  let list: RichList | null = null;
+  // A line joins the paragraph or list before it unless a blank line (or the start) closed that.
+  let closed = true;
   for (const raw of markdown.replace(/\r\n?/g, "\n").split("\n")) {
     const line = raw.trimEnd();
     if (!line.trim()) {
-      para = list = null;
+      closed = true;
       continue;
     }
+    const open = closed ? undefined : content[content.length - 1];
+    closed = false;
     const bullet = BULLET_RE.exec(line);
     const item = bullet ?? NUMBER_RE.exec(line);
     if (item) {
       const type = bullet ? "bulletList" : "orderedList";
-      if (list?.type !== type) content.push((list = { type, content: [] }));
-      list.content.push({ type: "listItem", content: [paragraph(inlineNodes(item[1] ?? ""))] });
-      para = null;
-    } else {
-      if (!para) content.push({ type: "paragraph", content: (para = []) });
-      if (para.length) para.push({ type: "hardBreak" });
-      para.push(...inlineNodes(line.trim()));
-      list = null;
-    }
+      const entry = { type: "listItem" as const, content: [paragraph(inlineNodes(item[1] ?? ""))] };
+      if (open && open.type !== "paragraph" && open.type === type) open.content.push(entry);
+      else content.push({ type, content: [entry] });
+    } else if (open?.type === "paragraph") open.content = [...(open.content ?? []), { type: "hardBreak" }, ...inlineNodes(line.trim())];
+    else content.push({ type: "paragraph", content: inlineNodes(line.trim()) });
   }
   return { type: "doc", content: content.length ? content : [{ type: "paragraph" }] };
 }
@@ -333,6 +330,13 @@ export function docSignature(doc: RichDoc): string {
  * still renders the same. When false the editor keeps the block as Markdown text.
  */
 export function isRoundTripSafe(markdown: string): boolean {
+  const known = safe.get(markdown);
+  if (known !== undefined) return known;
   const doc = markdownToDoc(markdown);
-  return docSignature(markdownToDoc(docToMarkdown(doc))) === docSignature(doc);
+  const answer = docSignature(markdownToDoc(docToMarkdown(doc))) === docSignature(doc);
+  // The canvas asks for every text block on every render: remember the answers, within bounds.
+  if (safe.size >= 500) safe.clear();
+  safe.set(markdown, answer);
+  return answer;
 }
+const safe = new Map<string, boolean>();

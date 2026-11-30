@@ -20,7 +20,7 @@ import type { DbOrTx, Tx } from "@beam/db";
 import { webinarPresenters, webinarRegistrations, webinars } from "@beam/db/schema";
 import { URL_SEGMENT, type Locale, type LocalizedText } from "@beam/core/i18n";
 import { titleIn, webinarLandingUrl } from "@beam/email/templates/webinar";
-import { and, eq, inArray, notInArray, sql } from "@/lib/ctx";
+import { and, asc, eq, gt, inArray, notInArray, or, sql } from "@/lib/ctx";
 import type { WatchMode, WebinarMode, WebinarStatus } from "@beam/core/webinar";
 import { PUBLIC_STATUSES, isUpcoming, listPersonRegistrations, listPublicWebinarRows, type PersonRegistrationRow } from "./queries";
 import { accessUrlOf } from "./server/registration";
@@ -247,6 +247,38 @@ export async function getWebinarCards(tx: DbOrTx, ids: string[], locale: Locale)
       },
     ];
   });
+}
+
+/**
+ * Email's content library and its webinar picker, titled like `getWebinarCards`. Without `ids`:
+ * published webinars offered in `locale`, live and simulive ones that start after `now` first
+ * (soonest first), then on-demand ones, at most `limit` (1 to 100); `q` matches the title in
+ * `locale`. With `ids`: exactly those public webinars, for the card of a block that already
+ * points at one. No person data.
+ */
+export async function listWebinarOptions(
+  db: DbOrTx,
+  input: { locale: Locale; now: Date; limit: number; q?: string; ids?: string[] },
+): Promise<Array<{ webinarId: string; title: string; mode: WebinarMode; startsAt: Date | null }>> {
+  const ids = input.ids?.filter((id) => UUID.test(id));
+  if (ids && !ids.length) return [];
+  const q = input.q?.trim();
+  const rows = await db
+    .select({ webinarId: webinars.id, title: webinars.title, mode: webinars.mode, startsAt: webinars.startsAt })
+    .from(webinars)
+    .where(
+      ids
+        ? and(inArray(webinars.id, ids), inArray(webinars.status, [...PUBLIC_STATUSES]))
+        : and(
+            eq(webinars.status, "published"),
+            sql`${input.locale} = any(${webinars.locales})`,
+            or(eq(webinars.mode, "on_demand"), gt(webinars.startsAt, input.now)),
+            q ? sql`${webinars.title}->>${input.locale} ilike ${`%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`}` : undefined,
+          ),
+    )
+    .orderBy(sql`case when ${webinars.mode} = 'on_demand' then 1 else 0 end`, sql`${webinars.startsAt} asc nulls last`, asc(webinars.id))
+    .limit(Math.max(1, Math.min(input.limit, 100)));
+  return rows.map((w) => ({ ...w, title: titleIn(w.title, input.locale) }));
 }
 
 /** The person's `registered` webinars that are still to come or live, soonest first (site account home). */

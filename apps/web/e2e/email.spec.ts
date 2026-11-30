@@ -80,12 +80,19 @@ test("marketing builds a newsletter with a dynamic block, previews it as lead an
   const inline = dynamic.getByTestId("block-palette-inline");
   await inline.first().locator('[data-block-type="text"]').click();
   await inline.last().locator('[data-block-type="text"]').click();
-  const rows = page.locator("button[data-block-id]");
+  // The canvas: heading, dynamic block, and the text of its variant and of its fallback.
+  const rows = page.locator("[data-block-id]");
   await expect(rows).toHaveCount(4);
+  await expect(rows.nth(0)).toContainText(`Nieuws ${RUN}`);
+  // Text is typed in place; here it goes in through the panel's "Edit as Markdown", merge field included.
   await rows.nth(2).click();
+  await inspector.getByTestId("edit-as-markdown").click();
   await inspector.locator("textarea").fill(`${MEMBER} Hallo {{first_name|lid}}`);
+  await expect(rows.nth(2)).toContainText(`${MEMBER} Hallo {{first_name|lid}}`);
   await rows.nth(3).click();
+  await inspector.getByTestId("edit-as-markdown").click();
   await inspector.locator("textarea").fill(EVERYONE);
+  await expect(page.getByTestId("undo")).toBeEnabled();
 
   for (const locale of ["nl-BE", "fr-BE", "en"] as const) {
     await page.locator(`[data-locale="${locale}"]`).click();

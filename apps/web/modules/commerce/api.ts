@@ -264,6 +264,18 @@ export function getProductCards(tx: DbOrTx, productIds: string[], locale: Locale
 }
 
 /**
+ * Email's content library and product picker: active, priced products named in `locale`, in
+ * catalogue order. Without `ids` only shop-visible products (one `kind`, `q` on name or SKU, at
+ * most `limit`); with `ids` exactly those active products.
+ */
+export function listProductOptions(
+  db: DbOrTx,
+  input: { locale: Locale; limit: number; kind?: ProductKind; q?: string; ids?: string[]; at?: Date },
+): Promise<Array<{ productId: string; kind: ProductKind; name: string; priceCents: number; imageFileId: string | null }>> {
+  return catalogueService().then((m) => m.listProductOptions(db, input));
+}
+
+/**
  * Site insights (R3, cross-module D56): orders paid in `[from, to)` that came through a checkout,
  * grouped by `checkouts.landing_path` and `checkouts.utm->>'campaign'`. Only paid orders count
  * (`paid`, `partially_refunded`, `refunded`); revenue is `orders.total_cents` with refunds not

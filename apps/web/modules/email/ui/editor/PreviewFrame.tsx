@@ -7,7 +7,7 @@
  */
 import { useState } from "react";
 import { Alert, AlertDescription, Badge, Button, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@beam/ui";
-import { lab, type EditorLabels } from "./BlockCanvas";
+import { lab, type EditorLabels } from "./shared";
 
 /** Gmail clips messages above 102 KB (rule 21). */
 export const CLIP_BYTES = 102 * 1024;

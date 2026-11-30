@@ -1,0 +1,222 @@
+"use client";
+/**
+ * "BEAM content" (owner's review: "input from the platform, e.g. being able to drag events into
+ * it"): what the platform has right now that an email can show.
+ *
+ * - `ContentLibrary`, the second tab of the palette: a search box and grouped, scrollable lists of
+ *   upcoming events and sessions, shop products and webinars. A row shows the title and the fact
+ *   that matters (date and time, or price). Drag a row onto the canvas, or press it to insert it
+ *   after the selected block: either way a `product`, `event` or `webinar` block that already
+ *   points at the item.
+ * - `ContentPicker`, in the side panel of such a block: the same list as a searchable picker,
+ *   with the chosen item's title and date or price, and a way to clear the choice.
+ *
+ * Both read `listEmailContent` (`email.write`), which searches on the server and returns at most
+ * 50 rows per group. Titles and dates are in the language of the open tab.
+ */
+import { useCallback, useEffect, useState, type RefObject } from "react";
+import { Button, cn, Combobox, Input, type ComboboxOption } from "@beam/ui";
+import { formatDateTime, formatMoney, type Locale } from "@beam/core/i18n";
+import { listEmailContent } from "../../actions";
+import { Icon } from "./icons";
+import { BEAM_DRAG, lab, type ContentItem, type ContentKind, type DragPayload, type EditorLabels } from "./shared";
+
+/** The groups in library order. */
+const GROUPS = ["events", "sessions", "packages", "memberships", "vouchers", "items", "webinars"] as const;
+
+/** The fact that matters of a row: the price of a product, the start of an event, session or webinar. */
+export function contentFact(item: Pick<ContentItem, "kind" | "startsAt" | "priceCents">, locale: Locale, labels: EditorLabels): string {
+  if (item.priceCents !== null) return formatMoney(item.priceCents, locale);
+  if (item.startsAt) return formatDateTime(item.startsAt, locale, "medium");
+  return item.kind === "webinar" ? lab(labels, "on_demand") : "";
+}
+
+/**
+ * The rows for `q` in `locale`, searched on the server 250 ms after the last keystroke. `rows` is
+ * null until the first answer and keeps the previous answer while the next one loads.
+ */
+function useContent(locale: Locale, q: string, kind?: ContentKind): { rows: ContentItem[] | null; loading: boolean; failed: boolean; retry: () => void } {
+  const [state, setState] = useState<{ key: string; rows: ContentItem[] | null; failed: boolean }>({ key: "", rows: null, failed: false });
+  const [attempt, setAttempt] = useState(0);
+  const key = `${locale}|${kind ?? ""}|${q.trim()}|${attempt}`;
+  useEffect(() => {
+    let live = true;
+    const term = q.trim();
+    const timer = setTimeout(
+      () => {
+        listEmailContent({ locale, ...(term ? { q: term } : {}), ...(kind ? { kind } : {}) })
+          .then((result) => live && setState({ key, rows: result.ok ? result.data : [], failed: !result.ok }))
+          .catch(() => live && setState({ key, rows: [], failed: true }));
+      },
+      term ? 250 : 0,
+    );
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [locale, kind, q, key]);
+  const current = state.key === key;
+  return { rows: state.rows, loading: !current, failed: current && state.failed, retry: () => setAttempt((n) => n + 1) };
+}
+
+function Thumb({ item }: { item: ContentItem }) {
+  if (!item.imageUrl) return null;
+  // eslint-disable-next-line @next/next/no-img-element -- a small artwork thumbnail from the files route
+  return <img src={item.imageUrl} alt="" loading="lazy" draggable={false} className="size-9 shrink-0 rounded-sm border object-cover" />;
+}
+
+export type ContentLibraryProps = {
+  locale: Locale;
+  labels: EditorLabels;
+  disabled?: boolean;
+  /** Holds what is being dragged, for the canvas. */
+  dragRef: RefObject<DragPayload | null>;
+  /** A row was pressed: insert it after the selected block. */
+  onInsert: (item: ContentItem) => void;
+  /** A row is about to land on the canvas (press or drag): its card can be drawn at once. */
+  onSeen: (item: ContentItem) => void;
+};
+
+export function ContentLibrary({ locale, labels, disabled, dragRef, onInsert, onSeen }: ContentLibraryProps) {
+  const [q, setQ] = useState("");
+  const { rows, loading, failed, retry } = useContent(locale, q);
+  const groups = GROUPS.map((group) => ({ group, items: (rows ?? []).filter((r) => r.group === group) })).filter((g) => g.items.length);
+  return (
+    <div className="grid gap-2" data-testid="content-library">
+      {/* The search box keeps its own undo: it is not part of the email. */}
+      <div className="relative" data-native-undo="">
+        <Icon name="search" className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground" />
+        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={lab(labels, "content_search")} aria-label={lab(labels, "content_search")} maxLength={80} className="h-8 pl-8 text-sm" data-testid="content-search" />
+      </div>
+      <p className="text-xs text-muted-foreground">{lab(labels, "content_hint")}</p>
+      {/* While a search is under way the previous rows stay, dimmed: the list does not jump on every keystroke. */}
+      <div className={cn("grid max-h-[32rem] content-start gap-3 overflow-y-auto pr-1 transition-opacity", loading && rows !== null && "opacity-60")} aria-busy={loading} aria-live="polite">
+        {rows === null ? <p className="text-xs text-muted-foreground">{lab(labels, "content_loading")}</p> : null}
+        {failed ? (
+          <div className="grid justify-items-start gap-1">
+            <p className="text-xs text-destructive">{lab(labels, "content_error")}</p>
+            <Button type="button" size="sm" variant="outline" onClick={retry}>
+              {lab(labels, "content_retry")}
+            </Button>
+          </div>
+        ) : null}
+        {rows !== null && !loading && !failed && !groups.length ? <p className="text-xs text-muted-foreground">{lab(labels, q.trim() ? "content_no_match" : "content_empty")}</p> : null}
+        {groups.map(({ group, items }) => (
+          <section key={group} className="grid gap-1" aria-label={lab(labels, `group_${group}`)}>
+            <h3 className="sticky top-0 z-10 flex items-baseline justify-between bg-background py-0.5 text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase">
+              {lab(labels, `group_${group}`)}
+              <span className="font-normal tabular-nums">{items.length}</span>
+            </h3>
+            {items.map((item) => (
+              // Not a <button>: Firefox does not start a drag from one.
+              <div
+                key={item.id}
+                role="button"
+                tabIndex={disabled ? -1 : 0}
+                aria-disabled={disabled || undefined}
+                draggable={!disabled}
+                data-content-kind={item.kind}
+                data-content-id={item.id}
+                onClick={() => {
+                  if (disabled) return;
+                  onSeen(item);
+                  onInsert(item);
+                }}
+                onKeyDown={(e) => {
+                  if (disabled || (e.key !== "Enter" && e.key !== " ")) return;
+                  e.preventDefault();
+                  onSeen(item);
+                  onInsert(item);
+                }}
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(BEAM_DRAG, item.id);
+                  e.dataTransfer.effectAllowed = "copy";
+                  dragRef.current = { from: "content", item };
+                  // After the drag has started: a render in the middle of `dragstart` can cancel it.
+                  setTimeout(() => onSeen(item), 0);
+                }}
+                onDragEnd={() => {
+                  dragRef.current = null;
+                }}
+                className="flex cursor-grab items-center gap-2 rounded-md border bg-card px-2 py-1.5 text-left select-none hover:border-foreground/40 hover:bg-muted/60 active:cursor-grabbing aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+              >
+                <Thumb item={item} />
+                <span className="grid min-w-0">
+                  <span className="truncate text-sm leading-snug">{item.title}</span>
+                  <span className="truncate text-xs text-muted-foreground tabular-nums">{contentFact(item, locale, labels)}</span>
+                </span>
+              </div>
+            ))}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export type ContentPickerProps = {
+  kind: ContentKind;
+  /** The chosen id, or null when nothing is chosen. */
+  value: string | null;
+  /** The chosen item when it is known; null when the id points at nothing the email can show; undefined while loading. */
+  chosen: ContentItem | null | undefined;
+  locale: Locale;
+  labels: EditorLabels;
+  disabled?: boolean;
+  onPick: (item: ContentItem) => void;
+  onClear: () => void;
+};
+
+export function ContentPicker({ kind, value, chosen, locale, labels, disabled, onPick, onClear }: ContentPickerProps) {
+  const { rows } = useContent(locale, "", kind);
+  // Every row this picker has shown, so the picked option can be turned back into its item.
+  const [found, setFound] = useState<Record<string, ContentItem>>({});
+  const known: Record<string, ContentItem> = { ...found, ...Object.fromEntries((rows ?? []).map((r) => [r.id, r])), ...(chosen ? { [chosen.id]: chosen } : {}) };
+  const option = useCallback((item: ContentItem): ComboboxOption => ({ value: item.id, label: item.title, hint: contentFact(item, locale, labels) }), [locale, labels]);
+  const options = [...(chosen && !(rows ?? []).some((r) => r.id === chosen.id) ? [chosen] : []), ...(rows ?? [])].map(option);
+  // Stable, or the combobox would search again on every render.
+  const search = useCallback(
+    async (term: string) => {
+      const result = await listEmailContent({ locale, kind, q: term });
+      const items = result.ok ? result.data : [];
+      setFound((f) => ({ ...f, ...Object.fromEntries(items.map((r) => [r.id, r])) }));
+      return items.map(option);
+    },
+    [locale, kind, option],
+  );
+  return (
+    <div className="grid gap-1.5" data-native-undo="" data-testid={`content-picker-${kind}`}>
+      <Combobox
+        options={options}
+        value={value ?? ""}
+        disabled={disabled}
+        initialCount={8}
+        aria-label={lab(labels, `picker_${kind}`)}
+        labels={{ placeholder: lab(labels, `picker_${kind}`), search: lab(labels, "picker_search"), noMatch: lab(labels, "picker_no_match"), more: lab(labels, "picker_more") }}
+        onSearch={search}
+        onChange={(id) => {
+          const item = known[id];
+          if (item) onPick(item);
+        }}
+      />
+      {value !== null ? (
+        <div className="flex items-start gap-2 rounded-md border bg-card p-2">
+          {chosen ? <Thumb item={chosen} /> : null}
+          <span className="grid min-w-0 flex-1">
+            {chosen ? (
+              <>
+                <span className="text-sm leading-snug">{chosen.title}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">{contentFact(chosen, locale, labels)}</span>
+              </>
+            ) : (
+              <span className="text-xs text-muted-foreground">{lab(labels, chosen === null ? "card_missing" : "content_loading")}</span>
+            )}
+          </span>
+          <Button type="button" size="sm" variant="ghost" className="h-7 px-2" disabled={disabled} onClick={onClear} data-testid="content-picker-clear">
+            {lab(labels, "picker_clear")}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}

@@ -16,6 +16,8 @@
  *   through platform's `storeFile` (`image/png|jpeg|gif|webp`, at most 2 MB, rule 22), audited
  *   `files.upload_image` like platform's own upload action.
  * - `previewTemplate` (`email.write`, read-only): the editor's live preview.
+ * - `listEmailContent`, `resolveEmailContent` (`email.write`, read-only): the editor's "BEAM
+ *   content" library, its pickers and the cards on the canvas (`server/content-library.ts`).
  *
  * email-P6, campaigns (`server/campaigns.ts`; each handler audits itself with the spec's name):
  * - `createCampaign`, `updateCampaign` (draft only), `duplicateCampaign` (`email.write`).
@@ -90,6 +92,7 @@ import {
   updateCampaignRecord,
 } from "./server/campaigns";
 import { AcceptAiDraftInput, acceptAiDraftRecord, DiscardAiDraftInput, discardAiDraftRecord, RequestAiDraftInput, requestAiDraftRecord } from "./server/ai-draft";
+import { listContent, ListContentInput, resolveContent, ResolveContentInput } from "./server/content-library";
 import { getAudienceEstimate } from "./server/plan";
 import {
   archiveTemplateRecord,
@@ -142,6 +145,18 @@ export const previewTemplate = action(
     const { versionId, ...args } = input;
     return getPreview(ctx.tx, args, { canReadPersons: actorHasPermission(ctx.actor, "persons.read"), ...(versionId ? { versionId } : {}) });
   },
+);
+
+/** The editor's "BEAM content" library and pickers (read-only): upcoming events and sessions, shop products and webinars. */
+export const listEmailContent = action(
+  { name: "email.content_list", audience: "staff", permission: "email.write", input: ListContentInput, audit: false },
+  (ctx, input) => listContent(ctx.tx, input, ctx.now),
+);
+
+/** The cards of the products, sessions and webinars an open document already points at (read-only). */
+export const resolveEmailContent = action(
+  { name: "email.content_resolve", audience: "staff", permission: "email.write", input: ResolveContentInput, audit: false },
+  (ctx, input) => resolveContent(ctx.tx, input, ctx.now),
 );
 
 /** Editor images may be at most 2 MB (rule 22; the editor refuses larger files before upload too). */

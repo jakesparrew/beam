@@ -12,7 +12,7 @@ import { Alert, AlertDescription, AlertTitle, Button, LocalizedInput } from "@be
 import type { LocaleCompleteness } from "@beam/core/email";
 import { LOCALES, type Locale, type LocalizedText } from "@beam/core/i18n";
 import { previewTemplate, publishTemplateVersion, saveTemplateDraft, sendTestEmail } from "../../actions";
-import { lab, type EditorLabels } from "./BlockCanvas";
+import { lab, type EditorLabels } from "./shared";
 import { AUTOSAVE_MS } from "./BlockEditor";
 import { PreviewFrame, type PreviewData } from "./PreviewFrame";
 import { TestSendDialog } from "./TestSendDialog";

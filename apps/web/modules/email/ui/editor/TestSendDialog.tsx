@@ -29,7 +29,7 @@ import {
 } from "@beam/ui";
 import { LOCALES, type Locale } from "@beam/core/i18n";
 import type { SendTestEmailInput } from "@beam/core/email";
-import { lab, type EditorLabels } from "./BlockCanvas";
+import { lab, type EditorLabels } from "./shared";
 
 type Result = { ok: true; data: { messageIds: string[] } } | { ok: false; error: { code: string; message: string; fields?: Record<string, string> } };
 

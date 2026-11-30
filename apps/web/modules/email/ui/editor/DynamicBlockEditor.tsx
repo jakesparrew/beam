@@ -8,8 +8,9 @@
  */
 import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@beam/ui";
 import type { BlockType, DynamicBlock, DynamicCondition } from "@beam/core/email";
-import { lab, newBlock, type EditorLabels } from "./BlockCanvas";
 import { BlockPalette, IN_DYNAMIC_TYPES } from "./BlockPalette";
+import { newBlock } from "./doc-ops";
+import { lab, type EditorLabels } from "./shared";
 
 type Branch = DynamicBlock["fallback"];
 

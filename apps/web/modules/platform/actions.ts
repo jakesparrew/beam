@@ -1439,7 +1439,7 @@ const AuthorizeInput = z.object({
 
 /** The request the staff member is answering, or the reason it cannot be answered. */
 async function consentRequest(ctx: Ctx, input: z.infer<typeof AuthorizeInput>): Promise<{ redirectTo: string } | AuthorizeRequest> {
-  if (!(await mcpEnabled())) throw new NotFoundError();
+  if (!(await mcpEnabled(ctx.tx))) throw new NotFoundError();
   const check = await checkAuthorizeRequest(ctx.tx, input);
   if (check.kind === "invalid") throw new AppError("validation", check.reason);
   return check.kind === "redirect" ? { redirectTo: check.url } : check.request;

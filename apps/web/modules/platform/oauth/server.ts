@@ -21,7 +21,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import type { Db, DbOrTx } from "@beam/db";
-import { oauthClients, oauthGrants, oauthTokens, type RoleKey } from "@beam/db/schema";
+import { featureFlags, oauthClients, oauthGrants, oauthTokens, type RoleKey } from "@beam/db/schema";
 import type { Locale } from "@beam/core/i18n";
 import { appUrl } from "@/lib/auth";
 import { and, eq, isNull, sql, type Actor } from "@/lib/ctx";
@@ -39,8 +39,17 @@ export const OAUTH_TTL = { codeMs: 5 * 60_000, accessMs: 60 * 60_000, refreshMs:
 /** `last_used_at` moves at most once per 5 minutes, like a session's `last_seen_at`. */
 const TOUCH_MS = 5 * 60_000;
 
-/** On only in state `on`: the public discovery, registration and token calls have no user to be a tester. */
-export const mcpEnabled = (): Promise<boolean> => flag(MCP_FLAG, { kind: "public" });
+/**
+ * On only in state `on`: the public discovery, registration and token calls have no user to be a
+ * tester. Inside a transaction pass `tx`: the row is then read on that connection, because the
+ * cached `flag()` reads on the shared handle, which a single-connection database (PGlite in
+ * tests) cannot serve while a transaction is open.
+ */
+export async function mcpEnabled(tx?: DbOrTx): Promise<boolean> {
+  if (!tx) return flag(MCP_FLAG, { kind: "public" });
+  const [row] = await tx.select({ state: featureFlags.state }).from(featureFlags).where(eq(featureFlags.key, MCP_FLAG));
+  return row?.state === "on";
+}
 export const issuer = (): string => appUrl("");
 export const mcpResource = (): string => appUrl("/api/mcp");
 export const resourceMetadataUrl = (): string => appUrl("/.well-known/oauth-protected-resource/api/mcp");

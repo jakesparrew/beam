@@ -13,8 +13,9 @@ const NO_STORE = { "cache-control": "no-store", pragma: "no-cache" };
 const LIMIT = { limit: 60, windowSeconds: 60 };
 
 export async function POST(request: Request): Promise<Response> {
-  if (!(await mcpEnabled())) return new Response(null, { status: 404 });
   const db = await getAppDb();
+  if (!(await mcpEnabled(db))) return new Response(null, { status: 404 });
+  if (Number(request.headers.get("content-length") ?? 0) > 16_384) return new Response(null, { status: 413 });
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
   const verdict = await rateLimit(db, { key: `oauth_token:ip:${ip}`, ...LIMIT });
   if (!verdict.ok) return rateLimitResponse(verdict.retryAfterSeconds);

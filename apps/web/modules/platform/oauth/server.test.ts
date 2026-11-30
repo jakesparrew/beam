@@ -71,7 +71,8 @@ describe("client registration and redirect URIs", () => {
   });
 
   it("refuses a redirect URI that is neither https nor loopback http", async () => {
-    for (const uri of ["http://example.com/callback", "myapp://callback", "javascript:alert(1)", "https://claude.ai/cb#fragment", "https://user:pw@claude.ai/cb", "not a url"]) {
+    // Only Claude's own hosts may be an https callback: a look-alike host cannot register (consent phishing).
+    for (const uri of ["http://example.com/callback", "myapp://callback", "javascript:alert(1)", "https://claude.ai/cb#fragment", "https://user:pw@claude.ai/cb", "not a url", "https://claude-ai.evil.example/cb", "https://evil.example/claude.ai", "https://claude.ai.evil.example/cb", "https://claude.ai:8443/cb"]) {
       expect(await server.registerClient(h.db, { redirect_uris: [uri] }), uri).toMatchObject({ ok: false, error: "invalid_redirect_uri" });
       // One bad URI refuses the whole registration.
       expect(await server.registerClient(h.db, { redirect_uris: [REDIRECT, uri] }), uri).toMatchObject({ ok: false });

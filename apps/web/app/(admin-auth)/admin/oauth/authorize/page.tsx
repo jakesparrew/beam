@@ -27,7 +27,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
     if (typeof value === "string") params[key] = value;
   }
   const check = await checkAuthorizeRequest(await getAppDb(), params);
-  if (check.kind === "redirect") redirect(check.url);
+  if (check.kind === "redirect") redirect(check.url as never);
 
   const problem = check.kind === "invalid" ? check.reason : hasPermission(actor, CONNECT_PERMISSION) ? null : "no_permission";
   if (check.kind === "invalid" || problem) {

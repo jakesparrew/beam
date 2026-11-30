@@ -213,12 +213,14 @@ async function dispatch(db: Db, identity: BearerIdentity, msg: Message, modern: 
 
 /** `GET`, `POST` and `DELETE /api/mcp`. */
 export async function handleMcp(request: Request): Promise<Response> {
-  if (!(await mcpEnabled())) return new Response(null, { status: 404 });
+  // Read on the connection, not through the 60 s flag cache: turning the flag off stops the endpoint at once.
+  const db = await getAppDb();
+  if (!(await mcpEnabled(db))) return new Response(null, { status: 404 });
   // No event stream and no session to end: the endpoint only accepts POST.
   if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
   if (!originAllowed(request.headers.get("origin"))) return plainError(403, "forbidden", "Origin not allowed");
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return plainError(413, "validation", "Request body too large");
 
-  const db = await getAppDb();
   const token = /^Bearer +(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1] ?? null;
   const identity = token ? await resolveAccessToken(db, token) : null;
   if (!identity) return plainError(401, "unauthorized", "Sign in to BEAM to use this connector", { "www-authenticate": bearerChallenge(!!token) });

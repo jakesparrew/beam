@@ -128,8 +128,11 @@ describe("the first tools", () => {
       definition: { op: "and", rules: [] },
       excludeSegmentIds: [seeded.excludedId],
       memberCount: 4,
-      reachability: [{ purpose: "newsletter", total: 4, reachable: 3, reachableByLocale: { "nl-BE": 2, "fr-BE": 1, en: 0 }, blockedByReason: { no_consent: 1 } }],
+      // Four members: under five the breakdown would describe single people, so only the totals come back.
+      reachability: [{ purpose: "newsletter", total: 4, reachable: 3 }],
     });
+    expect((one.reachability as Record<string, unknown>[])[0]).not.toHaveProperty("blockedByReason");
+    expect((one.reachability as Record<string, unknown>[])[0]).not.toHaveProperty("reachableByLocale");
     expectNoPerson("get_segment", one);
 
     const all = await run("get_segment", { segmentId: seeded.segmentId });

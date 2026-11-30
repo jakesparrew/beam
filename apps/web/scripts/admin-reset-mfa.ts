@@ -14,6 +14,7 @@ import type { Db, Tx } from "@beam/db";
 import { users } from "@beam/db/schema";
 import { deleteUserSessions, notifySecurityChange } from "@/lib/auth";
 import { and, createCtx, eq, flushDurableWrites, flushIntegrationLog, sql, type Ctx } from "@/lib/ctx";
+import { revokeUserGrants } from "@/modules/platform/oauth/server";
 
 export type ResetMfaInput = { email: string; reason: string; now?: Date };
 
@@ -44,6 +45,8 @@ export async function adminResetMfa(db: Db, input: ResetMfaInput): Promise<{ use
     ctx = createCtx({ tx, actor: { kind: "system", jobId: requestId }, requestId, now });
     await tx.update(users).set({ totpSecretEnc: null, recoveryCodesEnc: null, secretKeyVersion: null, mfaEnrolledAt: null, failedLogins: 0, lockedUntil: null }).where(eq(users.id, user.id));
     const sessions = await deleteUserSessions(tx, user.id);
+    // The Claude connector's connections end with the sessions, as in the `resetUserMfa` action.
+    await revokeUserGrants(tx, user.id, now);
     await ctx.audit({ action: "users.reset_mfa", entityType: "users", entityId: user.id, newValue: { reason: input.reason, via: "admin-reset-mfa" } });
     await notifySecurityChange(ctx, { userId: user.id, email: user.email, locale: user.locale, change: "mfa_reset", auditAction: "users.reset_mfa" });
     return { userId: user.id, sessions };

@@ -30,6 +30,20 @@ import { defineTool, type McpTool } from "./registry";
 const NONE = z.strictObject({});
 const page = z.number().int().min(1).max(1000).optional().describe("Page number, starting at 1 (50 items per page).");
 
+/** Below this many members a reachability breakdown describes single people (security review). */
+const SMALL_AUDIENCE = 5;
+
+/** A segment rule without the person a booking rule may name (`where.owner_person_id`): no person id leaves through the connector. */
+function withoutPersonIds(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutPersonIds);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => !/person_?id/i.test(key))
+      .map(([key, v]) => [key, withoutPersonIds(v)]),
+  );
+}
+
 const NO_SENDING = "This connector reads and prepares. It can never send, schedule or publish; a staff member does that in BEAM.";
 
 export const TOOLS: readonly McpTool[] = [
@@ -88,7 +102,8 @@ export const TOOLS: readonly McpTool[] = [
       const reachability = [];
       for (const purpose of input.purpose ? [input.purpose] : MARKETING_PURPOSES) {
         const e = await getAudienceEstimate(ctx.tx, { segmentId: segment.id, excludeSegmentIds: segment.excludeSegmentIds, purpose });
-        reachability.push({ purpose, total: e.total, reachable: e.reachable, reachableByLocale: e.byLocale, blockedByReason: e.blockedByReason });
+        // Under SMALL_AUDIENCE members a breakdown says why one person cannot be mailed: totals only.
+        reachability.push(e.total < SMALL_AUDIENCE ? { purpose, total: e.total, reachable: e.reachable } : { purpose, total: e.total, reachable: e.reachable, reachableByLocale: e.byLocale, blockedByReason: e.blockedByReason });
       }
       return {
         id: segment.id,
@@ -96,7 +111,7 @@ export const TOOLS: readonly McpTool[] = [
         description: segment.description,
         kind: segment.kind,
         isArchived: segment.isArchived,
-        definition: segment.definition,
+        definition: withoutPersonIds(segment.definition),
         excludeSegmentIds: segment.excludeSegmentIds,
         memberCount: segment.lastCount,
         countedAt: segment.lastCountedAt,

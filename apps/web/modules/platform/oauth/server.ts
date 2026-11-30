@@ -35,7 +35,8 @@ export const MCP_SCOPE = "newsletters";
 /** Connecting and every MCP request need this permission (no new permission string: conventions section 5). */
 export const CONNECT_PERMISSION = "email.write" satisfies Permission;
 /** Lifetimes in one place: the code is redeemed by the client's server at once, the refresh token slides with use. */
-export const OAUTH_TTL = { codeMs: 5 * 60_000, accessMs: 60 * 60_000, refreshMs: 30 * 86_400_000 } as const;
+/** `grantMs`: a connection is renewed by signing in again after 90 days, however often it was used (security review). */
+export const OAUTH_TTL = { codeMs: 5 * 60_000, accessMs: 60 * 60_000, refreshMs: 30 * 86_400_000, grantMs: 90 * 86_400_000 } as const;
 /** `last_used_at` moves at most once per 5 minutes, like a session's `last_seen_at`. */
 const TOUCH_MS = 5 * 60_000;
 
@@ -102,7 +103,14 @@ export function bearerChallenge(invalidToken: boolean): string {
 // Redirect URIs and the resource
 // ---------------------------------------------------------------------------
 
-/** A redirect URI a client may register: `https`, or `http` on a loopback host; no fragment, no credentials. */
+/**
+ * The hosts a client may send the staff member back to: Claude's own callback hosts. Any other
+ * `https` host let an outsider register a look-alike "Claude" and collect a consent on the real
+ * BEAM domain, and made the authorization endpoint an open redirector (security review).
+ */
+export const REDIRECT_HOSTS: ReadonlySet<string> = new Set(["claude.ai", "claude.com"]);
+
+/** A redirect URI a client may register: `https` on one of `REDIRECT_HOSTS`, or `http` on a loopback host (Claude Code, the desktop app); no fragment, no credentials. */
 export function parseRedirectUri(value: string): URL | null {
   let url: URL;
   try {
@@ -111,7 +119,7 @@ export function parseRedirectUri(value: string): URL | null {
     return null;
   }
   if (url.hash || url.username || url.password) return null;
-  if (url.protocol === "https:") return url;
+  if (url.protocol === "https:") return REDIRECT_HOSTS.has(url.hostname) && !url.port ? url : null;
   return url.protocol === "http:" && LOOPBACK.has(url.hostname) ? url : null;
 }
 
@@ -162,7 +170,7 @@ export async function registerClient(db: DbOrTx, raw: unknown, now: Date = new D
   if (!parsed.success) return { ok: false, error: "invalid_client_metadata", description: "redirect_uris (1 to 10 strings) is required" };
   const uris = [...new Set(parsed.data.redirect_uris)];
   if (!uris.every((u) => parseRedirectUri(u))) {
-    return { ok: false, error: "invalid_redirect_uri", description: "a redirect URI must be https, or http on localhost or 127.0.0.1, without a fragment" };
+    return { ok: false, error: "invalid_redirect_uri", description: "a redirect URI must be https on claude.ai or claude.com, or http on localhost or 127.0.0.1, without a fragment" };
   }
   // eslint-disable-next-line no-control-regex
   const name = (parsed.data.client_name ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim() || "MCP client";
@@ -347,7 +355,8 @@ async function rotateRefreshToken(tx: DbOrTx, input: { token: string; clientId: 
     await revokeGrant(tx, row.grant.id, now);
     return refuse("invalid_grant", "refresh token already used; the connection is revoked");
   }
-  if (row.grant.revokedAt || row.token.expiresAt <= now || !(await isActiveStaff(tx, row.grant.userId))) {
+  const tooOld = now.getTime() - row.grant.createdAt.getTime() > OAUTH_TTL.grantMs;
+  if (row.grant.revokedAt || tooOld || row.token.expiresAt <= now || !(await isActiveStaff(tx, row.grant.userId))) {
     return refuse("invalid_grant", "refresh token expired or revoked");
   }
   await tx.update(oauthTokens).set({ usedAt: now }).where(eq(oauthTokens.id, row.token.id));

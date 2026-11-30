@@ -321,11 +321,11 @@ export function BlockEditor(props: BlockEditorProps) {
       <div className="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)_17rem]">
         <aside className={pane}>
           <BlockPalette
-            onAdd={(type) => addAfterSelected(newBlock(type))}
+            onAdd={(type) => addAfterSelected(newBlock(type, locale))}
             labels={labels}
             disabled={disabled}
             dragRef={dragRef}
-            library={<ContentLibrary locale={locale} labels={labels} disabled={disabled} dragRef={dragRef} onSeen={rememberCard} onInsert={(item) => addAfterSelected(newContentBlock(item.kind, item.id))} />}
+            library={<ContentLibrary locale={locale} labels={labels} disabled={disabled} dragRef={dragRef} onSeen={rememberCard} onInsert={(item) => addAfterSelected(newContentBlock(item.kind, item.id, locale))} />}
           />
         </aside>
         <section className="grid min-w-0 content-start gap-3">

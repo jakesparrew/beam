@@ -600,7 +600,7 @@ export function BlockCanvas(props: BlockCanvasProps) {
     setHover,
     drop,
     now,
-    insert: (type, at) => added(newBlock(type), at),
+    insert: (type, at) => added(newBlock(type, props.locale), at),
     over: (e, list, container) => {
       const drag = dragRef.current;
       if (disabled || !drag || !e.dataTransfer.types.includes(BEAM_DRAG)) return;
@@ -646,7 +646,7 @@ export function BlockCanvas(props: BlockCanvasProps) {
         if (drag.from === "canvas") {
           const next = moveBlockTo(blocks, drag.id, drop);
           if (next !== blocks) onChange(next, { select: drag.id });
-        } else added(drag.from === "palette" ? newBlock(drag.type) : newContentBlock(drag.item.kind, drag.item.id), drop);
+        } else added(drag.from === "palette" ? newBlock(drag.type, props.locale) : newContentBlock(drag.item.kind, drag.item.id, props.locale), drop);
       }}
     >
       <div

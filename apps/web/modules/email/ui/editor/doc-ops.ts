@@ -23,9 +23,20 @@ export type Place = { list: ListKey; index: number };
 /** The placeholder id of a new image, product, event or webinar block ("nothing chosen yet"). */
 export const PLACEHOLDER_ID = "00000000-0000-4000-8000-000000000000";
 
-/** A new block of `type` with editable defaults. */
-export function newBlock(type: BlockType): Block {
+/**
+ * The button text a new product, event or webinar card starts with, in the language of the tab it
+ * lands in: an empty label left that language "incomplete" the moment something was dragged in.
+ */
+const CARD_CTA: Record<"product" | "event" | "webinar", Record<Locale, string>> = {
+  product: { "nl-BE": "Bekijk het aanbod", "fr-BE": "Voir l'offre", en: "View the offer" },
+  event: { "nl-BE": "Schrijf je in", "fr-BE": "Inscrivez-vous", en: "Sign up" },
+  webinar: { "nl-BE": "Schrijf je in", "fr-BE": "Inscrivez-vous", en: "Sign up" },
+};
+
+/** A new block of `type` with editable defaults; with `locale`, cards get their default button text. */
+export function newBlock(type: BlockType, locale?: Locale): Block {
   const id = newBlockId();
+  const cta = (kind: "product" | "event" | "webinar") => (locale ? CARD_CTA[kind][locale] : "");
   switch (type) {
     case "heading":
       return { id, type, level: 2, text: "" };
@@ -42,19 +53,19 @@ export function newBlock(type: BlockType): Block {
     case "columns":
       return { id, type, stackOnMobile: true, columns: [{ width: 50, blocks: [] }, { width: 50, blocks: [] }] };
     case "product":
-      return { id, type, productId: PLACEHOLDER_ID, showPrice: true, ctaLabel: "" };
+      return { id, type, productId: PLACEHOLDER_ID, showPrice: true, ctaLabel: cta("product") };
     case "event":
-      return { id, type, sessionId: PLACEHOLDER_ID, ctaLabel: "" };
+      return { id, type, sessionId: PLACEHOLDER_ID, ctaLabel: cta("event") };
     case "webinar":
-      return { id, type, webinarId: PLACEHOLDER_ID, ctaLabel: "" };
+      return { id, type, webinarId: PLACEHOLDER_ID, ctaLabel: cta("webinar") };
     case "dynamic":
       return { id, type, variants: [{ when: { status: "member" }, blocks: [] }], fallback: [] };
   }
 }
 
 /** A `product`, `event` or `webinar` block that already points at `id` (a row of the BEAM content library). */
-export function newContentBlock(kind: "product" | "event" | "webinar", id: string): Block {
-  const block = newBlock(kind);
+export function newContentBlock(kind: "product" | "event" | "webinar", id: string, locale?: Locale): Block {
+  const block = newBlock(kind, locale);
   if (block.type === "product") return { ...block, productId: id };
   if (block.type === "event") return { ...block, sessionId: id };
   if (block.type === "webinar") return { ...block, webinarId: id };

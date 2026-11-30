@@ -41,8 +41,8 @@ export function expectNoPerson(name: string, data: unknown, needles: readonly st
 }
 
 /** `run` expects success and returns the structured result; `refused` expects a tool error and returns its text; `raw` returns what `tools/call` got (null: no such tool for this staff member). */
-export function toolRunner(db: Db, identity: () => Identity) {
-  const raw = (name: string, args: Record<string, unknown> = {}, as: Identity = identity()) => callTool(db, as, name, args, { requestId: `req_${name}_${Math.random().toString(36).slice(2)}`, ip: null });
+export function toolRunner(db: () => Db, identity: () => Identity) {
+  const raw = (name: string, args: Record<string, unknown> = {}, as: Identity = identity()) => callTool(db(), as, name, args, { requestId: `req_${name}_${Math.random().toString(36).slice(2)}`, ip: null });
   return {
     raw,
     async run(name: string, args: Record<string, unknown> = {}, as?: Identity) {

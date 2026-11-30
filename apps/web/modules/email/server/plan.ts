@@ -4,7 +4,8 @@
  *
  * - `getAudienceEstimate(db, { segmentId, excludeSegmentIds, purpose })`: members of the segment
  *   minus every exclusion segment (`crm.segmentAudienceSql`), split by reachability for the
- *   purpose (`v_marketing_reachability`) and, for the reachable ones, by locale.
+ *   purpose (`v_marketing_reachability`) and, for the reachable ones, by locale. With
+ *   `{ audience, purpose }` the same split of any person query (an unsaved segment rule).
  * - `planCampaign(ctx, { campaignId, version })` (job `campaign.plan`): refreshes the segment
  *   (`crm.refreshSegment(..., 'campaign')`) and inserts one `campaign_recipients` row per reachable
  *   person in one `insert ... select`, `chunk_no = floor((row_number - 1) / 500)`; during warm-up
@@ -49,10 +50,10 @@ function audienceSql(segmentId: string, excludeSegmentIds: readonly string[]): S
 }
 
 /**
- * Persons of the audience with their locale and reachability for `purpose`. A person without a
- * reachability row (merged into another) reads as its person row says.
+ * Persons of an audience (`select person_id …`, distinct) with their locale and reachability for
+ * `purpose`. A person without a reachability row (merged into another) reads as its person row says.
  */
-function reachabilitySql(segmentId: string, excludeSegmentIds: readonly string[], purpose: MarketingPurpose): SQL {
+function reachabilityOf(audience: SQL, purpose: MarketingPurpose): SQL {
   return sql`
     select p.id as person_id, p.locale,
       coalesce(r.is_reachable, false) as is_reachable,
@@ -60,19 +61,24 @@ function reachabilitySql(segmentId: string, excludeSegmentIds: readonly string[]
            when p.erased_at is not null then 'erased'
            when p.email is null then 'no_email'
            else 'suppressed' end as blocked_reason
-    from (${audienceSql(segmentId, excludeSegmentIds)}) aud
+    from (${audience}) aud
     join persons p on p.id = aud.person_id
     left join v_marketing_reachability r on r.person_id = p.id and r.purpose = ${purpose}`;
 }
 
-export async function getAudienceEstimate(
-  db: DbOrTx,
-  input: { segmentId: string; excludeSegmentIds?: readonly string[]; purpose: MarketingPurpose },
-): Promise<AudienceEstimate> {
+const reachabilitySql = (segmentId: string, excludeSegmentIds: readonly string[], purpose: MarketingPurpose): SQL =>
+  reachabilityOf(audienceSql(segmentId, excludeSegmentIds), purpose);
+
+/** The audience of a stored segment (minus exclusions), or any `select person_id …` query (`audience`: an unsaved rule). */
+export type AudienceInput = { purpose: MarketingPurpose } & ({ segmentId: string; excludeSegmentIds?: readonly string[] } | { audience: SQL });
+
+export async function getAudienceEstimate(db: DbOrTx, input: AudienceInput): Promise<AudienceEstimate> {
+  const persons =
+    "audience" in input ? reachabilityOf(sql`select distinct a.person_id from (${input.audience}) a`, input.purpose) : reachabilitySql(input.segmentId, input.excludeSegmentIds ?? [], input.purpose);
   const rows = rowsOf<{ locale: string; is_reachable: boolean; blocked_reason: string | null; n: number | string }>(
     await db.execute(sql`
       select x.locale, x.is_reachable, x.blocked_reason, count(*)::int as n
-      from (${reachabilitySql(input.segmentId, input.excludeSegmentIds ?? [], input.purpose)}) x
+      from (${persons}) x
       group by 1, 2, 3`),
   );
   const out: AudienceEstimate = { total: 0, reachable: 0, byLocale: Object.fromEntries(LOCALES.map((l) => [l, 0])) as Record<Locale, number>, blockedByReason: {} };

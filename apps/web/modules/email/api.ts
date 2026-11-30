@@ -29,6 +29,7 @@ import type {
   MarketingPurpose,
   MessageStatus,
   PersonEmailRow,
+  SamplePersona,
   SeedTemplateInput,
   SendTransactionalInput,
   TemplateInfo,
@@ -36,6 +37,7 @@ import type {
 } from "@beam/core/email";
 import { and, desc, eq, gte, inArray, sql, type Ctx } from "@/lib/ctx";
 import * as campaigns from "./server/campaigns";
+import * as contentLibrary from "./server/content-library";
 import * as context from "./server/context";
 import * as latestMessage from "./server/latest-message";
 import * as linkToken from "./server/link-token";
@@ -64,12 +66,24 @@ export type {
 export const emailSendJobKey = send.emailSendJobKey;
 
 /**
- * A draft campaign (with its new draft template) aimed at `segmentId`, by the staff actor of
- * `ctx` (ops' "fill this session"). Nothing is scheduled or sent; staff finish it on the campaign page.
+ * A draft campaign by the staff actor of `ctx` (ops' "fill this session", platform's Claude
+ * connector): on `templateId` (a marketing template of the same purpose) or, without one, on a
+ * new empty draft template; aimed at `segmentId` minus `excludeSegmentIds` when given. Nothing is
+ * scheduled or sent; staff finish it on the campaign page.
  */
-export async function createCampaignDraft(ctx: Ctx, input: { name: string; purpose: MarketingPurpose; segmentId: string }): Promise<{ campaignId: string }> {
-  const { campaignId } = await campaigns.createCampaignRecord(ctx, { name: input.name, purpose: input.purpose });
-  await campaigns.updateCampaignRecord(ctx, { campaignId, expectedVersion: 1, segmentId: input.segmentId });
+export async function createCampaignDraft(
+  ctx: Ctx,
+  input: { name: string; purpose: MarketingPurpose; segmentId?: string | undefined; templateId?: string | undefined; excludeSegmentIds?: string[] | undefined },
+): Promise<{ campaignId: string }> {
+  const { campaignId } = await campaigns.createCampaignRecord(ctx, { name: input.name, purpose: input.purpose, ...(input.templateId ? { templateId: input.templateId } : {}) });
+  if (input.segmentId || input.excludeSegmentIds?.length) {
+    await campaigns.updateCampaignRecord(ctx, {
+      campaignId,
+      expectedVersion: 1,
+      ...(input.segmentId ? { segmentId: input.segmentId } : {}),
+      ...(input.excludeSegmentIds ? { excludeSegmentIds: input.excludeSegmentIds } : {}),
+    });
+  }
   return { campaignId };
 }
 
@@ -200,11 +214,12 @@ export type { AudienceEstimate } from "./server/plan";
 export type { CampaignListRow, CampaignOverview } from "./server/campaigns";
 export type { TemplateContent, TemplateListRow, TemplateVersionContent } from "./server/templates";
 
-/** The segment minus its exclusions, split by reachability for `purpose` and, for the reachable ones, by locale. */
-export function getAudienceEstimate(
-  db: DbOrTx,
-  input: { segmentId: string; excludeSegmentIds?: readonly string[]; purpose: MarketingPurpose },
-): Promise<plan.AudienceEstimate> {
+/**
+ * The segment minus its exclusions, split by reachability for `purpose` and, for the reachable
+ * ones, by locale. With `audience` (a `select person_id …`, for example crm's
+ * `segmentRuleAudienceSql` of an unsaved rule) the same split of that query.
+ */
+export function getAudienceEstimate(db: DbOrTx, input: plan.AudienceInput): Promise<plan.AudienceEstimate> {
   return plan.getAudienceEstimate(db, input);
 }
 
@@ -226,6 +241,86 @@ export function listTemplates(db: DbOrTx, input: Parameters<typeof templateRecor
 /** One template with the subject, preheader and block document of its current version and its draft; null when unknown. */
 export function getTemplateContent(db: DbOrTx, templateId: string): Promise<templateRecords.TemplateContent | null> {
   return templateRecords.loadTemplateContent(db, templateId);
+}
+
+/*
+ * Preparing work through platform's Claude connector. Each write runs the record of the
+ * back-office action as the staff actor of `ctx` (`email.write`) and stops at a draft: nothing
+ * here publishes a template, schedules a campaign or mails anyone but the staff member.
+ */
+
+export type { ContentItem } from "./server/content-library";
+export type { CampaignCheck } from "./server/campaigns";
+export type { DraftPatch, DraftReport } from "./server/templates";
+
+/** The editor's "BEAM content" library: upcoming events and sessions, shop products and webinars a block can point at. */
+export function listEmailContent(db: DbOrTx, input: { locale: Locale; q?: string | undefined; kind?: contentLibrary.ContentKind | undefined }, now: Date = new Date()): Promise<contentLibrary.ContentItem[]> {
+  return contentLibrary.listContent(db, contentLibrary.ListContentInput.parse(input), now);
+}
+
+/** A new marketing template whose draft holds the given subject, preheader and blocks; never published. */
+export function createTemplateDraft(ctx: Ctx, input: { name: string; purpose: MarketingPurpose } & templateRecords.DraftPatch): Promise<templateRecords.DraftReport> {
+  ctx.require("email.write");
+  return templateRecords.createTemplateDraftRecord(ctx, input);
+}
+
+/**
+ * The editor's save for the locales given (other locales keep their content): writes the
+ * template's draft, creating it from the published version on the first edit. Refuses
+ * (`validation`) system, code-backed and archived templates.
+ */
+export function updateTemplateDraft(ctx: Ctx, input: { templateId: string } & templateRecords.DraftPatch): Promise<templateRecords.DraftReport> {
+  ctx.require("email.write");
+  return templateRecords.patchTemplateDraftRecord(ctx, input);
+}
+
+/** One locale of the draft (the published version without one) as a sample persona: what it says, never the HTML. Null when unknown. */
+export async function getTemplatePreview(
+  db: DbOrTx,
+  input: { templateId: string; locale: Locale; sample: SamplePersona; assessmentOutcome?: string | undefined },
+): Promise<{ subject: string; preheader: string; text: string; sizeBytes: number; variant: string; warnings: { code: string; locale: Locale; blockId?: string; variant?: string; detail?: string }[] } | null> {
+  // Loaded on use: the queries module pulls in the reports and the person history.
+  const { getPreview } = await import("./queries");
+  const as = { sample: input.sample, ...(input.assessmentOutcome ? { assessmentOutcome: input.assessmentOutcome } : {}) };
+  const preview = await getPreview(db, { templateId: input.templateId, use: "draft", locale: input.locale, as }, { canReadPersons: false });
+  if (!preview) return null;
+  const { html: _html, ...rest } = preview;
+  return rest;
+}
+
+/** The editor's test send (rule 60) to the staff actor's own address only; `use` says which version went out. */
+export function sendTestToSelf(
+  ctx: Ctx,
+  input: { templateId: string; locales: readonly Locale[]; sample: SamplePersona; campaignId?: string | undefined },
+): Promise<{ messages: number; use: "draft" | "current" }> {
+  ctx.require("email.write");
+  return templateRecords.sendTestToSelfRecord(ctx, input);
+}
+
+/**
+ * `updateCampaign` for a campaign that is still a draft (`validation` otherwise), at its current
+ * version: name, segment, exclusions and, with the same checks as on creation, template and purpose.
+ */
+export async function updateCampaignDraft(
+  ctx: Ctx,
+  input: { campaignId: string; name?: string | undefined; purpose?: MarketingPurpose | undefined; templateId?: string | undefined; segmentId?: string | null | undefined; excludeSegmentIds?: string[] | undefined },
+): Promise<void> {
+  ctx.require("email.write");
+  await campaigns.updateCampaignRecord(ctx, { ...input, expectedVersion: await campaigns.campaignVersion(ctx.tx, input.campaignId) });
+}
+
+/** The Review step of a campaign as facts (checklist, estimate, languages, what publishing its draft would refuse); null when unknown. */
+export function getCampaignCheck(db: DbOrTx, campaignId: string): Promise<campaigns.CampaignCheck | null> {
+  return campaigns.loadCampaignCheck(db, campaignId);
+}
+
+/** Templates by slug, whatever their status (the templates an automation's email steps name). */
+export async function getTemplateRefs(db: DbOrTx, slugs: readonly string[]): Promise<{ id: string; slug: string; name: string; kind: TemplateKind; status: string; isSystem: boolean }[]> {
+  if (!slugs.length) return [];
+  return db
+    .select({ id: emailTemplates.id, slug: emailTemplates.slug, name: emailTemplates.name, kind: emailTemplates.kind, status: emailTemplates.status, isSystem: emailTemplates.isSystem })
+    .from(emailTemplates)
+    .where(inArray(emailTemplates.slug, [...new Set(slugs)]));
 }
 
 /** ops daily digest: messages blocked for a missing translation since `since`. */

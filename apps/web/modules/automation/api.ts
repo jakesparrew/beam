@@ -11,8 +11,9 @@ import {
   automationVersions,
   vPersonAutomationTimeline,
 } from "@beam/db/schema";
-import type { AutomationTimelineItem, EnrolResult, PersonEnrolmentSummary } from "@beam/core/automation";
+import type { AutomationPurpose, AutomationTimelineItem, Definition, EnrolResult, PersonEnrolmentSummary } from "@beam/core/automation";
 import { and, desc, enqueueJob, eq, gt, inArray, lt, sql, type Actor, type Ctx } from "@/lib/ctx";
+import type { AutomationStats, AutomationStatus } from "./queries";
 import { evaluatorLagSeconds } from "./engine/cursor";
 import { enrol, IN_USE_STATUSES, loadAutomations } from "./engine/enrol";
 import { exitPersonEnrolments as exitAll } from "./engine/exits";
@@ -188,6 +189,85 @@ export async function countAutomationIssues(
     skippedTranslation: runs?.skippedTranslation ?? 0,
     stuck: Number(stuck?.n ?? 0),
     evaluatorLagSeconds: lag,
+  };
+}
+
+/*
+ * Reads for platform's Claude connector: what an automation is and does, with counts of its
+ * enrolments, never who is in it. `./queries` is loaded on use: it imports email's api, which
+ * imports this one.
+ */
+
+export type AutomationSummary = {
+  id: string;
+  slug: string;
+  name: string;
+  status: AutomationStatus;
+  isMarketing: boolean;
+  purpose: AutomationPurpose | null;
+  group: string;
+  category: string;
+  currentVersion: number | null;
+  activeEnrolments: number;
+};
+
+/** Every automation (archived ones included), in the list screen's order. */
+export async function listAutomationSummaries(db: DbOrTx, input: { status?: AutomationStatus | undefined; q?: string | undefined } = {}): Promise<AutomationSummary[]> {
+  const { listAutomations } = await import("./queries");
+  const rows = await listAutomations(db, { ...(input.status ? { status: input.status } : {}), ...(input.q ? { q: input.q } : {}) });
+  return rows.map((r) => ({
+    id: r.id,
+    slug: r.slug,
+    name: r.name,
+    status: r.status,
+    isMarketing: r.isMarketing,
+    purpose: r.purpose,
+    group: r.groupName,
+    category: r.category,
+    currentVersion: r.currentVersion,
+    activeEnrolments: r.activeCount,
+  }));
+}
+
+export type AutomationOverview = Omit<AutomationSummary, "group" | "category" | "currentVersion" | "activeEnrolments"> & {
+  description: string | null;
+  priority: number;
+  group: { key: string; name: string; isExclusive: boolean };
+  /** The published version that runs; null for an automation that was never published. */
+  version: { number: number; publishedAt: Date; changeNote: string | null } | null;
+  /** True when the editor holds changes that are not published. */
+  hasUnpublishedDraft: boolean;
+  /** `definition` is the published one, else the draft when it parses. */
+  definitionSource: "published" | "draft" | null;
+  definition: Definition | null;
+  /** The email steps of `definition` with the template slug each sends. */
+  emailSteps: { stepKey: string; template: string; sendAs: "marketing" | null }[];
+  stats: AutomationStats;
+};
+
+export async function getAutomationOverview(db: DbOrTx, automationId: string): Promise<AutomationOverview | null> {
+  const { getAutomation } = await import("./queries");
+  const d = await getAutomation(db, { id: automationId });
+  if (!d) return null;
+  const a = d.automation;
+  const published = d.currentVersion?.definition ?? null;
+  const definition = published ?? d.draftDefinition;
+  return {
+    id: a.id,
+    slug: a.slug,
+    name: a.name,
+    description: a.description,
+    status: a.status,
+    isMarketing: a.isMarketing,
+    purpose: a.purpose,
+    priority: a.priority,
+    group: { key: d.group.key, name: d.group.name, isExclusive: d.group.isExclusive },
+    version: d.currentVersion ? { number: d.currentVersion.version, publishedAt: d.currentVersion.publishedAt, changeNote: d.currentVersion.changeNote } : null,
+    hasUnpublishedDraft: d.draftDiffers,
+    definitionSource: published ? "published" : definition ? "draft" : null,
+    definition,
+    emailSteps: (definition?.steps ?? []).flatMap((s) => (s.type === "email" ? [{ stepKey: s.key, template: s.template, sendAs: s.send_as ?? null }] : [])),
+    stats: d.stats,
   };
 }
 

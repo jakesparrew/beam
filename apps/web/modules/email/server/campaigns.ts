@@ -33,8 +33,18 @@ import { and, ConflictError, desc, eq, inArray, NotFoundError, sql, ValidationEr
 import { rowsOf } from "@/lib/sensitive";
 import { getSegmentRef } from "@/modules/crm/api";
 import { loadSendSettings } from "./context";
-import { audienceLocales, enqueueChunks, getAudienceEstimate, planJobKey, refreshRecipients } from "./plan";
-import { createTemplateRecord, draftVersionOf, duplicateTemplateRecord, publishTemplateRecord, slugFromName, versionById, versionCompleteness } from "./templates";
+import { audienceLocales, enqueueChunks, getAudienceEstimate, planJobKey, refreshRecipients, type AudienceEstimate } from "./plan";
+import {
+  createTemplateRecord,
+  draftVersionOf,
+  duplicateTemplateRecord,
+  publishProblem,
+  publishTemplateRecord,
+  slugFromName,
+  versionById,
+  versionCompleteness,
+  type PublishProblem,
+} from "./templates";
 
 export type CampaignRow = typeof campaigns.$inferSelect;
 
@@ -50,6 +60,13 @@ export async function lockCampaign(tx: DbOrTx, campaignId: string): Promise<Camp
   const [c] = await tx.select().from(campaigns).where(eq(campaigns.id, campaignId)).for("no key update");
   if (!c) throw new NotFoundError("campaign_not_found");
   return c;
+}
+
+/** The `version` the next write of a campaign passes as `expectedVersion` (a caller without a screen that held one). */
+export async function campaignVersion(tx: DbOrTx, campaignId: string): Promise<number> {
+  const [c] = await tx.select({ version: campaigns.version }).from(campaigns).where(eq(campaigns.id, campaignId));
+  if (!c) throw new NotFoundError("campaign_not_found");
+  return c.version;
 }
 
 function assertVersion(c: CampaignRow, expectedVersion: number): void {
@@ -123,16 +140,21 @@ async function campaignTemplateSlug(tx: DbOrTx, name: string, now: Date): Promis
 // createCampaign, updateCampaign, duplicateCampaign
 // ---------------------------------------------------------------------------
 
+/** A campaign's template is a marketing template that is not archived and has the campaign's purpose. */
+async function assertCampaignTemplate(tx: DbOrTx, templateId: string, purpose: MarketingPurpose): Promise<void> {
+  const [t] = await tx.select().from(emailTemplates).where(eq(emailTemplates.id, templateId));
+  if (!t) throw new NotFoundError("template_not_found");
+  if (t.kind !== "marketing" || t.status === "archived") throw new ValidationError("template_not_marketing", { templateId: "template_not_marketing" });
+  if (t.purpose !== purpose) throw new ValidationError("purpose_mismatch", { purpose: "purpose_mismatch" });
+}
+
 export async function createCampaignRecord(ctx: Ctx, input: CreateCampaignInput): Promise<{ campaignId: string }> {
   const tx = ctx.tx;
   const userId = staffUserId(ctx);
   if (!userId) throw new ValidationError("staff_required", { actor: "staff_required" });
   let templateId = input.templateId ?? null;
   if (templateId) {
-    const [t] = await tx.select().from(emailTemplates).where(eq(emailTemplates.id, templateId));
-    if (!t) throw new NotFoundError("template_not_found");
-    if (t.kind !== "marketing" || t.status === "archived") throw new ValidationError("template_not_marketing", { templateId: "template_not_marketing" });
-    if (t.purpose !== input.purpose) throw new ValidationError("purpose_mismatch", { purpose: "purpose_mismatch" });
+    await assertCampaignTemplate(tx, templateId, input.purpose);
   } else {
     const slug = await campaignTemplateSlug(tx, input.name, ctx.now);
     ({ templateId } = await createTemplateRecord(ctx, { name: input.name, kind: "marketing", purpose: input.purpose, slug }));
@@ -145,7 +167,15 @@ export async function createCampaignRecord(ctx: Ctx, input: CreateCampaignInput)
   return { campaignId: row!.id };
 }
 
-export async function updateCampaignRecord(ctx: Ctx, input: UpdateCampaignInput): Promise<{ version: number }> {
+/**
+ * `templateId` and `purpose` are not part of the `updateCampaign` action (its schema drops them):
+ * platform's Claude connector sets them through `api.updateCampaignDraft`. The template must have
+ * the campaign's (new) purpose; another template needs a new test send.
+ */
+export async function updateCampaignRecord(
+  ctx: Ctx,
+  input: UpdateCampaignInput & { templateId?: string | undefined; purpose?: MarketingPurpose | undefined },
+): Promise<{ version: number }> {
   const tx = ctx.tx;
   const c = await lockCampaign(tx, input.campaignId);
   assertVersion(c, input.expectedVersion);
@@ -154,6 +184,21 @@ export async function updateCampaignRecord(ctx: Ctx, input: UpdateCampaignInput)
   const excluded = input.excludeSegmentIds ?? c.excludeSegmentIds;
   if (input.segmentId !== undefined || input.excludeSegmentIds !== undefined) await assertSegments(tx, segmentId, [...new Set(excluded)]);
   const patch: Partial<typeof campaigns.$inferInsert> = {};
+  const before: Record<string, unknown> = {};
+  if (input.templateId !== undefined || input.purpose !== undefined) {
+    const templateId = input.templateId ?? c.templateId;
+    const purpose = input.purpose ?? c.purpose;
+    await assertCampaignTemplate(tx, templateId, purpose);
+    if (templateId !== c.templateId) {
+      patch.templateId = templateId;
+      patch.testSentAt = null;
+      before.templateId = c.templateId;
+    }
+    if (purpose !== c.purpose) {
+      patch.purpose = purpose;
+      before.purpose = c.purpose;
+    }
+  }
   if (input.name !== undefined) patch.name = input.name;
   if (input.segmentId !== undefined) patch.segmentId = input.segmentId;
   if (input.excludeSegmentIds !== undefined) patch.excludeSegmentIds = [...new Set(input.excludeSegmentIds)];
@@ -168,7 +213,7 @@ export async function updateCampaignRecord(ctx: Ctx, input: UpdateCampaignInput)
     action: "email.campaign_update",
     entityType: "campaign",
     entityId: c.id,
-    oldValue: { name: c.name, segmentId: c.segmentId, excludeSegmentIds: c.excludeSegmentIds, scheduledAt: c.scheduledAt },
+    oldValue: { name: c.name, segmentId: c.segmentId, excludeSegmentIds: c.excludeSegmentIds, scheduledAt: c.scheduledAt, ...before },
     newValue: patch,
   });
   return { version: row.version };
@@ -535,6 +580,51 @@ export async function loadCampaignOverview(db: DbOrTx, campaignId: string): Prom
     pausedReason: c.pausedReason,
     recipientsCount: c.recipientsCount,
     sentCount: c.sentCount,
+  };
+}
+
+/**
+ * The facts of the Review step without a recipient (platform's Claude connector): the checklist
+ * `scheduleCampaign` enforces, the audience estimate, per language how many would receive the
+ * mail and what its content still lacks there, and what publishing the template's draft (which
+ * scheduling does) would refuse.
+ */
+export type CampaignCheck = {
+  id: string;
+  name: string;
+  status: CampaignStatus;
+  purpose: MarketingPurpose;
+  lastError: string | null;
+  template: { id: string; name: string; status: string; hasDraft: boolean; isPublished: boolean };
+  segment: { id: string; name: string; kind: "dynamic" | "static"; isArchived: boolean } | null;
+  excludedSegments: { id: string; name: string }[];
+  estimate: AudienceEstimate | null;
+  checks: ReviewChecklist["checks"];
+  locales: { locale: Locale; recipients: number; missing: string[] }[];
+  publishProblem: PublishProblem | null;
+};
+
+export async function loadCampaignCheck(db: DbOrTx, campaignId: string): Promise<CampaignCheck | null> {
+  const [c] = await db.select().from(campaigns).where(eq(campaigns.id, campaignId));
+  if (!c) return null;
+  const { template, draft, current, content } = await contentVersion(db, c.templateId);
+  const segment = c.segmentId ? await getSegmentRef(db, c.segmentId) : null;
+  const estimate = c.segmentId ? await getAudienceEstimate(db, { segmentId: c.segmentId, excludeSegmentIds: c.excludeSegmentIds, purpose: c.purpose }) : null;
+  const completeness = content ? versionCompleteness(content) : [];
+  const named = async (id: string) => ({ id, name: (await getSegmentRef(db, id))?.name ?? id });
+  return {
+    id: c.id,
+    name: c.name,
+    status: c.status,
+    purpose: c.purpose,
+    lastError: c.lastError,
+    template: { id: template.id, name: template.name, status: template.status, hasDraft: !!draft, isPublished: !!current },
+    segment,
+    excludedSegments: await Promise.all(c.excludeSegmentIds.map(named)),
+    estimate,
+    checks: (await reviewChecklist(db, c)).checks,
+    locales: LOCALES.map((locale) => ({ locale, recipients: estimate?.byLocale[locale] ?? 0, missing: completeness.find((m) => m.locale === locale)?.missing ?? (content ? [] : ["document"]) })),
+    publishProblem: draft ? await publishProblem(db, template, draft) : null,
   };
 }
 

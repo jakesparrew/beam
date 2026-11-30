@@ -39,14 +39,31 @@ import {
   type ListKey,
   type Place,
 } from "./doc-ops";
-import { Icon } from "./icons";
+import { BlockIcon, Icon } from "./icons";
 import { InlineText } from "./InlineText";
 import { isRoundTripSafe, markdownToDoc, type RichInline, type RichParagraph } from "./markdown-doc";
 import { RICH_TEXT_CLASS, RichTextBlock } from "./RichTextBlock";
 import { BEAM_DRAG, cardKey, dragType, lab, type ContentCards, type ContentKind, type DragPayload, type EditorLabels } from "./shared";
 
-/** BEAM email colours, mirroring `BRAND` of `packages/email/src/layout/brand.ts` (the client cannot import that package). */
-const PAPER = { color: "#8a5a14", button: "#d1a64a", buttonText: "#000000", text: "#111111", muted: "#5c5c5c", background: "#f4ead3", surface: "#ffffff", border: "#eadfc4", font: "Poppins, 'Helvetica Neue', Helvetica, Arial, sans-serif" };
+/** How the email looks on the canvas: the colours, font and button shape the compiled email uses. */
+export type Paper = { link: string; button: string; buttonText: string; buttonRadius: number; text: string; heading: string; background: string; surface: string; border: string; font: string };
+
+/** BEAM's email look, mirroring `BRAND` of `packages/email/src/layout/brand.ts` (the client cannot import that package). */
+export const DEFAULT_PAPER: Paper = {
+  link: "#8a5a14",
+  button: "#d1a64a",
+  buttonText: "#000000",
+  buttonRadius: 15,
+  text: "#111111",
+  heading: "#111111",
+  background: "#f4ead3",
+  surface: "#ffffff",
+  border: "#eadfc4",
+  font: "Poppins, 'Helvetica Neue', Helvetica, Arial, sans-serif",
+};
+
+/** The fixed frame of every BEAM email (`marketing-shell.ts`): the images the compiled email uses, served by this app. */
+const FRAME = { header: "#000000", logo: "/brand/email/logo-header.png", goldLine: "/brand/email/gold-line.png", footerLogo: "/brand/email/logo-footer-dark.png", footerText: "#5c5c5c" };
 
 export type CanvasChange = {
   /** Quick changes with the same tag are one undo step (typing in one field). */
@@ -77,9 +94,18 @@ export type BlockCanvasProps = {
   disabled?: boolean;
   /** Width of the email: desktop 600 px or mobile 375 px (columns stack when they may). */
   width?: 600 | 375;
+  /** The email's colours, font and button shape; BEAM's own when absent. */
+  paper?: Paper;
+  /** The legal footer of the open locale as the email shows it (not editable); a short note when absent. */
+  footerHtml?: string | null;
+  /** Shown in the empty email, under the invitation to drag a block in (copy another language, starter templates). */
+  emptySlot?: ReactNode;
+  /** Extra actions of the selected block's toolbar (save as section). */
+  onSaveSection?: (block: Block) => void;
 };
 
-type Ctx = BlockCanvasProps & {
+type Ctx = Omit<BlockCanvasProps, "paper"> & {
+  paper: Paper;
   hoverId: string | null;
   setHover: (id: string | null) => void;
   /** Where the dragged thing will land. */
@@ -90,11 +116,12 @@ type Ctx = BlockCanvasProps & {
   over: (e: DragEvent<HTMLElement>, list: ListKey, container: HTMLElement) => void;
 };
 
-const muted = { color: PAPER.muted, borderColor: PAPER.border };
+/** Notes and dashed boxes of the editor inside the email: a tint of the email's own text colour, so they read on any background. */
+const muted = { color: "color-mix(in srgb, currentColor 62%, transparent)", borderColor: "color-mix(in srgb, currentColor 24%, transparent)" };
 
 /** A text block that is not being edited (before the editor mounts, or when it must stay Markdown): the same look, read with the same grammar. */
 function StaticText({ markdown, empty }: { markdown: string; empty: string }) {
-  if (!markdown.trim()) return <p style={{ color: PAPER.muted, opacity: 0.6 }}>{empty}</p>;
+  if (!markdown.trim()) return <p style={{ opacity: 0.45 }}>{empty}</p>;
   const inline = (nodes: RichInline[] = []) =>
     nodes.map((n, i) =>
       n.type === "hardBreak" ? (
@@ -228,18 +255,29 @@ function BlockList({ list, blocks, ctx }: { list: ListKey; blocks: readonly Bloc
             </p>
           )
         ) : (
-          <div className="relative px-10 pt-3 pb-1">
+          <div className="relative px-10 pt-4 pb-2">
             {isDropAt(ctx, end) ? <InsertionLine /> : null}
-            <div data-testid="canvas-drop-end" className={cn("flex items-center justify-center gap-2 rounded-md border border-dashed px-3 text-center text-sm", blocks.length ? "py-3" : "py-10")} style={muted}>
-              <InsertMenu at={end} ctx={ctx} />
-              {lab(labels, blocks.length ? "drop_here" : "canvas_empty")}
-            </div>
+            {blocks.length ? (
+              <div data-testid="canvas-drop-end" className="flex items-center justify-center gap-2 rounded-md border border-dashed px-3 py-3 text-center font-sans text-sm" style={muted}>
+                <InsertMenu at={end} ctx={ctx} />
+                {lab(labels, "drop_here")}
+              </div>
+            ) : (
+              // The empty email: an invitation, the "+" and whatever the editor offers to start from.
+              <div data-testid="canvas-drop-end" className="grid justify-items-center gap-3 rounded-lg border border-dashed px-6 py-12 text-center font-sans" style={muted}>
+                <BlockIcon type="section" className="size-8" />
+                <p className="text-base font-medium">{lab(labels, "canvas_empty_title")}</p>
+                <p className="max-w-sm text-sm">{lab(labels, "canvas_empty")}</p>
+                <InsertMenu at={end} ctx={ctx} />
+                {ctx.emptySlot}
+              </div>
+            )}
           </div>
         )
       ) : blocks.length ? (
         <Gap at={end} ctx={ctx} beside={[blocks[blocks.length - 1]]} />
       ) : (
-        <div className={cn("flex min-h-10 items-center justify-center gap-1.5 rounded-xs border border-dashed px-2 py-2 text-xs", isDropAt(ctx, end) && "border-ring bg-ring/10")} style={isDropAt(ctx, end) ? { color: PAPER.muted } : muted}>
+        <div className={cn("flex min-h-10 items-center justify-center gap-1.5 rounded-xs border border-dashed px-2 py-2 font-sans text-xs", isDropAt(ctx, end) && "border-ring bg-ring/10")} style={isDropAt(ctx, end) ? { color: muted.color } : muted}>
           {disabled ? null : <InsertMenu at={end} ctx={ctx} />}
           {lab(labels, disabled ? "empty_list" : "drop_in_list")}
         </div>
@@ -274,14 +312,16 @@ function moveTargets(ctx: Ctx, block: Block, at: Place): { key: ListKey; size: n
 function Toolbar({ block, at, ctx }: { block: Block; at: Place; ctx: Ctx }) {
   const { labels, blocks, onChange } = ctx;
   const targets = moveTargets(ctx, block, at);
-  const tool = (icon: "up" | "down" | "copy" | "trash", label: string, run: () => void, off = false) => (
-    <Button type="button" size="sm" variant="ghost" className="size-7 p-0" aria-label={lab(labels, label)} title={lab(labels, label)} disabled={off} onClick={run}>
+  const tool = (icon: "up" | "down" | "copy" | "trash" | "bookmark", label: string, run: () => void, off = false) => (
+    <Button type="button" size="sm" variant="ghost" className="size-7 p-0" aria-label={lab(labels, label)} title={lab(labels, label)} disabled={off} onClick={run} data-tool={label}>
       <Icon name={icon} />
     </Button>
   );
+  const saveSection = ctx.onSaveSection;
   return (
     <div
-      className="absolute right-2 bottom-full z-20 mb-0.5 flex items-center gap-0.5 rounded-md border bg-card p-0.5 font-sans text-sm text-foreground shadow-sm"
+      // Attached to the top right corner of the selected block's outline.
+      className="absolute -right-0.5 bottom-full z-20 flex items-center gap-0.5 rounded-t-md border border-b-0 border-ring bg-card p-0.5 font-sans text-sm text-foreground shadow-sm"
       role="toolbar"
       aria-label={lab(labels, "block_toolbar")}
       data-testid="block-toolbar"
@@ -310,16 +350,18 @@ function Toolbar({ block, at, ctx }: { block: Block; at: Place; ctx: Ctx }) {
         const { blocks: next, copyId } = duplicateBlock(blocks, block.id);
         onChange(next, { select: copyId });
       })}
+      {saveSection && block.type !== "dynamic" ? tool("bookmark", "save_section", () => saveSection(block)) : null}
       {tool("trash", "remove", () => onChange(removeBlock(blocks, block.id), { select: null }))}
     </div>
   );
 }
 
 /** The button of a button block or of a card, with its text typed in place. */
-function Pill({ value, onChange, primary, ctx }: { value: string; onChange: (v: string) => void; primary: boolean; ctx: Ctx }) {
+function Pill({ value, onChange, primary, ctx, align = "center" }: { value: string; onChange: (v: string) => void; primary: boolean; ctx: Ctx; align?: "left" | "center" | "right" }) {
+  const { paper } = ctx;
   return (
-    <div className="text-center">
-      <span className="inline-block max-w-full px-[30px] py-[14px] font-semibold" style={{ borderRadius: 15, ...(primary ? { background: PAPER.button, color: PAPER.buttonText } : { background: PAPER.surface, color: PAPER.text, border: `2px solid ${PAPER.text}` }) }}>
+    <div style={{ textAlign: align }}>
+      <span className="inline-block max-w-full px-[30px] py-[14px] font-semibold" style={{ borderRadius: paper.buttonRadius, ...(primary ? { background: paper.button, color: paper.buttonText } : { background: paper.surface, color: paper.text, border: `2px solid ${paper.text}` }) }}>
         <InlineText value={value} onChange={onChange} label={lab(ctx.labels, "field_label")} placeholder={lab(ctx.labels, "button_placeholder")} disabled={ctx.disabled} className="inline-block" />
       </span>
     </div>
@@ -380,7 +422,7 @@ function Leaf({ block, selected, ctx }: { block: Block; selected: boolean; ctx: 
           placeholder={lab(labels, "heading_placeholder")}
           disabled={disabled}
           className="block font-medium"
-          style={{ fontSize: size, lineHeight: 1.3 }}
+          style={{ fontSize: size, lineHeight: 1.3, color: ctx.paper.heading }}
         />
       );
     }
@@ -421,7 +463,7 @@ function Leaf({ block, selected, ctx }: { block: Block; selected: boolean; ctx: 
     case "button":
       return <Pill value={block.label} onChange={(label) => edit({ ...block, label }, "label")} primary={block.style === "primary"} ctx={ctx} />;
     case "divider":
-      return <div className="h-px" style={{ background: PAPER.border }} />;
+      return <div className="h-px" style={{ background: ctx.paper.border }} />;
     case "spacer":
       return <div style={{ height: block.height }} />;
     case "product":
@@ -504,14 +546,14 @@ function BlockView({ block, at, ctx }: { block: Block; at: Place; ctx: Ctx }) {
       onKeyDown={onKeyDown}
       className={cn(
         "relative rounded-xs -outline-offset-1",
-        // Gold is for the selection; a hovered block gets a neutral dashed line.
-        selected ? "outline-2 outline-ring" : active ? "outline-1 outline-foreground/35 outline-dashed" : "",
+        // Gold marks the block under the pointer (one pixel) and the selected one (two).
+        selected ? "z-10 outline-2 outline-ring" : active ? "outline-1 outline-ring" : "",
         bodyDrag && "cursor-grab active:cursor-grabbing",
       )}
     >
       {container ? (
         <>
-          <div className="flex items-center gap-2 pt-2 pr-3 pb-1 pl-8 font-sans text-xs" style={{ color: PAPER.muted }}>
+          <div className="flex items-center gap-2 pt-2 pr-3 pb-1 pl-8 font-sans text-xs" style={{ color: muted.color }}>
             <Badge variant="secondary">{lab(labels, `type_${block.type}`)}</Badge>
             {name}
           </div>
@@ -520,9 +562,9 @@ function BlockView({ block, at, ctx }: { block: Block; at: Place; ctx: Ctx }) {
               <div
                 key={nested.key}
                 className={cn("min-w-0 rounded-xs border border-dashed p-1", block.type === "dynamic" && "bg-muted/20")}
-                style={{ borderColor: PAPER.border, ...(block.type === "columns" && !stacked ? { flexBasis: `${block.columns[i]?.width ?? 50}%` } : {}) }}
+                style={{ borderColor: muted.borderColor, ...(block.type === "columns" && !stacked ? { flexBasis: `${block.columns[i]?.width ?? 50}%` } : {}) }}
               >
-                <div className="px-1 pb-1 font-sans text-[10px] tracking-wide uppercase" style={{ color: PAPER.muted }}>
+                <div className="px-1 pb-1 font-sans text-[10px] tracking-wide uppercase" style={{ color: muted.color }}>
                   {block.type === "columns"
                     ? lab(labels, "column_n", { n: i + 1 })
                     : i < block.variants.length
@@ -545,7 +587,7 @@ function BlockView({ block, at, ctx }: { block: Block; at: Place; ctx: Ctx }) {
         </Badge>
       ) : null}
       {disabled ? null : (
-        // The drag handle, in the block's left margin: always there, faint until the block is hovered or selected.
+        // The drag handle, in the block's left margin: shown while the block is hovered or selected.
         <span
           role="img"
           aria-label={lab(labels, "drag_handle")}
@@ -557,13 +599,13 @@ function BlockView({ block, at, ctx }: { block: Block; at: Place; ctx: Ctx }) {
             "absolute left-1.5 flex h-6 w-5 cursor-grab items-center justify-center rounded-sm border bg-card font-sans text-foreground shadow-xs transition-opacity hover:opacity-100 active:cursor-grabbing",
             // Beside the first line of a block; in the middle of a thin one.
             block.type === "divider" || block.type === "spacer" ? "top-1/2 -translate-y-1/2" : "top-2",
-            active ? "opacity-100" : "border-transparent bg-transparent opacity-35 shadow-none",
+            active ? "opacity-100" : "opacity-0 focus-visible:opacity-100",
           )}
         >
           <Icon name="grip" />
         </span>
       )}
-      {active ? <Toolbar block={block} at={at} ctx={ctx} /> : null}
+      {selected && !disabled ? <Toolbar block={block} at={at} ctx={ctx} /> : null}
     </div>
   );
 }
@@ -594,8 +636,12 @@ export function BlockCanvas(props: BlockCanvasProps) {
     const next = insertBlock(blocks, at, block);
     if (next !== blocks) onChange(next, { select: block.id, focus: true });
   };
+  const paperLook = props.paper ?? DEFAULT_PAPER;
+  const width = props.width ?? 600;
+  const mobile = width === 375;
   const ctx: Ctx = {
     ...props,
+    paper: paperLook,
     hoverId,
     setHover,
     drop,
@@ -624,8 +670,7 @@ export function BlockCanvas(props: BlockCanvasProps) {
 
   return (
     <div
-      className="overflow-x-auto rounded-lg border px-4 pt-12 pb-6"
-      style={{ background: PAPER.background }}
+      className="px-4 pb-16"
       data-testid="email-canvas"
       onClick={() => props.onSelect(null)}
       onMouseLeave={() => setHover(null)}
@@ -649,15 +694,39 @@ export function BlockCanvas(props: BlockCanvasProps) {
         } else added(drag.from === "palette" ? newBlock(drag.type, props.locale) : newContentBlock(drag.item.kind, drag.item.id, props.locale), drop);
       }}
     >
+      {/* The email as a mail client shows it: the page background, BEAM's header, the content, the legal footer. */}
       <div
-        ref={paper}
-        className="mx-auto py-4 shadow-sm"
-        style={{ width: props.width ?? 600, maxWidth: "100%", background: PAPER.surface, color: PAPER.text, fontFamily: PAPER.font, fontSize: 16, lineHeight: 1.5 }}
-        role="group"
-        aria-label={lab(labels, "canvas")}
-        onClick={(e) => e.stopPropagation()}
+        className="mx-auto rounded-xl shadow-[0_1px_2px_rgb(0_0_0/0.06),0_8px_24px_-12px_rgb(0_0_0/0.18)]"
+        style={{ width: mobile ? width : width + 64, maxWidth: "100%", background: paperLook.background, padding: mobile ? "24px 0 8px" : "32px 32px 8px", fontFamily: paperLook.font }}
+        data-testid="email-sheet"
       >
-        <BlockList list={ROOT} blocks={blocks} ctx={ctx} />
+        <div className="mx-auto" style={{ width, maxWidth: "100%" }}>
+          <div role="img" aria-label={lab(labels, "frame_header")} title={lab(labels, "frame_header")} style={{ background: FRAME.header, borderRadius: "16px 16px 0 0", padding: "30px 24px 26px" }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- the logo of the compiled email, from this app's public folder */}
+            <img src={FRAME.logo} alt="" draggable={false} className="mx-auto block h-auto" style={{ width: 220, maxWidth: "100%" }} />
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element -- the gold line under the header of the compiled email */}
+          <img src={FRAME.goldLine} alt="" draggable={false} className="block w-full" style={{ height: 4 }} />
+          <div
+            ref={paper}
+            style={{ width, maxWidth: "100%", background: paperLook.surface, color: paperLook.text, fontFamily: paperLook.font, fontSize: 16, lineHeight: 1.5, padding: "20px 0 24px", borderRadius: "0 0 16px 16px", ["--email-link" as string]: paperLook.link }}
+            role="group"
+            aria-label={lab(labels, "canvas")}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <BlockList list={ROOT} blocks={blocks} ctx={ctx} />
+          </div>
+          <div inert className="px-8 pt-7 pb-6 text-center select-none" style={{ color: FRAME.footerText, fontSize: 12, lineHeight: "18px" }} data-testid="email-frame-footer" title={lab(labels, "frame_footer")}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- the footer logo of the compiled email */}
+            <img src={FRAME.footerLogo} alt="" draggable={false} className="mx-auto mb-3.5 block h-auto" style={{ width: 88 }} />
+            {props.footerHtml ? (
+              // Built on the server by `buildFooter` (every value escaped): the footer the email will carry.
+              <div dangerouslySetInnerHTML={{ __html: props.footerHtml }} />
+            ) : (
+              <p>{lab(labels, "frame_footer")}</p>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

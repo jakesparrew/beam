@@ -99,6 +99,7 @@ import {
   createTemplateRecord,
   duplicateTemplateRecord,
   publishTemplateRecord,
+  renameTemplateRecord,
   saveTemplateDraftRecord,
   sendTestEmailRecord,
 } from "./server/templates";
@@ -121,6 +122,12 @@ export const publishTemplateVersion = action(
 export const archiveTemplate = action(
   { name: "email.template_archive", audience: "staff", permission: "email.send", input: ArchiveTemplateInput, audit: false },
   (ctx, input) => archiveTemplateRecord(ctx, input),
+);
+
+/** The builder's top bar: a marketing template's name, changed in place (`email.write`; audited `email.template_rename`). */
+export const renameTemplate = action(
+  { name: "email.template_rename", audience: "staff", permission: "email.write", input: z.object({ templateId: z.uuid(), name: z.string().trim().min(1).max(160) }), audit: false },
+  (ctx, input) => renameTemplateRecord(ctx, input),
 );
 
 export const duplicateTemplate = action(

@@ -22,7 +22,7 @@ import type { DbOrTx } from "@beam/db";
 import { persons, vPersonStatus } from "@beam/db/schema";
 import { MissingTranslationError, NotImplementedError, PermanentError } from "@beam/core/errors";
 import type { BlockDocument, MarketingPurpose, SamplePersona } from "@beam/core/email";
-import { URL_SEGMENT, type Locale, type LocalizedText } from "@beam/core/i18n";
+import { LOCALES, URL_SEGMENT, type Locale, type LocalizedText } from "@beam/core/i18n";
 import { buildFooter, type FooterParts } from "@beam/email";
 import {
   compileMarketing,
@@ -45,7 +45,7 @@ import { getSessionCards } from "@/modules/booking/api";
 import { getProductCards } from "@/modules/commerce/api";
 import { listLatestOutcomes } from "@/modules/forms/api";
 import { getEventPageUrl } from "@/modules/site/api";
-import { consentDateOf, legalLinksFor, loadSendSettings, type SendSettings } from "./context";
+import { consentDateOf, legalLinksFor, loadSendSettings, senderFor, type SendSettings } from "./context";
 import { appOrigin, buildTokenValues } from "./merge-fields";
 import { registryTemplate, type TemplateRow, type VersionRow } from "./templates-info";
 
@@ -231,6 +231,27 @@ export async function templateFooter(
     if (error instanceof PermanentError) return { footer: null, problem: "footer_incomplete" };
     throw error;
   }
+}
+
+/** What the builder draws around the blocks: the sender name of the inbox line and the legal footer per language. */
+export type EditorFrame = { sender: string; footerHtml: Partial<Record<Locale, string>> };
+
+/**
+ * The fixed frame of a template's emails for the builder's canvas: the footer `buildFooter` gives
+ * for the template's purpose (with preview links), per language where the settings are complete,
+ * and the display name of the sender. Company data only; nothing about a person.
+ */
+export async function editorFrame(tx: DbOrTx, template: Pick<TemplateRow, "kind" | "purpose">): Promise<EditorFrame> {
+  const settings = await loadSendSettings(tx);
+  const purpose: MarketingPurpose | "transactional" = template.kind === "marketing" && template.purpose ? template.purpose : "transactional";
+  const footerHtml: Partial<Record<Locale, string>> = {};
+  for (const locale of LOCALES) {
+    const links = previewLinks(locale);
+    const { footer } = await templateFooter(tx, { settings, locale, purpose, personId: null, links: purpose === "transactional" ? { preferencesUrl: links.preferencesUrl, unsubscribeUrl: null } : links });
+    if (footer) footerHtml[locale] = footer.html;
+  }
+  const from = senderFor(settings, purpose === "transactional" ? "mail.beam.be" : "news.beam.be").from;
+  return { sender: from.replace(/\s*<[^>]*>\s*$/, "").replace(/^"|"$/g, "").trim() || from, footerHtml };
 }
 
 export type PreviewResult = {

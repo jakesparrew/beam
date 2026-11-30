@@ -18,6 +18,7 @@ import { BlockPalette, LEAF_TYPES } from "./BlockPalette";
 import { ContentPicker } from "./ContentLibrary";
 import { newBlock, PLACEHOLDER_ID } from "./doc-ops";
 import { DynamicBlockEditor } from "./DynamicBlockEditor";
+import { BlockIcon } from "./icons";
 import { isRoundTripSafe } from "./markdown-doc";
 import { cardKey, lab, type ContentCards, type ContentItem, type ContentKind, type EditorLabels } from "./shared";
 import { TokenPicker } from "./TokenPicker";
@@ -314,8 +315,11 @@ export function BlockInspector({ block, onChange, labels, mergeFields, warnings,
       break;
   }
   return (
-    <div className="grid gap-3" aria-label={lab(labels, "inspector")} data-testid="block-inspector">
-      <h2 className="text-sm font-semibold">{lab(labels, `type_${block.type}`)}</h2>
+    <div className="grid gap-4" aria-label={lab(labels, "inspector")} data-testid="block-inspector">
+      <h2 className="flex items-center gap-2 text-sm font-semibold">
+        <BlockIcon type={block.type} className="size-5 shrink-0 text-muted-foreground" />
+        {lab(labels, `type_${block.type}`)}
+      </h2>
       {warnings.length ? (
         <Alert>
           <AlertDescription>

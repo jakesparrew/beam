@@ -425,6 +425,18 @@ export async function archiveTemplateRecord(ctx: Ctx, input: { templateId: strin
   return { ok: true };
 }
 
+/** Renames a marketing template from the builder's top bar. The slug stays: campaigns and automations refer to it. */
+export async function renameTemplateRecord(ctx: Ctx, input: { templateId: string; name: string }): Promise<{ name: string }> {
+  const tx = ctx.tx;
+  const template = await lockTemplate(tx, input.templateId);
+  if (template.isSystem) throw new ValidationError("system_template", { templateId: "system_template" });
+  if (template.status === "archived") throw new ValidationError("template_archived", { templateId: "template_archived" });
+  if (template.name === input.name) return { name: template.name };
+  await tx.update(emailTemplates).set({ name: input.name, updatedAt: ctx.now }).where(eq(emailTemplates.id, template.id));
+  await ctx.audit({ action: "email.template_rename", entityType: "email_template", entityId: template.id, oldValue: { name: template.name }, newValue: { name: input.name } });
+  return { name: input.name };
+}
+
 /** A new marketing template whose draft version 1 copies the source's draft (or current) content. */
 export async function duplicateTemplateRecord(ctx: Ctx, input: DuplicateTemplateInput): Promise<{ templateId: string }> {
   const tx = ctx.tx;

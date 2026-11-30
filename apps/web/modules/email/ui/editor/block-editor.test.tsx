@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
- * The whole block editor in a DOM, with the server actions mocked: a press in the palette adds a
- * block after the selected one; undo and redo (buttons and Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z) cover
+ * The whole builder in a DOM, with the server actions mocked: it covers the page until Escape or
+ * the arrow closes it, and opens again with the draft as it was; one panel shows the tiles or the
+ * selected block's settings; a press on a tile adds a block after the selected one; undo and redo (buttons and Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z) cover
  * blocks and subject and leave other fields' own undo alone; autosave saves 10 seconds after the
  * draft stops matching the saved state, does not start over on every change and follows an undo;
  * the BEAM content tab lists what the server offers and a pressed row becomes a block with its
@@ -12,6 +13,7 @@ import type { ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Block, BlockDocument } from "@beam/core/email";
+import type { BlockEditorProps } from "./BlockEditor";
 import type { ContentItem } from "./shared";
 
 const actions = vi.hoisted(() => ({
@@ -22,12 +24,16 @@ const actions = vi.hoisted(() => ({
   publishTemplateVersion: vi.fn(),
   sendTestEmail: vi.fn(),
   uploadImage: vi.fn(),
+  renameTemplate: vi.fn(),
+  updateCampaign: vi.fn(),
 }));
+const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 vi.mock("../../actions", () => actions);
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("next/link", () => ({ default: ({ children, href }: { children: ReactNode; href: string }) => <a href={href}>{children}</a> }));
 
 const { AUTOSAVE_MS, BlockEditor } = await import("./BlockEditor");
+type Extra = Partial<BlockEditorProps>;
 
 const EVENT: ContentItem = { kind: "event", group: "events", id: "11111111-1111-4111-8111-111111111111", title: "Klankconcert", startsAt: "2099-05-01T18:00:00.000Z", priceCents: null, imageUrl: null };
 const PRODUCT: ContentItem = { kind: "product", group: "packages", id: "22222222-2222-4222-8222-222222222222", title: "Vijfbeurtenkaart", startsAt: null, priceCents: 22000, imageUrl: null };
@@ -50,7 +56,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function open(blocks: Block[] = []) {
+function open(blocks: Block[] = [], extra: Extra = {}) {
   const document: BlockDocument = { schemaVersion: 1, locales: blocks.length ? { "nl-BE": blocks } : {} };
   const view = render(
     <BlockEditor
@@ -62,13 +68,22 @@ function open(blocks: Block[] = []) {
       localeNames={{ "nl-BE": "Nederlands", "fr-BE": "Français", en: "English" }}
       defaultTo="staff@beam.be"
       labels={{}}
+      {...extra}
     />,
   );
   const canvas = within(screen.getByTestId("email-canvas"));
   const types = () => Array.from(view.container.querySelectorAll("[data-testid='email-canvas'] [data-block-id]")).map((el) => el.getAttribute("data-testid")!.replace("canvas-block-", ""));
-  const add = (type: string) => fireEvent.click(within(screen.getByTestId("block-palette")).getByText(`type_${type}`));
+  /** The tiles of the panel: with a block selected, the panel shows its settings until "Back to blocks". */
+  const tiles = () => {
+    const back = screen.queryByTestId("panel-back");
+    if (back) fireEvent.click(back);
+  };
+  const add = (type: string) => {
+    tiles();
+    fireEvent.click(within(screen.getByTestId("block-palette")).getByText(`type_${type}`));
+  };
   const lastSaved = () => (actions.saveTemplateDraft.mock.calls.at(-1)![0] as { subject: Record<string, string>; document: BlockDocument }).document.locales["nl-BE"]!.map((b) => b.type);
-  return { view, canvas, types, add, lastSaved };
+  return { view, canvas, types, add, tiles, lastSaved };
 }
 
 const key = (target: Element | Window, init: KeyboardEventInit) => fireEvent.keyDown(target, init);
@@ -124,6 +139,7 @@ describe("building in place", () => {
   it("leaves the undo of fields that are not part of the draft alone", async () => {
     const t = open();
     t.add("heading");
+    t.tiles();
     fireEvent.mouseDown(screen.getByTestId("palette-tab-content"));
     const search = await screen.findByTestId("content-search");
     expect(key(search, { key: "z", ctrlKey: true })).toBe(true);
@@ -187,10 +203,15 @@ describe("BEAM content", () => {
     // The row itself is the card: nothing is asked again.
     expect(actions.resolveEmailContent).not.toHaveBeenCalled();
 
-    fireEvent.change(library.getByTestId("content-search"), { target: { value: "slapen" } });
+    // The new block is selected, so the panel shows its settings; back at the tiles the library is still the open tab.
+    expect(screen.queryByTestId("content-library")).toBeNull();
+    t.tiles();
+    const again = within(await screen.findByTestId("content-library"));
+    await again.findByText("Klankconcert");
+    fireEvent.change(again.getByTestId("content-search"), { target: { value: "slapen" } });
     await waitFor(() => expect(actions.listEmailContent).toHaveBeenCalledWith({ locale: "nl-BE", q: "slapen" }));
-    await waitFor(() => expect(library.queryByText("Klankconcert")).toBeNull());
-    expect(library.getByText("Beter slapen")).toBeTruthy();
+    await waitFor(() => expect(again.queryByText("Klankconcert")).toBeNull());
+    expect(again.getByText("Beter slapen")).toBeTruthy();
   });
 
   it("draws the card of a block that already points at something, and the side panel can clear the choice", async () => {
@@ -210,5 +231,82 @@ describe("BEAM content", () => {
     // And undo brings the choice back.
     key(window, { key: "z", ctrlKey: true });
     expect(t.canvas.getByTestId("content-card").textContent).toContain("Vijfbeurtenkaart");
+  });
+});
+
+describe("the full-screen builder", () => {
+  it("covers the page, closes with Escape or the arrow and opens again with the draft as it was", async () => {
+    const t = open();
+    expect(screen.getByTestId("block-editor").className).toContain("fixed inset-0");
+    t.add("heading");
+    // Escape first leaves the selection, then the builder; what was not saved yet is saved on the way out.
+    key(window, { key: "Escape" });
+    expect(screen.getByTestId("block-palette")).toBeTruthy();
+    expect(screen.getByTestId("block-editor")).toBeTruthy();
+    key(window, { key: "Escape" });
+    expect(screen.queryByTestId("block-editor")).toBeNull();
+    expect(screen.getByTestId("block-editor-closed")).toBeTruthy();
+    await waitFor(() => expect(actions.saveTemplateDraft).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByTestId("open-builder"));
+    expect(t.types()).toEqual(["heading"]);
+    fireEvent.click(screen.getByTestId("builder-close"));
+    expect(screen.getByTestId("block-editor-closed")).toBeTruthy();
+  });
+
+  it("shows one panel: the tiles, or the settings of the selected block with a way back", () => {
+    const t = open([{ id: "aaaaaaaaaa", type: "heading", level: 2, text: "Hallo" }]);
+    const panel = within(screen.getByTestId("builder-panel"));
+    // Three groups of tiles, each tile a block type.
+    expect(panel.getAllByRole("heading").map((h) => h.textContent)).toEqual(["tiles_basics", "tiles_layout", "tiles_beam"]);
+    const tileTypes = Array.from(screen.getByTestId("block-palette").querySelectorAll("[data-block-type]")).map((el) => el.getAttribute("data-block-type"));
+    expect(tileTypes.slice(0, 8)).toEqual(["heading", "text", "image", "button", "divider", "spacer", "columns", "dynamic"]);
+    expect(tileTypes).toEqual(expect.arrayContaining(["event", "product", "webinar"]));
+    fireEvent.click(t.canvas.getByTestId("canvas-block-heading"));
+    expect(panel.queryByTestId("block-palette")).toBeNull();
+    expect(panel.getByTestId("block-inspector")).toBeTruthy();
+    // Back to the tiles: the block stays selected, so a pressed tile lands right after it.
+    fireEvent.click(panel.getByTestId("panel-back"));
+    expect(panel.getByTestId("block-palette")).toBeTruthy();
+    expect(t.canvas.getByTestId("canvas-block-heading").getAttribute("aria-current")).toBe("true");
+    // A press beside the email clears the selection.
+    fireEvent.click(screen.getByTestId("builder-workspace"));
+    expect(panel.getByTestId("block-palette")).toBeTruthy();
+    expect(t.canvas.getByTestId("canvas-block-heading").getAttribute("aria-current")).toBeNull();
+  });
+
+  it("types the subject and the preview text in the inbox line, and marks a language that is not complete", () => {
+    open([], {
+      frame: { sender: "BEAM", footerHtml: { "nl-BE": "<p>Voettekst BEAM</p>" } },
+      initial: { subject: { "nl-BE": "Nieuws" }, preheader: {}, document: { schemaVersion: 1, locales: {} }, draftUpdatedAt: "2027-01-01T09:00:00.000Z", completeness: [{ locale: "fr-BE", missing: ["subject"] }], hasDraft: true, hasCurrent: false },
+    });
+    const inbox = within(screen.getByTestId("inbox-preview"));
+    expect(inbox.getByText("BEAM")).toBeTruthy();
+    expect(inbox.getByLabelText<HTMLInputElement>("subject").value).toBe("Nieuws");
+    fireEvent.change(inbox.getByLabelText("preheader"), { target: { value: "Dit staat erin" } });
+    expect(inbox.getByLabelText<HTMLInputElement>("preheader").value).toBe("Dit staat erin");
+    expect(screen.getByTestId("email-frame-footer").textContent).toContain("Voettekst BEAM");
+    const tab = (locale: string) => screen.getByTestId("builder-topbar").querySelector<HTMLElement>(`[data-locale="${locale}"]`)!;
+    expect(["nl-BE", "fr-BE", "en"].map((l) => tab(l).querySelectorAll('[data-testid="locale-incomplete"]').length)).toEqual([0, 1, 0]);
+    // Another language: its own canvas, and a note in place of a footer the settings cannot give.
+    fireEvent.click(tab("fr-BE"));
+    expect(screen.getByTestId("email-frame-footer").textContent).toContain("frame_footer");
+  });
+
+  it("renames in the top bar and, in a campaign, saves before the next step", async () => {
+    actions.renameTemplate.mockResolvedValue({ ok: true, data: { name: "Lente" } });
+    const t = open([], { header: { name: "Nieuwsbrief", status: "Concept", rename: { templateId: "99999999-9999-4999-8999-999999999999" } }, next: { href: "/admin/campaigns/x?step=audience", label: "Volgende" } });
+    const name = screen.getByTestId<HTMLInputElement>("builder-name");
+    expect(name.value).toBe("Nieuwsbrief");
+    expect(screen.getByTestId("builder-topbar").textContent).toContain("Concept");
+    fireEvent.change(name, { target: { value: " Lente " } });
+    fireEvent.blur(name);
+    await waitFor(() => expect(actions.renameTemplate).toHaveBeenCalledWith({ templateId: "99999999-9999-4999-8999-999999999999", name: "Lente" }));
+    await waitFor(() => expect(name.value).toBe("Lente"));
+    // A campaign has no Publish here: the primary action is the next step, after a save.
+    expect(screen.queryByTestId("publish")).toBeNull();
+    t.add("divider");
+    fireEvent.click(screen.getByTestId("builder-next"));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/admin/campaigns/x?step=audience"));
+    expect(actions.saveTemplateDraft).toHaveBeenCalledTimes(1);
   });
 });

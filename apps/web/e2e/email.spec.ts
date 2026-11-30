@@ -68,12 +68,17 @@ test("marketing builds a newsletter with a dynamic block, previews it as lead an
   templateId = page.url().split("/").pop()!;
   await expect(page.getByTestId("block-editor")).toBeVisible();
 
+  // The builder covers the back-office: its top bar, the email with BEAM's header, one panel on the right.
+  await expect(page.getByTestId("builder-topbar")).toBeVisible();
+  await expect(page.getByTestId("email-sheet")).toBeVisible();
   const palette = page.getByTestId("block-palette");
   const inspector = page.getByTestId("block-inspector");
 
-  // Dutch: a heading and a dynamic block with a member variant and a fallback.
+  // Dutch: a heading and a dynamic block with a member variant and a fallback. A new block is
+  // selected, so the panel shows its settings; "Back to blocks" brings the tiles back.
   await palette.locator('[data-block-type="heading"]').click();
   await inspector.locator("input").first().fill(`Nieuws ${RUN}`);
+  await page.getByTestId("panel-back").click();
   await palette.locator('[data-block-type="dynamic"]').click();
   const dynamic = page.getByTestId("dynamic-editor");
   await expect(dynamic).toBeVisible();

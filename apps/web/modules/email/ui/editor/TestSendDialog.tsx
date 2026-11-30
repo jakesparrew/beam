@@ -46,6 +46,8 @@ export type TestSendDialogProps = {
   disabled?: boolean;
   /** Called after a successful send (the editor refreshes the review checklist). */
   onSent?: () => void;
+  /** The small, borderless trigger of the builder's top bar. */
+  compact?: boolean;
 };
 
 export function TestSendDialog(props: TestSendDialogProps) {
@@ -86,11 +88,11 @@ export function TestSendDialog(props: TestSendDialogProps) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" disabled={props.disabled || (!props.hasDraft && !props.hasCurrent)}>
+        <Button type="button" variant="outline" size={props.compact ? "sm" : "default"} className={props.compact ? "bg-card" : undefined} disabled={props.disabled || (!props.hasDraft && !props.hasCurrent)} data-testid="test-send">
           {lab(labels, "test_send")}
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="admin-theme">
         <DialogHeader>
           <DialogTitle>{lab(labels, "test_send")}</DialogTitle>
           <DialogDescription>{lab(labels, "test_send_help")}</DialogDescription>

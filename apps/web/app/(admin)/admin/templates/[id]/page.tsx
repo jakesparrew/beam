@@ -6,7 +6,7 @@ import { hasPermission, requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
 import { adminLocale, translator } from "@/lib/i18n";
 import { archiveTemplate } from "@/modules/email/actions";
-import { catalogueSection, getTemplate, staffEmailOf } from "@/modules/email/queries";
+import { catalogueSection, getEditorFrame, getTemplate, staffEmailOf } from "@/modules/email/queries";
 import { BlockEditor } from "@/modules/email/ui/editor/BlockEditor";
 import { CopySlotsEditor } from "@/modules/email/ui/editor/CopySlotsEditor";
 import { VersionHistory } from "@/modules/email/ui/editor/VersionHistory";
@@ -27,9 +27,10 @@ async function archive(form: FormData) {
 
 /**
  * `/admin/templates/[id]` (`email.write`; publish `email.send`), email spec section 5. Marketing
- * and block-backed transactional templates open the three-pane block editor; code-backed
- * transactional templates the copy slots editor with the live preview of the component. Version
- * history lists every version read-only.
+ * and block-backed transactional templates open the full-screen builder over this page (closing
+ * it shows the page: name, status, archive, version history); code-backed transactional templates
+ * the copy slots editor with the live preview of the component. Version history lists every
+ * version read-only.
  */
 export default async function TemplatePage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await requireStaff({ permission: "email.write" });
@@ -64,6 +65,15 @@ export default async function TemplatePage({ params }: { params: Promise<{ id: s
     hasDraft: !!draft,
     hasCurrent: !!current,
   };
+
+  const history = (
+    <VersionHistory
+      templateId={template.id}
+      currentVersionId={template.currentVersionId}
+      labels={labels}
+      versions={detail.versions.map((v) => ({ id: v.id, version: v.version, publishedAt: v.publishedAt ? dateFmt.format(v.publishedAt) : null, createdAt: dateFmt.format(v.createdAt) }))}
+    />
+  );
 
   return (
     <div className="grid gap-6">
@@ -102,14 +112,21 @@ export default async function TemplatePage({ params }: { params: Promise<{ id: s
       {editing.reactComponent ? (
         <CopySlotsEditor {...common} initial={{ ...initialBase, copy: editing.copy ?? {} }} slots={detail.slots} slotDefaults={detail.slotDefaults} />
       ) : (
-        <BlockEditor {...common} initial={{ ...initialBase, document: editing.document ?? emptyDocument() }} mergeFields={detail.mergeFields} />
+        // The full-screen builder: it covers this page while open and shows the version history from its own menu.
+        <BlockEditor
+          {...common}
+          initial={{ ...initialBase, document: editing.document ?? emptyDocument() }}
+          mergeFields={detail.mergeFields}
+          header={{
+            name: template.name,
+            status: t(`status_${template.status}`),
+            ...(!template.isSystem && template.status !== "archived" ? { rename: { templateId: template.id } } : {}),
+          }}
+          frame={await getEditorFrame(db, template)}
+          history={history}
+        />
       )}
-      <VersionHistory
-        templateId={template.id}
-        currentVersionId={template.currentVersionId}
-        labels={labels}
-        versions={detail.versions.map((v) => ({ id: v.id, version: v.version, publishedAt: v.publishedAt ? dateFmt.format(v.publishedAt) : null, createdAt: dateFmt.format(v.createdAt) }))}
-      />
+      {history}
     </div>
   );
 }

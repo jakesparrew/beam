@@ -172,16 +172,42 @@ describe("without dragging", () => {
     expect(t.onSelect).not.toHaveBeenCalledWith(null);
   });
 
-  it("a press selects a block, a press beside the email clears the selection, hovering shows the toolbar", () => {
+  it("a press selects a block, a press beside the email clears the selection, hovering shows the outline and the handle", () => {
     const t = setup();
     fireEvent.click(t.block(E));
     expect(t.onSelect.mock.calls).toEqual([[E]]);
     fireEvent.click(screen.getByTestId("email-canvas"));
     expect(t.onSelect).toHaveBeenLastCalledWith(null);
-    expect(screen.queryByTestId("block-toolbar")).toBeNull();
+    // The header and the footer of the email are beside the blocks too.
+    fireEvent.click(screen.getByTestId("email-sheet"));
+    expect(t.onSelect).toHaveBeenCalledTimes(3);
+    const handle = () => within(t.block(E)).getByTestId("drag-handle");
+    expect(handle().className).toContain("opacity-0");
     fireEvent.mouseOver(t.block(E));
-    expect(within(t.block(E)).getByTestId("block-toolbar")).toBeTruthy();
-    expect(screen.getAllByTestId("block-toolbar")).toHaveLength(1);
+    expect(t.block(E).className).toContain("outline-1");
+    expect(handle().className).toContain("opacity-100");
+    // The toolbar belongs to the selected block only.
+    expect(screen.queryByTestId("block-toolbar")).toBeNull();
+  });
+
+  it("draws the frame of every BEAM email around the blocks, and an invitation in an empty email", () => {
+    const t = setup({ blocks: [], footerHtml: "<p>BEAM Vitality Center, Gent</p>", emptySlot: <button type="button">copy</button> });
+    const sheet = within(screen.getByTestId("email-sheet"));
+    expect(sheet.getByRole("img", { name: "frame_header" }).querySelector("img")!.getAttribute("src")).toBe("/brand/email/logo-header.png");
+    const footer = screen.getByTestId("email-frame-footer");
+    expect(footer.textContent).toContain("BEAM Vitality Center, Gent");
+    expect(footer.hasAttribute("inert")).toBe(true);
+    const empty = within(screen.getByTestId("canvas-drop-end"));
+    expect(empty.getByText("canvas_empty_title")).toBeTruthy();
+    expect(empty.getByText("copy")).toBeTruthy();
+    expect(t.view.container.querySelectorAll("[data-block-id]")).toHaveLength(0);
+  });
+
+  it("offers the selected block's extra action when the editor gives one", () => {
+    const onSaveSection = vi.fn();
+    const t = setup({ selectedId: COLS, onSaveSection });
+    fireEvent.click(within(t.block(COLS)).getAllByLabelText("save_section")[0]!);
+    expect(onSaveSection).toHaveBeenCalledWith(expect.objectContaining({ id: COLS, type: "columns" }));
   });
 
   it("Alt+Arrow moves the focused block, also out of its column; Delete removes it", () => {

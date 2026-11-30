@@ -10,7 +10,7 @@ import { PageHeader, StatusPill } from "@/modules/platform/ui/admin-kit";
 import { BackLink } from "@/modules/platform/ui/admin-list-kit";
 import { CAMPAIGN_TONE } from "../email-header";
 import { sendTestEmail } from "@/modules/email/actions";
-import { catalogueSection, getCampaign, getTemplate, staffEmailOf } from "@/modules/email/queries";
+import { catalogueSection, getCampaign, getEditorFrame, getTemplate, staffEmailOf } from "@/modules/email/queries";
 import { AudiencePicker } from "@/modules/email/ui/campaign/AudiencePicker";
 import { CampaignControls } from "@/modules/email/ui/campaign/CampaignControls";
 import { CAMPAIGN_STEPS, CampaignStepper, clab, type CampaignStep } from "@/modules/email/ui/campaign/CampaignStepper";
@@ -126,6 +126,9 @@ export default async function CampaignPage({ params, searchParams }: { params: P
               defaultTo={await staffEmailOf(db, actor.userId)}
               labels={editorLabels}
               mergeFields={templateDetail.mergeFields}
+              header={{ name: c.name, status: clab(labels, `status_${c.status}`), rename: { campaignId: c.id, version: c.version } }}
+              next={{ href: `/admin/campaigns/${c.id}?step=audience`, label: tr("email.editor.next_audience") }}
+              frame={await getEditorFrame(db, templateDetail.template)}
               initial={{
                 subject: templateDetail.editing.subject,
                 preheader: templateDetail.editing.preheader,

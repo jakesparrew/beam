@@ -99,7 +99,8 @@ export const TOOLS: readonly McpTool[] = [
         role: { key: ctx.actor.roleKey, name: await getRoleLabel(ctx.tx, ctx.actor.roleKey, ctx.locale) },
         capabilities: {
           read_segments: has("persons.read"),
-          estimate_and_build_segments: has("persons.read") && has("email.write"),
+          estimate_audiences: has("persons.read"),
+          build_segments: has("persons.read") && has("email.write"),
           read_campaigns: has("email.write") || has("reports.read"),
           read_and_prepare_templates: has("email.write"),
           prepare_campaign_drafts: has("email.write"),

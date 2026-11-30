@@ -161,7 +161,8 @@ describe("the first tools", () => {
       role: { key: "marketing" },
       capabilities: {
         read_segments: true,
-        estimate_and_build_segments: true,
+        estimate_audiences: true,
+        build_segments: true,
         read_campaigns: true,
         read_and_prepare_templates: true,
         prepare_campaign_drafts: true,
@@ -176,6 +177,11 @@ describe("the first tools", () => {
     for (const name of text.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []) expect(TOOLS.some((t) => t.name === name), `whoami names ${name}`).toBe(true);
     expect(text).toMatch(/Nothing can be sent, scheduled, published or cancelled/);
     expectNoPerson("whoami", data);
+
+    // What it says matches the tools the role opens: persons.read alone estimates but does not build.
+    const viewer = (await resolveAccessToken(h.db, (await connect(h.db, ["persons.read"], "finance")).accessToken))!;
+    const seen = await callTool(h.db, viewer, "whoami", {}, { requestId: "req_viewer", ip: null });
+    expect((seen!.structuredContent as { capabilities: Record<string, boolean> }).capabilities).toMatchObject({ read_segments: true, estimate_audiences: true, build_segments: false, prepare_campaign_drafts: false });
   });
 
   it("the server's instructions name tools that exist and the hard limits", async () => {

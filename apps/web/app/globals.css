@@ -284,60 +284,86 @@
 }
 
 /* ------------------------------------------------------------------------------------------
- * Back-office (owner review, November 2026): a calm, light, data-first interface in the spirit
- * of Cal.com and Airbnb's host tools. Warm-white canvas, white surfaces with hairline borders,
- * near-black primary actions, BEAM gold only for selection and focus, Inter with tabular
- * figures, 8/12px corners. Scoped to the admin shell (and `.admin-theme` for portalled panels
- * such as the mobile menu) so the public site and the portal keep the beam.be look.
+ * Back-office (owner review, November 2026; restyled after the owner's four reference
+ * dashboards, see docs/design/back-office.md): a light neutral canvas holding the sidebar and
+ * one large white container with a hairline border and 16px corners; white cards with hairline
+ * borders inside it; navy primary actions, BEAM gold for selection, focus and the main chart
+ * series; a few semantic colours used the same way everywhere; Inter with tabular figures.
+ * Scoped to the admin shell (and `.admin-theme` for portalled panels such as the mobile menu)
+ * so the public site and the portal keep the beam.be look.
  * ---------------------------------------------------------------------------------------- */
 .font-display {
   font-family: var(--font-rufina), Georgia, serif;
 }
 [data-slot="admin-shell"],
 .admin-theme {
+  /* Frame and surfaces */
+  --bo-canvas: #f3f3f1;
+  --bo-frame-border: #e4e3df;
+  --bo-row-hover: #fafaf9;
+  --bo-track: #e9e8e4;
+  --bo-hatch: #dedcd7;
+  --bo-hatch-bg: #f7f7f5;
+  --bo-dots: #d9d7d2;
+  --bo-navy: #212842;
+  --bo-gold: #c9973a;
+  --bo-shadow: 0 1px 2px rgb(16 16 20 / 0.04);
   --radius: 0.625rem;
-  --background: #f7f6f3;
-  --foreground: #141414;
+  --background: #ffffff;
+  --foreground: #18181b;
   --card: #ffffff;
-  --card-foreground: #141414;
+  --card-foreground: #18181b;
   --popover: #ffffff;
-  --popover-foreground: #141414;
-  --primary: #141414;
+  --popover-foreground: #18181b;
+  --primary: #212842;
   --primary-foreground: #ffffff;
-  --secondary: #f1efea;
-  --secondary-foreground: #141414;
-  --muted: #f1efea;
-  --muted-foreground: #615d56;
-  --accent: #f7eedc;
-  --accent-foreground: #141414;
-  --border: #e6e2da;
-  --input: #dcd6cb;
+  --secondary: #f3f3f1;
+  --secondary-foreground: #18181b;
+  --muted: #f6f6f4;
+  --muted-foreground: #64625d;
+  --accent: #f3f3f1;
+  --accent-foreground: #18181b;
+  --border: #e9e8e4;
+  --input: #dddbd6;
   --ring: #c9973a;
-  --success: #1f8a5b;
-  --warning: #b26b00;
-  --chart-1: #141414;
-  --chart-2: #c9973a;
-  --chart-3: #1f8a5b;
-  --chart-4: #c2410c;
-  --chart-5: #4f46e5;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #3d3a35;
-  --sidebar-primary: #c9973a;
-  --sidebar-primary-foreground: #141414;
-  --sidebar-accent: #f7eedc;
-  --sidebar-accent-foreground: #141414;
-  --sidebar-border: #ebe7df;
+  --success: #1f9d61;
+  --warning: #d9860f;
+  /* Chart series: gold first, then navy, blue, orange, purple; grey for "other". */
+  --chart-1: #c9973a;
+  --chart-2: #212842;
+  --chart-3: #2f6fe0;
+  --chart-4: #ea7a24;
+  --chart-5: #7c4ddf;
+  --chart-6: #c9c7c1;
+  --sidebar: #f3f3f1;
+  --sidebar-foreground: #3f3e3a;
+  --sidebar-primary: #212842;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e7e6e2;
+  --sidebar-accent-foreground: #18181b;
+  --sidebar-border: #e4e3df;
   --sidebar-ring: #c9973a;
-  /* Status pairs (soft background, readable text at 4.5:1 or more). */
+  /* Status: text (4.5:1 or more on its soft background and on white), soft background, solid (dots, bars, tiles). */
   --status-ok: #17734b;
-  --status-ok-soft: #e6f4ec;
+  --status-ok-soft: #e7f5ed;
+  --status-ok-solid: #1f9d61;
   --status-warn: #8f5600;
-  --status-warn-soft: #fff1d6;
+  --status-warn-soft: #fff2d9;
+  --status-warn-solid: #e08a12;
   --status-bad: #b4380a;
-  --status-bad-soft: #fde9e1;
-  --status-info: #4338ca;
-  --status-info-soft: #eceefe;
-  --status-full: #141414;
+  --status-bad-soft: #fdeae2;
+  --status-bad-solid: #dc4a1a;
+  --status-info: #1e5fbf;
+  --status-info-soft: #e8f0fc;
+  --status-info-solid: #2f6fe0;
+  --status-member: #6b3fd4;
+  --status-member-soft: #f1ecfd;
+  --status-member-solid: #7c4ddf;
+  --status-gold: #8a5a14;
+  --status-gold-soft: #f7eedc;
+  --status-gold-solid: #c9973a;
+  --status-full: #212842;
+  --status-muted-solid: #b3b1ab;
   font-family: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
   font-feature-settings: "cv11" 1, "ss01" 1;
   color: var(--foreground);
@@ -349,17 +375,17 @@
 [data-slot="admin-shell"] main h1 {
   font-family: inherit;
   font-weight: 600;
-  font-size: 1.375rem;
-  line-height: 1.25;
-  letter-spacing: -0.015em;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  letter-spacing: -0.018em;
 }
 [data-slot="admin-shell"] main h2 {
-  letter-spacing: -0.005em;
+  letter-spacing: -0.01em;
 }
 [data-slot="admin-shell"] [data-slot="card"] {
   border: 1px solid var(--border);
   border-radius: 0.75rem;
-  box-shadow: 0 1px 2px rgb(20 20 20 / 0.03);
+  box-shadow: var(--bo-shadow);
 }
 [data-slot="admin-shell"] [data-slot="card-title"] {
   font-size: 0.9375rem;

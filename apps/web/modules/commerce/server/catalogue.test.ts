@@ -199,4 +199,30 @@ describe("listPublicPrices and getProductCards", () => {
     expect(nl[0]).toMatchObject({ name: "Nacht NL" });
     expect(nl[0]!.url).toMatch(/\/nl\/account\/shop\//);
   });
+
+  it("lists product options for email: active, priced and shop-visible, searchable and capped", async () => {
+    const tag = sku("OPT");
+    const name = (label: string) => ({ "nl-BE": `${label} ${tag} nl`, "fr-BE": `${label} ${tag} fr`, en: `${label} ${tag} en` });
+    const item = await newProduct({ kind: "item", itemCategory: "merchandise", name: name("Mat"), description: name("Mat"), isShopVisible: true, sku: `${tag}-A` });
+    const voucher = await newProduct({ kind: "voucher", name: name("Voucher"), description: name("Voucher"), isShopVisible: true, sku: `${tag}-B`, isCustomAmount: true, minAmountCents: 2500, maxAmountCents: 50000 });
+    const posOnly = await newProduct({ kind: "item", itemCategory: "merchandise", name: name("Desk"), description: name("Desk"), isShopVisible: false, sku: `${tag}-C` });
+    const inactive = await newProduct({ kind: "item", itemCategory: "merchandise", name: name("Old"), description: name("Old"), isShopVisible: true, sku: `${tag}-D` });
+    const noPrice = await newProduct({ kind: "item", itemCategory: "merchandise", name: name("Free"), description: name("Free"), isShopVisible: true, sku: `${tag}-E` });
+    for (const id of [item, posOnly, inactive]) await addPrice(id, "public", 1900);
+    for (const id of [item, voucher, posOnly]) await cat.setProductActiveRecord(ctx(), { productId: id, isActive: true });
+    await h.db.update(products).set({ isActive: true }).where(eq(products.id, noPrice));
+
+    const list = (input: Partial<Parameters<typeof cat.listProductOptions>[1]> = {}) => cat.listProductOptions(h.db, { locale: "fr-BE", limit: 50, q: tag, ...input });
+    expect(await list()).toEqual([
+      { productId: item, kind: "item", name: `Mat ${tag} fr`, priceCents: 1900, imageFileId: null },
+      { productId: voucher, kind: "voucher", name: `Voucher ${tag} fr`, priceCents: 2500, imageFileId: null },
+    ]);
+    expect((await list({ kind: "voucher" })).map((p) => p.productId)).toEqual([voucher]);
+    expect((await list({ q: `mat ${tag}` })).map((p) => p.productId)).toEqual([item]);
+    expect((await list({ q: `${tag}-b` })).map((p) => p.productId)).toEqual([voucher]);
+    expect(await list({ limit: 1 })).toHaveLength(1);
+    // By id: any active, priced product (the shop filter is for what is offered), never an inactive one.
+    expect((await list({ ids: [posOnly, inactive, noPrice, item] })).map((p) => p.productId)).toEqual([item, posOnly]);
+    expect(await list({ ids: [] })).toEqual([]);
+  });
 });

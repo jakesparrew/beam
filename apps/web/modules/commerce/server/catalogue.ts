@@ -504,6 +504,52 @@ export async function getProductCards(tx: DbOrTx, productIds: string[], locale: 
   return cards;
 }
 
+export type ProductOption = { productId: string; kind: ProductKind; name: string; priceCents: number; imageFileId: string | null };
+
+/**
+ * Email's content library and its product picker: active products with a name in `locale` and a
+ * public price (a custom-amount voucher shows its minimum), in catalogue order. Without `ids`:
+ * only products the shop shows, at most `limit` (1 to 100); `kind` narrows to one kind and `q`
+ * matches the name or the SKU. With `ids`: exactly those active products, for the card of a block
+ * that already points at one.
+ */
+export async function listProductOptions(
+  db: DbOrTx,
+  input: { locale: Locale; limit: number; kind?: ProductKind; q?: string; ids?: string[]; at?: Date },
+): Promise<ProductOption[]> {
+  if (input.ids && !input.ids.length) return [];
+  const name = sql<string>`${products.name}->>${input.locale}`;
+  const q = input.q?.trim();
+  const like = q ? `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
+  const rows = await db
+    .select({ id: products.id, kind: products.kind, name, imageFileId: products.imageFileId, isCustomAmount: products.isCustomAmount, minAmountCents: products.minAmountCents })
+    .from(products)
+    .where(
+      and(
+        eq(products.isActive, true),
+        sql`coalesce(${name}, '') <> ''`,
+        ...(input.ids
+          ? [inArray(products.id, input.ids)]
+          : [
+              eq(products.isShopVisible, true),
+              input.kind ? eq(products.kind, input.kind) : undefined,
+              like ? sql`(${name} ilike ${like} or ${products.sku} ilike ${like})` : undefined,
+            ]),
+      ),
+    )
+    .orderBy(asc(products.sortOrder), asc(products.sku))
+    .limit(Math.max(1, Math.min(input.limit, 100)));
+  const prices = await priceRowsFor(
+    db,
+    rows.map((r) => r.id),
+  );
+  const at = input.at ?? new Date();
+  return rows.flatMap((p) => {
+    const priceCents = priceVersionAt(prices.get(p.id) ?? [], "public", at)?.amountCents ?? (p.isCustomAmount ? p.minAmountCents : null);
+    return priceCents == null ? [] : [{ productId: p.id, kind: p.kind, name: p.name, priceCents, imageFileId: p.imageFileId }];
+  });
+}
+
 // ---------------------------------------------------------------------------
 // getQuote
 // ---------------------------------------------------------------------------

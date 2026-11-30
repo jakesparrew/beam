@@ -238,6 +238,42 @@ export async function getSessionCards(tx: DbOrTx, sessionIds: string[], locale: 
   });
 }
 
+/**
+ * Email's content library and its session picker: sessions with a title in `locale`, soonest
+ * first; webinar sessions are left out (email offers those as webinars). Without `ids`: published,
+ * not cancelled sessions that start after `now`, at most `limit` (1 to 100), `kind` narrows to
+ * events or to day and night sessions and `q` matches the title. With `ids`: exactly those
+ * sessions, started or not, for the card of a block that already points at one. No person data.
+ */
+export async function listSessionOptions(
+  db: DbOrTx,
+  input: { locale: Locale; now: Date; limit: number; kind?: "event" | "session"; q?: string; ids?: string[] },
+): Promise<Array<{ sessionId: string; kind: SessionKind; title: string; startsAt: Date; imageFileId: string | null }>> {
+  if (input.ids && !input.ids.length) return [];
+  const title = sql<string>`${sessions.title}->>${input.locale}`;
+  const q = input.q?.trim();
+  return db
+    .select({ sessionId: sessions.id, kind: sessions.kind, title, startsAt: sessions.startsAt, imageFileId: sessions.imageFileId })
+    .from(sessions)
+    .where(
+      and(
+        isNull(sessions.webinarId),
+        sql`coalesce(${title}, '') <> ''`,
+        ...(input.ids
+          ? [inArray(sessions.id, input.ids)]
+          : [
+              ne(sessions.status, "cancelled"),
+              lte(sessions.publishedAt, input.now),
+              gt(sessions.startsAt, input.now),
+              input.kind === "event" ? eq(sessions.kind, "event") : input.kind === "session" ? ne(sessions.kind, "event") : undefined,
+              q ? sql`${title} ilike ${`%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`}` : undefined,
+            ]),
+      ),
+    )
+    .orderBy(asc(sessions.startsAt), asc(sessions.id))
+    .limit(Math.max(1, Math.min(input.limit, 100)));
+}
+
 // commerce hooks (R18; booking reserves before createOrder) -------------------------
 
 /** In commerce's paid transaction; also confirms linked waitlist entries. */

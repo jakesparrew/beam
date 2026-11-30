@@ -3383,6 +3383,7 @@ Format `ff_<module>_<name>` (check `^ff_[a-z]+_[a-z0-9_]+$`). Declared in the ow
 | `ff_ops_retention` | ops | R2 | retention lists and B2C pipeline screens |
 | `ff_ops_marketing` | ops | R3 | ads and marketing dashboards |
 | `ff_ops_ai` | ops | R4 | NL questions, custom dashboards, weekly summary |
+| `ff_platform_mcp_connector` | platform | R4 | Claude connector: the MCP endpoint, its OAuth sign-in for staff and the connection pages. Only `on` enables it (`testers` counts as off) |
 | `ff_webinar_portal` | webinar | R2 | portal webinars pages |
 
 No other flag exists (`ff_ops_custom_dashboards` and `ff_automation_builder` do not).

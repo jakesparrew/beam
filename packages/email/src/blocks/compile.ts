@@ -25,7 +25,7 @@ import { validateDocument, walkBlocks, type Block, type BlockDocument, type Dyna
 import { PermanentError } from "@beam/core/errors";
 import { MissingTranslationError, type Locale } from "@beam/core/i18n";
 import type { FooterParts } from "../layout/footer";
-import { BRAND, type Brand } from "../layout/brand";
+import { BRAND, themedBrand, type Brand } from "../layout/brand";
 import { marketingShell } from "../layout/marketing-shell";
 import { checkAccessibility, checkHtmlAccessibility, type Warning } from "./a11y";
 import {
@@ -88,6 +88,18 @@ export function hasLeadWindowEvent(blocks: readonly Block[]): boolean {
   let found = false;
   walkBlocks(blocks, (b) => {
     if (b.type === "event" && b.showLeadWindow === true) found = true;
+  });
+  return found;
+}
+
+/**
+ * Whether a locale's blocks hold an `upcoming` or a `promotion` block (at any depth): content the
+ * platform decides at the moment of sending, so the locale is compiled again then.
+ */
+export function hasLiveContent(blocks: readonly Block[]): boolean {
+  let found = false;
+  walkBlocks(blocks, (b) => {
+    if (b.type === "upcoming" || b.type === "promotion") found = true;
   });
   return found;
 }
@@ -175,7 +187,8 @@ export async function compileMarketing(doc: BlockDocument, locale: Locale, ctx: 
   if (!valid.ok) throw new PermanentError(`invalid_document: ${valid.issues.map((i) => i.message).join("; ")}`);
   const blocks = doc.locales[locale];
   if (!blocks || !blocks.length) throw new MissingTranslationError([locale], "document");
-  const brand = ctx.brand ?? BRAND;
+  // The document's theme on top of the brand; without one this is the brand itself.
+  const brand = themedBrand(ctx.brand ?? BRAND, doc.theme);
   const cards = await resolveAll(cardRefs([blocks]), locale, ctx);
 
   const warnings: Warning[] = [...checkAccessibility(doc, locale, brand)];

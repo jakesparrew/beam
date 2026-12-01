@@ -46,7 +46,7 @@ import type { ComplaintState } from "./server/complaints";
 import { getCampaignReport as baseCampaignReport, type CampaignReport as BaseCampaignReport } from "./server/reports";
 import type { DeliveryCheck, EmailHealth } from "./server/delivery-watch";
 import { listCampaignRows, listRecipientRows, loadCampaignDetail, maskEmail, type CampaignDetail } from "./server/campaigns";
-import { buildPreview, personRecipient, samplePersona, type PreviewResult } from "./server/preview";
+import { buildPreview, editorFrame, personRecipient, samplePersona, type EditorFrame, type PreviewResult } from "./server/preview";
 import { draftVersionOf, listTemplateRows, loadTemplateDetail, loadTemplateVersion, transactionalModules, versionById, type TemplateDetail } from "./server/templates";
 
 export type { CampaignDetail, CampaignListRow, RecipientListRow, ReviewChecklist } from "./server/campaigns";
@@ -92,6 +92,11 @@ export function listTemplateModules(db: DbOrTx): Promise<string[]> {
 
 export function getTemplate(db: DbOrTx, templateId: string): Promise<TemplateDetail | null> {
   return loadTemplateDetail(db, templateId);
+}
+
+/** What the builder draws around a template's blocks: the sender of the inbox line and the legal footer per language. */
+export function getEditorFrame(db: DbOrTx, template: Parameters<typeof editorFrame>[1]): Promise<EditorFrame> {
+  return editorFrame(db, template);
 }
 
 /**

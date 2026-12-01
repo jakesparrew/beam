@@ -28,6 +28,7 @@ import {
   draftCopyOf,
   draftIsCurrent,
   emptyDocument,
+  starterDocument,
   fromDomainOf,
   MARKETING_SLUG_PATTERN,
   nextVersionNumber,
@@ -176,7 +177,8 @@ export function versionTexts(version: Pick<VersionRow, "subject" | "preheader" |
         push(b.alt);
         push(b.href);
       }
-      else if (b.type === "product" || b.type === "event") push(b.ctaLabel);
+      else if (b.type === "product" || b.type === "event" || b.type === "upcoming") push(b.ctaLabel);
+      else if (b.type === "promotion") push(b.text);
     });
   }
   return out;
@@ -212,7 +214,7 @@ export async function createTemplateRecord(ctx: Ctx, input: CreateTemplateInput)
     .returning({ id: emailTemplates.id });
   const [draft] = await tx
     .insert(emailTemplateVersions)
-    .values({ templateId: template!.id, version: 1, subject: {}, preheader: {}, document: emptyDocument(), copy: null, reactComponent: null, locales: [], createdByUserId })
+    .values({ templateId: template!.id, version: 1, subject: {}, preheader: {}, document: input.starter ? starterDocument(input.starter) : emptyDocument(), copy: null, reactComponent: null, locales: [], createdByUserId })
     .returning({ id: emailTemplateVersions.id });
   await ctx.audit({ action: "email.template_create", entityType: "email_template", entityId: template!.id, newValue: { slug, name: input.name, kind: "marketing", purpose: input.purpose } });
   return { templateId: template!.id, draftVersionId: draft!.id };
@@ -481,6 +483,18 @@ export async function archiveTemplateRecord(ctx: Ctx, input: { templateId: strin
   await tx.update(emailTemplates).set({ status: "archived", updatedAt: ctx.now }).where(eq(emailTemplates.id, template.id));
   await ctx.audit({ action: "email.template_archive", entityType: "email_template", entityId: template.id, oldValue: { status: template.status }, newValue: { status: "archived" } });
   return { ok: true };
+}
+
+/** Renames a marketing template from the builder's top bar. The slug stays: campaigns and automations refer to it. */
+export async function renameTemplateRecord(ctx: Ctx, input: { templateId: string; name: string }): Promise<{ name: string }> {
+  const tx = ctx.tx;
+  const template = await lockTemplate(tx, input.templateId);
+  if (template.isSystem) throw new ValidationError("system_template", { templateId: "system_template" });
+  if (template.status === "archived") throw new ValidationError("template_archived", { templateId: "template_archived" });
+  if (template.name === input.name) return { name: template.name };
+  await tx.update(emailTemplates).set({ name: input.name, updatedAt: ctx.now }).where(eq(emailTemplates.id, template.id));
+  await ctx.audit({ action: "email.template_rename", entityType: "email_template", entityId: template.id, oldValue: { name: template.name }, newValue: { name: input.name } });
+  return { name: input.name };
 }
 
 /** A new marketing template whose draft version 1 copies the source's draft (or current) content. */

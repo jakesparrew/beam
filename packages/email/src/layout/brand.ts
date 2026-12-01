@@ -7,6 +7,8 @@
  * The accent colour is decorative only (rules, borders) and never carries text.
  */
 
+import { BUTTON_RADIUS, contrastRatio, EMAIL_FONTS, MIN_CONTRAST, relativeLuminance, resolveTheme, type EmailTheme } from "@beam/core/email";
+
 export type Brand = {
   /** Display name in the header. */
   name: string;
@@ -45,6 +47,10 @@ export type Brand = {
   serifFont: string;
   /** Tinted panel behind detail cards and notes. */
   panel: string;
+  /** Heading colour of a themed email; absent, headings take `text`. */
+  heading?: string;
+  /** Button corner radius in px of a themed email; absent, the 15 px of BEAM's buttons. */
+  buttonRadius?: number;
 };
 
 /**
@@ -97,35 +103,32 @@ export const BRAND = {
   panel: "#fbf6ea",
 } as const satisfies Brand;
 
-/** The minimum contrast ratio for text (WCAG 2.1 AA, normal text). */
-export const MIN_CONTRAST = 4.5;
+// The contrast maths lives in `@beam/core/email` (the builder's Style panel uses it in the browser too).
+export { contrastRatio, MIN_CONTRAST, relativeLuminance };
 /** The minimum body text size in px (rule 15b). */
 export const MIN_BODY_SIZE = 14;
 
-function channel(hex: string, i: number): number {
-  const v = parseInt(hex.slice(i, i + 2), 16) / 255;
-  return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-}
-
-function normaliseHex(color: string): string {
-  const c = color.trim().toLowerCase();
-  if (/^#[0-9a-f]{3}$/.test(c)) return `#${c[1]}${c[1]}${c[2]}${c[2]}${c[3]}${c[3]}`;
-  if (/^#[0-9a-f]{6}$/.test(c)) return c;
-  throw new Error(`not a hex colour: ${color}`);
-}
-
-/** WCAG relative luminance of a `#rgb` or `#rrggbb` colour. */
-export function relativeLuminance(color: string): number {
-  const hex = normaliseHex(color);
-  return 0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5);
-}
-
-/** WCAG contrast ratio of two colours, from 1 to 21. */
-export function contrastRatio(foreground: string, background: string): number {
-  const a = relativeLuminance(foreground);
-  const b = relativeLuminance(background);
-  const [hi, lo] = a > b ? [a, b] : [b, a];
-  return (hi + 0.05) / (lo + 0.05);
+/**
+ * The brand of one email: `brand` with the document's theme on top (page and content background,
+ * text, heading, link and button colours, button shape, font). Without a theme it is `brand`
+ * itself, so a document from before the theme compiles exactly as it did.
+ */
+export function themedBrand(brand: Brand, theme: Partial<EmailTheme> | null | undefined): Brand {
+  if (!theme || !Object.keys(theme).length) return brand;
+  const t = resolveTheme(theme);
+  return {
+    ...brand,
+    background: t.pageBackground,
+    surface: t.contentBackground,
+    text: t.text,
+    heading: t.heading,
+    color: t.link,
+    button: t.button,
+    buttonText: t.buttonText,
+    buttonRadius: BUTTON_RADIUS[t.buttonShape],
+    font: EMAIL_FONTS[t.font],
+    headingFont: EMAIL_FONTS[t.font],
+  };
 }
 
 export type ContrastCheck = { pair: string; foreground: string; background: string; ratio: number; ok: boolean };
@@ -134,6 +137,8 @@ export type ContrastCheck = { pair: string; foreground: string; background: stri
 export function brandContrastReport(brand: Brand = BRAND): ContrastCheck[] {
   const pairs: [string, string, string][] = [
     ["text on surface", brand.text, brand.surface],
+    // Only a themed brand names a heading colour of its own.
+    ...(brand.heading ? ([["heading on surface", brand.heading, brand.surface]] as [string, string, string][]) : []),
     ["muted on surface", brand.muted, brand.surface],
     ["muted on background", brand.muted, brand.background],
     ["link on surface", brand.color, brand.surface],

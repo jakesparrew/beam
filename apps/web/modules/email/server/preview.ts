@@ -22,17 +22,20 @@ import type { DbOrTx } from "@beam/db";
 import { persons, vPersonStatus } from "@beam/db/schema";
 import { MissingTranslationError, NotImplementedError, PermanentError } from "@beam/core/errors";
 import type { BlockDocument, MarketingPurpose, SamplePersona } from "@beam/core/email";
-import { URL_SEGMENT, type Locale, type LocalizedText } from "@beam/core/i18n";
+import { LOCALES, URL_SEGMENT, type Locale, type LocalizedText } from "@beam/core/i18n";
 import { buildFooter, type FooterParts } from "@beam/email";
 import {
   compileMarketing,
   hasLeadWindowEvent,
+  hasLiveContent,
   personalise,
   selectVariant,
   tokenNames,
   type EventCard,
   type PersonStatus,
   type ProductCard,
+  type PromotionCard,
+  type UpcomingItem,
   type ResolveCards,
   type ResolveWebinars,
   type TokenValues,
@@ -42,10 +45,11 @@ import {
 import { renderEmail, type CopyOverrides } from "@beam/email/render";
 import { eq } from "@/lib/ctx";
 import { getSessionCards } from "@/modules/booking/api";
-import { getProductCards } from "@/modules/commerce/api";
+import { getProductCards, listPromotionOptions } from "@/modules/commerce/api";
 import { listLatestOutcomes } from "@/modules/forms/api";
 import { getEventPageUrl } from "@/modules/site/api";
-import { consentDateOf, legalLinksFor, loadSendSettings, type SendSettings } from "./context";
+import { resolveUpcoming } from "./content-library";
+import { consentDateOf, legalLinksFor, loadSendSettings, senderFor, type SendSettings } from "./context";
 import { appOrigin, buildTokenValues } from "./merge-fields";
 import { registryTemplate, type TemplateRow, type VersionRow } from "./templates-info";
 
@@ -62,10 +66,15 @@ export function assessmentFormSlugs(doc: BlockDocument | null | undefined, local
 /**
  * Booking spec 4.9 (R2): a locale whose blocks hold an `event` block with `showLeadWindow` is
  * compiled again at send time with fresh cards, so "Opens for you on ..." follows the session's
- * current lead window instead of the one frozen at publish.
+ * current lead window instead of the one frozen at publish. The same holds for a locale with an
+ * `upcoming` list or a `promotion` code. A version stored before those blocks existed holds
+ * neither, so it is sent exactly as it was compiled.
  */
 export function needsLiveCards(doc: BlockDocument | null | undefined, locale: Locale): boolean {
-  return hasLeadWindowEvent(doc?.locales[locale] ?? []);
+  const blocks = doc?.locales[locale] ?? [];
+  // An `upcoming` list and a `promotion` code are decided at the moment of sending too: what is
+  // really coming, and whether the code can still be used.
+  return hasLeadWindowEvent(blocks) || hasLiveContent(blocks);
 }
 
 /** The facts a preview or a test send renders for: a sample persona or a real contact. */
@@ -185,7 +194,16 @@ export function resolveCardsFor(tx: DbOrTx, locale: Locale, now: Date = new Date
     } catch (error) {
       if (!(error instanceof NotImplementedError)) throw error;
     }
-    return { products, events };
+    // The rows of every `upcoming` block, decided by its rule as of `now`, and the promotions that can be used at `now`.
+    const upcoming: Record<string, UpcomingItem[]> = {};
+    for (const ref of refs.upcoming) {
+      upcoming[ref.blockId] = await resolveUpcoming(tx, { locale, kind: ref.kind, count: ref.count, ...(ref.withinDays ? { withinDays: ref.withinDays } : {}) }, now);
+    }
+    const promotions: Record<string, PromotionCard> = {};
+    for (const p of await listPromotionOptions(tx, { locale, now, limit: 100, ids: refs.promotionIds })) {
+      promotions[p.promotionId] = { id: p.promotionId, code: p.code, endsAt: p.endsAt };
+    }
+    return { products, events, upcoming, promotions };
   };
 }
 
@@ -231,6 +249,27 @@ export async function templateFooter(
     if (error instanceof PermanentError) return { footer: null, problem: "footer_incomplete" };
     throw error;
   }
+}
+
+/** What the builder draws around the blocks: the sender name of the inbox line and the legal footer per language. */
+export type EditorFrame = { sender: string; footerHtml: Partial<Record<Locale, string>> };
+
+/**
+ * The fixed frame of a template's emails for the builder's canvas: the footer `buildFooter` gives
+ * for the template's purpose (with preview links), per language where the settings are complete,
+ * and the display name of the sender. Company data only; nothing about a person.
+ */
+export async function editorFrame(tx: DbOrTx, template: Pick<TemplateRow, "kind" | "purpose">): Promise<EditorFrame> {
+  const settings = await loadSendSettings(tx);
+  const purpose: MarketingPurpose | "transactional" = template.kind === "marketing" && template.purpose ? template.purpose : "transactional";
+  const footerHtml: Partial<Record<Locale, string>> = {};
+  for (const locale of LOCALES) {
+    const links = previewLinks(locale);
+    const { footer } = await templateFooter(tx, { settings, locale, purpose, personId: null, links: purpose === "transactional" ? { preferencesUrl: links.preferencesUrl, unsubscribeUrl: null } : links });
+    if (footer) footerHtml[locale] = footer.html;
+  }
+  const from = senderFor(settings, purpose === "transactional" ? "mail.beam.be" : "news.beam.be").from;
+  return { sender: from.replace(/\s*<[^>]*>\s*$/, "").replace(/^"|"$/g, "").trim() || from, footerHtml };
 }
 
 export type PreviewResult = {

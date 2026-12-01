@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Block } from "@beam/core/email";
 import { formatDateTime } from "@beam/core/i18n";
-import { BlockCanvas, type BlockCanvasProps } from "./ui/editor/BlockCanvas";
+import { BlockCanvas, paperOf, type BlockCanvasProps } from "./ui/editor/BlockCanvas";
 import { PLACEHOLDER_ID } from "./ui/editor/doc-ops";
 import type { ContentItem, DragPayload } from "./ui/editor/shared";
 
@@ -59,6 +59,29 @@ describe("visual email canvas", () => {
     expect(out).toContain('data-testid="canvas-drop-end"');
     // Heading and button text are typed in place.
     expect(out.match(/role="textbox"/g)).toHaveLength(2);
+    // Around the blocks, the frame of every BEAM email: the logo header, the gold line and the footer (not editable).
+    expect(out).toContain('src="/brand/email/logo-header.png"');
+    expect(out).toContain('src="/brand/email/gold-line.png"');
+    expect(out).toMatch(/<div inert=""[^>]*data-testid="email-frame-footer"/);
+  });
+
+  it("draws the email with its theme and each block with its own look, as the compiled email has them", () => {
+    const styled: Block[] = [
+      { id: "aaaaaaaaaa", type: "heading", level: 1, text: "Hello", align: "center", spaceAbove: "l", background: "#fffaef" },
+      { id: "bbbbbbbbbb", type: "button", label: "Book now", href: "https://beam.be", style: "primary", align: "left", spaceBelow: "none" },
+      { id: "cccccccccc", type: "columns", stackOnMobile: true, background: "#f4ead3", spaceAbove: "m", columns: [{ width: 50, blocks: [] }, { width: 50, blocks: [] }] },
+    ];
+    const out = render({ blocks: styled, selectedId: null, paper: paperOf({ pageBackground: "#212842", contentBackground: "#fffaef", heading: "#8a5a14", button: "#212842", buttonText: "#fffaef", buttonShape: "pill", font: "georgia" }) });
+    // The theme: page and content background, heading colour, the button and the font.
+    expect(out).toMatch(/style="width:664px;max-width:100%;background:#212842;[^"]*font-family:Georgia[^"]*" data-testid="email-sheet"/);
+    expect(out).toMatch(/style="width:600px;max-width:100%;background:#fffaef;/);
+    expect(out).toContain("color:#8a5a14");
+    expect(out).toContain("border-radius:999px;background:#212842;color:#fffaef");
+    // The blocks' own look: space, background and alignment on the block; a section's on the section.
+    expect(out).toContain('style="padding-top:32px;background:#fffaef;text-align:center" data-look=""');
+    expect(out).toContain('style="padding-bottom:0;text-align:left" data-look=""');
+    expect(out).toContain('<div style="text-align:left">');
+    expect(out).toContain('style="padding-top:16px;background:#f4ead3" data-look=""');
   });
 
   it("gives the selected block its toolbar and every place a +", () => {

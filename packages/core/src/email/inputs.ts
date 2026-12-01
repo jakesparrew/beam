@@ -8,6 +8,7 @@ import { LOCALES } from "../i18n/locales";
 import { LocalizedTextSchema } from "../i18n/localized-text";
 import { BlockDocumentSchema } from "./blocks";
 import { CAMPAIGN_STATUSES } from "./campaign-state";
+import { STARTER_KEYS } from "./starters";
 import { RECIPIENT_STATUSES, MARKETING_PURPOSES, MARKETING_SLUG_PATTERN, TEMPLATE_KINDS, TEMPLATE_STATUSES } from "./types";
 
 export const LocaleSchema = z.enum(LOCALES);
@@ -21,6 +22,8 @@ export const CreateTemplateInput = z.object({
   kind: z.literal("marketing"),
   purpose: MarketingPurposeSchema,
   slug: z.string().regex(MARKETING_SLUG_PATTERN).optional(),
+  /** The document the first draft starts from (`./starters`); Blank when absent. */
+  starter: z.enum(STARTER_KEYS).optional(),
 });
 
 export const SaveTemplateDraftInput = z.object({
@@ -77,6 +80,8 @@ export const CreateCampaignInput = z.object({
   name: z.string().trim().min(1).max(160),
   purpose: MarketingPurposeSchema,
   templateId: uuid.optional(),
+  /** Without `templateId`: the document the campaign's new template starts from; Blank when absent. */
+  starter: z.enum(STARTER_KEYS).optional(),
 });
 
 export const UpdateCampaignInput = z.object({

@@ -16,16 +16,18 @@
  */
 import { useCallback, useEffect, useState, type RefObject } from "react";
 import { Button, cn, Combobox, Input, type ComboboxOption } from "@beam/ui";
-import { formatDateTime, formatMoney, type Locale } from "@beam/core/i18n";
+import { promotionLastMoment } from "@beam/core/email";
+import { formatDate, formatDateTime, formatMoney, type Locale } from "@beam/core/i18n";
 import { listEmailContent } from "../../actions";
 import { Icon } from "./icons";
 import { BEAM_DRAG, lab, type ContentItem, type ContentKind, type DragPayload, type EditorLabels } from "./shared";
 
 /** The groups in library order. */
-const GROUPS = ["events", "sessions", "packages", "memberships", "vouchers", "items", "webinars"] as const;
+const GROUPS = ["events", "sessions", "packages", "memberships", "vouchers", "items", "webinars", "promotions"] as const;
 
-/** The fact that matters of a row: the price of a product, the start of an event, session or webinar. */
-export function contentFact(item: Pick<ContentItem, "kind" | "startsAt" | "priceCents">, locale: Locale, labels: EditorLabels): string {
+/** The fact that matters of a row: the price of a product, the start of an event, session or webinar, the name and end date of a promotion. */
+export function contentFact(item: Pick<ContentItem, "kind" | "startsAt" | "priceCents" | "note" | "endsAt">, locale: Locale, labels: EditorLabels): string {
+  if (item.kind === "promotion") return [item.note, item.endsAt ? lab(labels, "promotion_until", { date: formatDate(promotionLastMoment(item.endsAt), locale, "medium") }) : null].filter(Boolean).join(" · ");
   if (item.priceCents !== null) return formatMoney(item.priceCents, locale);
   if (item.startsAt) return formatDateTime(item.startsAt, locale, "medium");
   return item.kind === "webinar" ? lab(labels, "on_demand") : "";
@@ -62,7 +64,7 @@ function useContent(locale: Locale, q: string, kind?: ContentKind): { rows: Cont
 function Thumb({ item }: { item: ContentItem }) {
   if (!item.imageUrl) return null;
   // eslint-disable-next-line @next/next/no-img-element -- a small artwork thumbnail from the files route
-  return <img src={item.imageUrl} alt="" loading="lazy" draggable={false} className="size-9 shrink-0 rounded-sm border object-cover" />;
+  return <img src={item.imageUrl} alt="" loading="lazy" draggable={false} className="size-11 shrink-0 rounded-md border object-cover" />;
 }
 
 export type ContentLibraryProps = {
@@ -82,15 +84,14 @@ export function ContentLibrary({ locale, labels, disabled, dragRef, onInsert, on
   const { rows, loading, failed, retry } = useContent(locale, q);
   const groups = GROUPS.map((group) => ({ group, items: (rows ?? []).filter((r) => r.group === group) })).filter((g) => g.items.length);
   return (
-    <div className="grid gap-2" data-testid="content-library">
+    <div className="grid gap-3" data-testid="content-library">
       {/* The search box keeps its own undo: it is not part of the email. */}
       <div className="relative" data-native-undo="">
         <Icon name="search" className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground" />
-        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={lab(labels, "content_search")} aria-label={lab(labels, "content_search")} maxLength={80} className="h-8 pl-8 text-sm" data-testid="content-search" />
+        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={lab(labels, "content_search")} aria-label={lab(labels, "content_search")} maxLength={80} className="h-9 pl-8 text-sm" data-testid="content-search" />
       </div>
-      <p className="text-xs text-muted-foreground">{lab(labels, "content_hint")}</p>
       {/* While a search is under way the previous rows stay, dimmed: the list does not jump on every keystroke. */}
-      <div className={cn("grid max-h-[32rem] content-start gap-3 overflow-y-auto pr-1 transition-opacity", loading && rows !== null && "opacity-60")} aria-busy={loading} aria-live="polite">
+      <div className={cn("grid content-start gap-4 transition-opacity", loading && rows !== null && "opacity-60")} aria-busy={loading} aria-live="polite">
         {rows === null ? <p className="text-xs text-muted-foreground">{lab(labels, "content_loading")}</p> : null}
         {failed ? (
           <div className="grid justify-items-start gap-1">
@@ -102,8 +103,8 @@ export function ContentLibrary({ locale, labels, disabled, dragRef, onInsert, on
         ) : null}
         {rows !== null && !loading && !failed && !groups.length ? <p className="text-xs text-muted-foreground">{lab(labels, q.trim() ? "content_no_match" : "content_empty")}</p> : null}
         {groups.map(({ group, items }) => (
-          <section key={group} className="grid gap-1" aria-label={lab(labels, `group_${group}`)}>
-            <h3 className="sticky top-0 z-10 flex items-baseline justify-between bg-background py-0.5 text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase">
+          <section key={group} className="grid gap-2" aria-label={lab(labels, `group_${group}`)}>
+            <h3 className="flex items-baseline justify-between text-[0.6875rem] font-medium tracking-[0.08em] text-muted-foreground uppercase">
               {lab(labels, `group_${group}`)}
               <span className="font-normal tabular-nums">{items.length}</span>
             </h3>
@@ -138,11 +139,12 @@ export function ContentLibrary({ locale, labels, disabled, dragRef, onInsert, on
                 onDragEnd={() => {
                   dragRef.current = null;
                 }}
-                className="flex cursor-grab items-center gap-2 rounded-md border bg-card px-2 py-1.5 text-left select-none hover:border-foreground/40 hover:bg-muted/60 active:cursor-grabbing aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                title={lab(labels, "content_hint")}
+                className="flex min-h-14 cursor-grab items-center gap-3 rounded-xl border bg-card p-2 text-left select-none hover:border-foreground/40 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring active:cursor-grabbing aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
               >
                 <Thumb item={item} />
-                <span className="grid min-w-0">
-                  <span className="truncate text-sm leading-snug">{item.title}</span>
+                <span className="grid min-w-0 gap-0.5">
+                  <span className="line-clamp-2 text-sm leading-snug font-medium">{item.title}</span>
                   <span className="truncate text-xs text-muted-foreground tabular-nums">{contentFact(item, locale, labels)}</span>
                 </span>
               </div>

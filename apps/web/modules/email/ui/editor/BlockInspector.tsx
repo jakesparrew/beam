@@ -12,14 +12,16 @@
  */
 import { useState, type ReactNode } from "react";
 import { Alert, AlertDescription, Button, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@beam/ui";
-import type { Block, BlockType, ColumnsBlock, DynamicBlock } from "@beam/core/email";
+import { resolveTheme, UPCOMING_KINDS, UPCOMING_MAX_COUNT, type Block, type BlockType, type ColumnsBlock, type DynamicBlock, type EmailTheme, type UpcomingKind } from "@beam/core/email";
 import type { Locale } from "@beam/core/i18n";
 import { BlockPalette, LEAF_TYPES } from "./BlockPalette";
 import { ContentPicker } from "./ContentLibrary";
 import { newBlock, PLACEHOLDER_ID } from "./doc-ops";
 import { DynamicBlockEditor } from "./DynamicBlockEditor";
+import { BlockIcon } from "./icons";
 import { isRoundTripSafe } from "./markdown-doc";
 import { cardKey, lab, type ContentCards, type ContentItem, type ContentKind, type EditorLabels } from "./shared";
+import { BlockLook } from "./StylePanel";
 import { TokenPicker } from "./TokenPicker";
 
 /** Larger files are refused before upload (rule 22). */
@@ -42,6 +44,8 @@ export type BlockInspectorProps = {
   /** An item was picked: the canvas can draw its card at once. */
   onCard: (item: ContentItem) => void;
   disabled?: boolean;
+  /** The document's theme: the block's look is checked against its colours. */
+  theme?: Partial<EmailTheme> | null;
 };
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -144,7 +148,7 @@ function ColumnsEditor({ block, onChange, labels, disabled }: { block: ColumnsBl
   );
 }
 
-export function BlockInspector({ block, onChange, labels, mergeFields, warnings, uploadImage, locale, cards, onCard, disabled }: BlockInspectorProps) {
+export function BlockInspector({ block, onChange, labels, mergeFields, warnings, uploadImage, locale, cards, onCard, disabled, theme }: BlockInspectorProps) {
   /** The text block whose Markdown is open in the panel. */
   const [markdownOf, setMarkdownOf] = useState<string | null>(null);
   if (!block) return <p className="text-sm text-muted-foreground">{lab(labels, "inspector_empty")}</p>;
@@ -303,6 +307,66 @@ export function BlockInspector({ block, onChange, labels, mergeFields, warnings,
         </>
       );
       break;
+    case "upcoming":
+      body = (
+        <>
+          <Field label={lab(labels, "upcoming_kind")}>
+            <Select value={block.kind} disabled={disabled} onValueChange={(v) => onChange({ ...block, kind: v as UpcomingKind })}>
+              <SelectTrigger aria-label={lab(labels, "upcoming_kind")} data-testid="upcoming-kind">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="admin-theme">
+                {UPCOMING_KINDS.map((kind) => (
+                  <SelectItem key={kind} value={kind}>
+                    {lab(labels, `upcoming_kind_${kind}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label={lab(labels, "upcoming_count")}>
+            <Input
+              type="number"
+              min={1}
+              max={UPCOMING_MAX_COUNT}
+              value={block.count}
+              disabled={disabled}
+              aria-label={lab(labels, "upcoming_count")}
+              data-testid="upcoming-count"
+              onChange={(e) => onChange({ ...block, count: Math.max(1, Math.min(UPCOMING_MAX_COUNT, Math.round(Number(e.target.value)) || 1)) })}
+            />
+          </Field>
+          <Field label={lab(labels, "upcoming_within")}>
+            <Input
+              type="number"
+              min={1}
+              max={365}
+              value={block.withinDays ?? ""}
+              placeholder={lab(labels, "upcoming_within_placeholder")}
+              disabled={disabled}
+              aria-label={lab(labels, "upcoming_within")}
+              data-testid="upcoming-within"
+              onChange={(e) => {
+                const days = Math.round(Number(e.target.value));
+                // Empty means no limit: the field is then not part of the block at all.
+                onChange(e.target.value.trim() && days >= 1 ? { ...block, withinDays: Math.min(365, days) } : (({ withinDays: _w, ...rest }) => rest)(block));
+              }}
+            />
+          </Field>
+          {text(lab(labels, "field_cta"), block.ctaLabel, (v) => onChange({ ...block, ctaLabel: v }))}
+          <p className="text-xs text-muted-foreground">{lab(labels, "upcoming_help")}</p>
+        </>
+      );
+      break;
+    case "promotion":
+      body = (
+        <>
+          {picker("promotion", block.promotionId, (promotionId) => onChange({ ...block, promotionId }))}
+          {text(lab(labels, "promotion_text"), block.text, (v) => onChange({ ...block, text: v }))}
+          <p className="text-xs text-muted-foreground">{lab(labels, "promotion_help")}</p>
+        </>
+      );
+      break;
     case "columns":
       body = <ColumnsEditor block={block} onChange={onChange} labels={labels} disabled={disabled} />;
       break;
@@ -314,8 +378,11 @@ export function BlockInspector({ block, onChange, labels, mergeFields, warnings,
       break;
   }
   return (
-    <div className="grid gap-3" aria-label={lab(labels, "inspector")} data-testid="block-inspector">
-      <h2 className="text-sm font-semibold">{lab(labels, `type_${block.type}`)}</h2>
+    <div className="grid gap-4" aria-label={lab(labels, "inspector")} data-testid="block-inspector">
+      <h2 className="flex items-center gap-2 text-sm font-semibold">
+        <BlockIcon type={block.type} className="size-5 shrink-0 text-muted-foreground" />
+        {lab(labels, `type_${block.type}`)}
+      </h2>
       {warnings.length ? (
         <Alert>
           <AlertDescription>
@@ -328,6 +395,7 @@ export function BlockInspector({ block, onChange, labels, mergeFields, warnings,
         </Alert>
       ) : null}
       {body}
+      <BlockLook block={block} onChange={onChange} theme={resolveTheme(theme)} labels={labels} disabled={disabled} />
     </div>
   );
 }

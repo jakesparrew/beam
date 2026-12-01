@@ -28,6 +28,8 @@ import {
   removeBlock,
   replaceBlock,
   ROOT,
+  sectionBlockFor,
+  sectionContentOf,
   undoHistory,
   type EditorAction,
   type EditorState,
@@ -317,5 +319,31 @@ describe("editor state", () => {
     expect(placeAfter(doc, I, "dynamic")).toEqual({ list: ROOT, index: 4 });
     expect(placeAfter(doc, G, "columns")).toEqual({ list: `${DYN}:v0`, index: 1 });
     expect(placeAfter(doc, "zzzzzzzzzz", "text")).toEqual({ list: ROOT, index: 4 });
+  });
+});
+
+describe("saved sections", () => {
+  const cols = (text: string): Block => ({ id: COLS, type: "columns", stackOnMobile: true, columns: [{ width: 50, blocks: [{ id: A, type: "text", markdown: text }] }, { width: 50, blocks: [] }] });
+
+  it("keep the block of every language that holds one with the same id and type", () => {
+    const doc = { schemaVersion: 1 as const, locales: { "nl-BE": [cols("Hallo")], "fr-BE": [{ id: COLS, type: "divider" as const }], en: [cols("Hello")] } };
+    expect(sectionContentOf(doc, "nl-BE", cols("Hallo"))).toEqual({ "nl-BE": cols("Hallo"), en: cols("Hello") });
+  });
+
+  it("place the open language's copy, else the one saved from, always with new ids", () => {
+    const section = { sourceLocale: "nl-BE" as const, content: { "nl-BE": cols("Hallo"), en: cols("Hello") } };
+    const en = sectionBlockFor(section, "en")!;
+    const fr = sectionBlockFor(section, "fr-BE")!;
+    expect(en.type === "columns" && en.columns[0]!.blocks[0]).toMatchObject({ type: "text", markdown: "Hello" });
+    expect(fr.type === "columns" && fr.columns[0]!.blocks[0]).toMatchObject({ type: "text", markdown: "Hallo" });
+    for (const copy of [en, fr]) {
+      expect(copy.id).not.toBe(COLS);
+      expect(copy.type === "columns" && copy.columns[0]!.blocks[0]!.id).not.toBe(A);
+    }
+    // Twice in one email: the two copies do not share an id.
+    const again = sectionBlockFor(section, "fr-BE")!;
+    expect(validateDocument({ schemaVersion: 1, locales: { "fr-BE": [fr, again] } }).ok).toBe(true);
+    // The stored section is not touched.
+    expect(section.content["nl-BE"]).toEqual(cols("Hallo"));
   });
 });

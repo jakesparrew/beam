@@ -4,6 +4,7 @@
  * link tokens, reachability, the action inputs and the R4 AI draft schema and prompt (email-P10).
  */
 export * from "./types";
+export * from "./theme";
 export * from "./blocks";
 export * from "./tokens";
 export * from "./completeness";
@@ -16,3 +17,4 @@ export * from "./links";
 export * from "./reachability";
 export * from "./inputs";
 export * from "./ai";
+export * from "./starters";

@@ -491,6 +491,13 @@
       "when": 1796064123525,
       "tag": "0069_oauth_connector",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1796081629246,
+      "tag": "0070_email_sections",
+      "breakpoints": true
     }
   ]
 }

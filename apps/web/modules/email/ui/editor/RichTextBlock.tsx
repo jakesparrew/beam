@@ -57,7 +57,7 @@ export const RICH_TEXT_EXTENSIONS = [
 ];
 
 /** How the text looks in the email (`markdownToHtml`: paragraphs and lists with 16 px below, lists indented 24 px). */
-export const RICH_TEXT_CLASS = "[&_p]:mb-4 [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:mb-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_li_p]:mb-0 [&_a]:text-[#8a5a14] [&_a]:underline";
+export const RICH_TEXT_CLASS = "[&_p]:mb-4 [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:mb-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_li_p]:mb-0 [&_a]:text-[var(--email-link,#8a5a14)] [&_a]:underline";
 
 export type RichTextBlockProps = {
   markdown: string;

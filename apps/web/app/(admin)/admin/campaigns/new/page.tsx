@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { Alert, AlertDescription, Button, Input, Label, Tabs, TabsContent, TabsList, TabsTrigger } from "@beam/ui";
-import { MARKETING_PURPOSES, type MarketingPurpose } from "@beam/core/email";
+import { MARKETING_PURPOSES, STARTER_KEYS, type MarketingPurpose, type StarterKey } from "@beam/core/email";
 import type { Locale } from "@beam/core/i18n";
 import { hasPermission, requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
@@ -12,6 +12,7 @@ import { PageHeader } from "@/modules/platform/ui/admin-kit";
 import { BackLink } from "@/modules/platform/ui/admin-list-kit";
 import { catalogueSection, listAiDrafts, listTemplates } from "@/modules/email/queries";
 import { AiDraftPanel, type AiDraftPanelDraft } from "@/modules/email/ui/campaign/AiDraftPanel";
+import { StarterGallery } from "@/modules/email/ui/editor/StarterGallery";
 
 function field(form: FormData, name: string, fallback = ""): string {
   const v = form.get(name);
@@ -22,7 +23,9 @@ async function create(form: FormData) {
   "use server";
   const purpose = field(form, "purpose", "newsletter") as MarketingPurpose;
   const templateId = field(form, "templateId");
-  const result = await createCampaign({ name: field(form, "name"), purpose, ...(templateId ? { templateId } : {}) });
+  // A starting point only shapes a new template: with an existing template it is not used.
+  const starter = field(form, "starter", "blank") as StarterKey;
+  const result = await createCampaign({ name: field(form, "name"), purpose, ...(templateId ? { templateId } : STARTER_KEYS.includes(starter) && starter !== "blank" ? { starter } : {}) });
   if (!result.ok) redirect(`/admin/campaigns/new?error=${encodeURIComponent(result.error.message)}` as never);
   redirect(`/admin/campaigns/${result.data.campaignId}?step=content` as never);
 }
@@ -35,8 +38,9 @@ function sessionLabel(s: { title: Partial<Record<Locale, string>>; startsAt: Dat
 }
 
 /**
- * `/admin/campaigns/new` (`email.write`), email spec section 5: name, purpose, and a blank
- * template (`campaign-<yyyymmdd>-<slug>`, created with the campaign) or an existing published
+ * `/admin/campaigns/new` (`email.write`), email spec section 5: name, purpose, and a new
+ * template (`campaign-<yyyymmdd>-<slug>`, created with the campaign) from one of the starting
+ * points (Blank, Monthly newsletter, Event announcement, Offer) or an existing published
  * marketing template of the same purpose. R4 (email-P10): the "Draft with AI" tab (`ai.use` as
  * well) with the brief, up to three upcoming events, a segment hint and the staff member's newest
  * AI drafts (`AiDraftPanel`); `?tab=ai` opens it.
@@ -50,6 +54,7 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
   const soft = softTranslator(locale);
   const db = await getAppDb();
   const templates = (await listTemplates(db, { kind: "marketing", status: "published" })).items;
+  const editorLabels = catalogueSection(locale, "email.editor");
   const errorKey = sp.error ? `email.campaigns.errors.${sp.error.replace(/[^a-z_]/g, "")}` : null;
   const errorText = errorKey ? (soft(errorKey) === errorKey ? t("errors.generic") : soft(errorKey)) : null;
 
@@ -100,6 +105,8 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
         </select>
         {templates.length === 0 ? <p className="text-sm text-muted-foreground">{t("new_template_none")}</p> : null}
       </div>
+      {/* Only a new template starts from a starter: hidden while an existing template is chosen. */}
+      <StarterGallery name="starter" labels={editorLabels} className="[form:has(#campaign-template_option[value='']:not(:checked))_&]:hidden" />
       <div>
         <Button type="submit" data-testid="campaign-create">
           {t("create")}

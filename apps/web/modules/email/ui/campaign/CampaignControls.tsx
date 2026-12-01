@@ -8,7 +8,7 @@
  */
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, AlertDescription, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label } from "@beam/ui";
+import { Alert, AlertDescription, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Input, Label } from "@beam/ui";
 import type { CampaignStatus } from "@beam/core/email";
 import { cancelCampaign, duplicateCampaign, pauseCampaign, refreshAudience, resumeCampaign, stopCampaign, unscheduleCampaign } from "../../actions";
 import { clab, type CampaignLabels } from "./CampaignStepper";
@@ -95,20 +95,29 @@ export function CampaignControls(props: CampaignControlsProps) {
             {clab(labels, "stop")}
           </Button>
         ) : null}
-        {send && (status === "draft" || status === "scheduled") ? (
-          <Button variant="ghost" disabled={busy} onClick={() => setConfirm("cancel")} data-testid="campaign-cancel">
-            {clab(labels, "cancel")}
-          </Button>
-        ) : null}
-        {props.canWrite ? (
-          <Button
-            variant="ghost"
-            disabled={busy}
-            data-testid="campaign-duplicate"
-            onClick={() => void run(() => duplicateCampaign({ campaignId }), (d) => router.push(`/admin/campaigns/${(d as { campaignId: string }).campaignId}`))}
-          >
-            {clab(labels, "duplicate")}
-          </Button>
+        {props.canWrite || (send && (status === "draft" || status === "scheduled")) ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon" disabled={busy} aria-label={clab(labels, "more_actions")} title={clab(labels, "more_actions")} data-testid="campaign-more">
+                ⋯
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="admin-theme w-48">
+              {props.canWrite ? (
+                <DropdownMenuItem
+                  data-testid="campaign-duplicate"
+                  onSelect={() => void run(() => duplicateCampaign({ campaignId }), (d) => router.push(`/admin/campaigns/${(d as { campaignId: string }).campaignId}`))}
+                >
+                  {clab(labels, "duplicate")}
+                </DropdownMenuItem>
+              ) : null}
+              {send && (status === "draft" || status === "scheduled") ? (
+                <DropdownMenuItem className="text-destructive" data-testid="campaign-cancel" onSelect={() => setConfirm("cancel")}>
+                  {clab(labels, "cancel")}
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
         ) : null}
       </div>
       {notice ? (

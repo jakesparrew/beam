@@ -78,14 +78,14 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
   }
 
   const manual = (
-    <form action={create} className="grid gap-4 rounded-md border p-4" data-testid="campaign-new-form">
+    <form action={create} className="grid w-full max-w-none min-w-0 gap-5 rounded-xl border border-border bg-card p-6" data-testid="campaign-new-form">
       <div className="grid gap-1">
         <Label htmlFor="campaign-name">{t("new_name")}</Label>
         <Input id="campaign-name" name="name" required maxLength={160} />
       </div>
       <div className="grid gap-1">
         <Label htmlFor="campaign-purpose">{t("new_purpose")}</Label>
-        <select id="campaign-purpose" name="purpose" defaultValue="newsletter" className="h-9 rounded-md border bg-background px-2 text-sm">
+        <select id="campaign-purpose" name="purpose" defaultValue="newsletter" className="h-9 w-full rounded-md border bg-background px-2 text-sm">
           {MARKETING_PURPOSES.map((p) => (
             <option key={p} value={p}>
               {t(`purpose_${p}`)}
@@ -95,7 +95,7 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
       </div>
       <div className="grid gap-1">
         <Label htmlFor="campaign-template">{t("new_source")}</Label>
-        <select id="campaign-template" name="templateId" defaultValue="" className="h-9 rounded-md border bg-background px-2 text-sm">
+        <select id="campaign-template" name="templateId" defaultValue="" className="h-9 w-full rounded-md border bg-background px-2 text-sm">
           <option value="">{t("source_blank")}</option>
           {templates.map((tpl) => (
             <option key={tpl.id} value={tpl.id} data-purpose={tpl.purpose ?? ""}>
@@ -116,7 +116,7 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
   );
 
   return (
-    <div className="grid max-w-2xl gap-4">
+    <div className="mx-auto grid w-full max-w-4xl gap-4">
       <BackLink href="/admin/campaigns">{tr("email.nav.campaigns")}</BackLink>
       <PageHeader title={t("new_title")} />
       {errorText ? (
@@ -125,7 +125,7 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
         </Alert>
       ) : null}
       {ai ? (
-        <Tabs defaultValue={sp.tab === "ai" ? "ai" : "manual"}>
+        <Tabs defaultValue={sp.tab === "ai" ? "ai" : "manual"} className="w-full">
           <TabsList>
             <TabsTrigger value="manual">{tr("email.ai.tab_manual")}</TabsTrigger>
             <TabsTrigger value="ai" data-testid="campaign-new-ai-tab">

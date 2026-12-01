@@ -24,8 +24,31 @@ import { cardKey, lab, type ContentCards, type ContentItem, type ContentKind, ty
 import { BlockLook } from "./StylePanel";
 import { TokenPicker } from "./TokenPicker";
 
-/** Larger files are refused before upload (rule 22). */
-export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+/**
+ * Owner: images up to 5 MB may be chosen. Photos (not GIFs, which may be animated) are first
+ * scaled in the browser to at most `MAX_IMAGE_WIDTH` pixels wide, twice the 600 px email for sharp
+ * screens, which keeps them far under Vercel's 4.5 MB request limit and light in an inbox.
+ */
+export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGE_WIDTH = 1200;
+
+/** `file` scaled to `MAX_IMAGE_WIDTH` and re-encoded in its own type, or `file` itself when that is not smaller. */
+async function shrinkImage(file: File): Promise<Blob> {
+  if (file.type === "image/gif" || typeof createImageBitmap !== "function") return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, MAX_IMAGE_WIDTH / bitmap.width);
+    if (scale === 1 && file.size < 1024 * 1024) return file;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, file.type, 0.85));
+    return blob && blob.size < file.size ? blob : file;
+  } catch {
+    return file;
+  }
+}
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
 
 export type UploadImage = (form: FormData) => Promise<{ ok: true; data: { fileId: string; url: string } } | { ok: false; error: { code: string; message: string } }>;
@@ -46,6 +69,17 @@ export type BlockInspectorProps = {
   disabled?: boolean;
   /** The document's theme: the block's look is checked against its colours. */
   theme?: Partial<EmailTheme> | null;
+};
+
+/** Quick choices for "how far ahead" in an upcoming list, in days. */
+const WITHIN_PRESETS = [7, 14, 30] as const;
+
+/** Small line icons for what an upcoming list shows. */
+const KIND_ICON: Record<UpcomingKind, string> = {
+  events: "M12 3l2.4 5.2 5.6.6-4.2 3.8 1.2 5.6L12 15.4 7 18.2l1.2-5.6L4 8.8l5.6-.6z",
+  day_sessions: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+  night_sessions: "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z",
+  webinars: "M3 6h12v12H3zM15 10l6-3v10l-6-3",
 };
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -86,9 +120,12 @@ function ImageUpload({ onUploaded, uploadImage, labels, disabled }: { onUploaded
           if (!(IMAGE_TYPES as readonly string[]).includes(file.type)) return setError(lab(labels, "image_type_refused"));
           if (file.size > MAX_UPLOAD_BYTES) return setError(lab(labels, "image_too_large"));
           setBusy(true);
-          const form = new FormData();
-          form.set("file", file);
-          void uploadImage(form)
+          void shrinkImage(file)
+            .then((blob) => {
+              const form = new FormData();
+              form.set("file", blob, file.name);
+              return uploadImage(form);
+            })
             .then((result) => (result.ok ? onUploaded(result.data.fileId) : setError(lab(labels, "image_upload_failed"))))
             .catch(() => setError(lab(labels, "image_upload_failed")))
             .finally(() => setBusy(false));
@@ -224,10 +261,11 @@ export function BlockInspector({ block, onChange, labels, mergeFields, warnings,
     case "image":
       body = (
         <>
+          {block.fileId !== PLACEHOLDER_ID ? (
+            // eslint-disable-next-line @next/next/no-img-element -- the uploaded image as it is stored
+            <img src={`/api/public/files/${block.fileId}`} alt="" className="max-h-40 w-full rounded-md border border-border object-contain bg-muted" />
+          ) : null}
           <ImageUpload uploadImage={uploadImage} labels={labels} disabled={disabled} onUploaded={(fileId) => onChange({ ...block, fileId })} />
-          <Field label={lab(labels, "field_file_id")}>
-            <Input value={block.fileId} disabled={disabled} onChange={(e) => onChange({ ...block, fileId: e.target.value.trim() })} />
-          </Field>
           {text(lab(labels, "field_alt"), block.alt, (v) => onChange({ ...block, alt: v }))}
           <p className="text-xs text-muted-foreground">{lab(labels, "alt_help")}</p>
           <Field label={lab(labels, "field_href")}>
@@ -307,57 +345,84 @@ export function BlockInspector({ block, onChange, labels, mergeFields, warnings,
         </>
       );
       break;
-    case "upcoming":
+    case "upcoming": {
+      const within = block.withinDays;
+      const preset = within === undefined ? "any" : WITHIN_PRESETS.includes(within as (typeof WITHIN_PRESETS)[number]) ? String(within) : "custom";
+      const setWithin = (days: number | undefined) => onChange(days ? { ...block, withinDays: Math.min(365, Math.max(1, days)) } : (({ withinDays: _w, ...rest }) => rest)(block));
+      const chip = (on: boolean) =>
+        `rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${on ? "border-[#c9973a] bg-[#c9973a]/10 text-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground"}`;
       body = (
         <>
+          {/* What the block will do, in one sentence, before the settings. */}
+          <p className="rounded-lg bg-muted px-3 py-2.5 text-sm" data-testid="upcoming-sentence">
+            {lab(labels, "upcoming_sentence", {
+              count: block.count,
+              kind: lab(labels, `upcoming_kind_lc_${block.kind}`),
+              when: within ? lab(labels, "upcoming_when_days", { days: within }) : lab(labels, "upcoming_when_any"),
+            })}
+          </p>
           <Field label={lab(labels, "upcoming_kind")}>
-            <Select value={block.kind} disabled={disabled} onValueChange={(v) => onChange({ ...block, kind: v as UpcomingKind })}>
-              <SelectTrigger aria-label={lab(labels, "upcoming_kind")} data-testid="upcoming-kind">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="admin-theme">
-                {UPCOMING_KINDS.map((kind) => (
-                  <SelectItem key={kind} value={kind}>
-                    {lab(labels, `upcoming_kind_${kind}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div role="radiogroup" aria-label={lab(labels, "upcoming_kind")} className="grid grid-cols-2 gap-2" data-testid="upcoming-kind">
+              {UPCOMING_KINDS.map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  role="radio"
+                  aria-checked={block.kind === kind}
+                  disabled={disabled}
+                  onClick={() => onChange({ ...block, kind })}
+                  className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition ${block.kind === kind ? "border-[#c9973a] bg-[#c9973a]/10 text-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+                >
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d={KIND_ICON[kind]} />
+                  </svg>
+                  {lab(labels, `upcoming_kind_${kind}`)}
+                </button>
+              ))}
+            </div>
           </Field>
           <Field label={lab(labels, "upcoming_count")}>
-            <Input
-              type="number"
-              min={1}
-              max={UPCOMING_MAX_COUNT}
-              value={block.count}
-              disabled={disabled}
-              aria-label={lab(labels, "upcoming_count")}
-              data-testid="upcoming-count"
-              onChange={(e) => onChange({ ...block, count: Math.max(1, Math.min(UPCOMING_MAX_COUNT, Math.round(Number(e.target.value)) || 1)) })}
-            />
+            <div role="radiogroup" aria-label={lab(labels, "upcoming_count")} className="flex gap-1.5" data-testid="upcoming-count">
+              {Array.from({ length: UPCOMING_MAX_COUNT }, (_, i) => i + 1).map((n) => (
+                <button key={n} type="button" role="radio" aria-checked={block.count === n} disabled={disabled} onClick={() => onChange({ ...block, count: n })} className={`${chip(block.count === n)} w-9 tabular-nums`}>
+                  {n}
+                </button>
+              ))}
+            </div>
           </Field>
           <Field label={lab(labels, "upcoming_within")}>
-            <Input
-              type="number"
-              min={1}
-              max={365}
-              value={block.withinDays ?? ""}
-              placeholder={lab(labels, "upcoming_within_placeholder")}
-              disabled={disabled}
-              aria-label={lab(labels, "upcoming_within")}
-              data-testid="upcoming-within"
-              onChange={(e) => {
-                const days = Math.round(Number(e.target.value));
-                // Empty means no limit: the field is then not part of the block at all.
-                onChange(e.target.value.trim() && days >= 1 ? { ...block, withinDays: Math.min(365, days) } : (({ withinDays: _w, ...rest }) => rest)(block));
-              }}
-            />
+            <div role="radiogroup" aria-label={lab(labels, "upcoming_within")} className="flex flex-wrap gap-1.5" data-testid="upcoming-within">
+              <button type="button" role="radio" aria-checked={preset === "any"} disabled={disabled} onClick={() => setWithin(undefined)} className={chip(preset === "any")}>
+                {lab(labels, "upcoming_within_any")}
+              </button>
+              {WITHIN_PRESETS.map((d) => (
+                <button key={d} type="button" role="radio" aria-checked={preset === String(d)} disabled={disabled} onClick={() => setWithin(d)} className={chip(preset === String(d))}>
+                  {lab(labels, "upcoming_within_days", { days: d })}
+                </button>
+              ))}
+              <button type="button" role="radio" aria-checked={preset === "custom"} disabled={disabled} onClick={() => setWithin(preset === "custom" ? within : 60)} className={chip(preset === "custom")}>
+                {lab(labels, "upcoming_within_custom")}
+              </button>
+            </div>
+            {preset === "custom" ? (
+              <Input
+                type="number"
+                min={1}
+                max={365}
+                value={within ?? ""}
+                disabled={disabled}
+                aria-label={lab(labels, "upcoming_within_custom_days")}
+                className="mt-1.5 w-28"
+                onChange={(e) => setWithin(Math.round(Number(e.target.value)) || undefined)}
+              />
+            ) : null}
           </Field>
           {text(lab(labels, "field_cta"), block.ctaLabel, (v) => onChange({ ...block, ctaLabel: v }))}
           <p className="text-xs text-muted-foreground">{lab(labels, "upcoming_help")}</p>
         </>
       );
       break;
+    }
     case "promotion":
       body = (
         <>

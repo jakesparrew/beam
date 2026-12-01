@@ -33,6 +33,8 @@ export const EmailConfig = z.object({
   bounce_min_sent: z.number().int().min(0),
   complaint_alert_pct: z.number().min(0),
   complaint_min_delivered: z.number().int().min(0),
+  /** Owner: personal inboxes (not staff accounts) that may receive test emails too. */
+  test_recipients: z.array(z.string().trim().toLowerCase().email()).max(20).default([]),
 });
 export type EmailConfig = z.infer<typeof EmailConfig>;
 
@@ -78,6 +80,7 @@ export const settings = [
       bounce_min_sent: 100,
       complaint_alert_pct: 0.1,
       complaint_min_delivered: 500,
+      test_recipients: [],
     },
     description: "Senders, Resend domain ids and the bounce and complaint thresholds",
   }),

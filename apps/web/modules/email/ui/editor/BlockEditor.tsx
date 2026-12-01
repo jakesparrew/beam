@@ -545,7 +545,8 @@ export function BlockEditor(props: BlockEditorProps) {
             );
           })}
         </div>
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-1">
+        {/* No min-w-0 here: the actions keep their width and the name on the left gives way, so the language switch never slides over them. */}
+        <div className="flex flex-1 items-center justify-end gap-1">
           <div className="flex items-center" role="group" aria-label={lab(labels, "width")}>
             <IconButton icon="desktop" label={lab(labels, "desktop")} pressed={canvasWidth === 600} onClick={() => setCanvasWidth(600)} data-testid="canvas-width-600" />
             <IconButton icon="mobile" label={lab(labels, "mobile")} pressed={canvasWidth === 375} onClick={() => setCanvasWidth(375)} data-testid="canvas-width-375" />

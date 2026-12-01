@@ -48,6 +48,7 @@ import { LOCALES, lookupMessage, MESSAGES, type Locale, type LocalizedText } fro
 import { footerProblems } from "@beam/email";
 import { CompileError, compileMarketing, type Warning } from "@beam/email/blocks";
 import { actorHasPermission, and, ConflictError, desc, eq, inArray, NotFoundError, sql, ValidationError, type Ctx } from "@/lib/ctx";
+import { getSetting } from "@/lib/settings";
 import { isTemplateInUse } from "@/modules/automation/api";
 import { loadSendSettings } from "./context";
 import { mergeFieldNames, mergeFieldProblems } from "./merge-fields";
@@ -532,9 +533,10 @@ export async function duplicateTemplateRecord(ctx: Ctx, input: DuplicateTemplate
 // sendTestEmail (rule 60)
 // ---------------------------------------------------------------------------
 
-/** The addresses of `to` that are not `users.email` of an active staff user. */
+/** The addresses of `to` that are neither `users.email` of an active staff user nor a test address of `email_config.test_recipients`. */
 export async function nonStaffAddresses(tx: DbOrTx, to: readonly string[]): Promise<string[]> {
-  const wanted = [...new Set(to.map((a) => a.trim().toLowerCase()))];
+  const extra = new Set(((await getSetting(tx, "email_config")).test_recipients ?? []).map((a) => a.toLowerCase()));
+  const wanted = [...new Set(to.map((a) => a.trim().toLowerCase()))].filter((a) => !extra.has(a));
   if (!wanted.length) return [];
   const rows = await tx
     .select({ email: sql<string>`lower(${users.email})` })

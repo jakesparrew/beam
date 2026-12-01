@@ -266,9 +266,10 @@ describe("the live blocks", () => {
     expect(list.querySelectorAll("[data-upcoming-id]")).toHaveLength(2);
 
     fireEvent.click(t.canvas.getByTestId("canvas-block-upcoming"));
-    fireEvent.change(screen.getByTestId("upcoming-count"), { target: { value: "1" } });
+    // The count and the period are buttons now (owner: "a bit more intuitive").
+    fireEvent.click(within(screen.getByTestId("upcoming-count")).getByRole("radio", { name: "1" }));
     await waitFor(() => expect(t.canvas.getByTestId("upcoming-list").querySelectorAll("[data-upcoming-id]")).toHaveLength(1));
-    fireEvent.change(screen.getByTestId("upcoming-within"), { target: { value: "14" } });
+    fireEvent.click(within(screen.getByTestId("upcoming-within")).getAllByRole("radio")[2]!);
     await waitFor(() => expect(actions.previewUpcomingList).toHaveBeenLastCalledWith({ locale: "nl-BE", kind: "events", count: 1, withinDays: 14 }));
   });
 

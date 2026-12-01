@@ -70,8 +70,8 @@ export function AudiencePicker(props: AudiencePickerProps) {
     const result = await updateCampaign({ campaignId: props.campaignId, expectedVersion: props.version, segmentId: segmentId || null, excludeSegmentIds: excluded.filter((e) => e !== segmentId) });
     setBusy(false);
     if (result.ok) {
-      setMessage({ kind: "ok", text: clab(labels, "saved") });
-      router.refresh();
+      // Owner: saving the audience moves on to the next step instead of staying here.
+      router.push(`/admin/campaigns/${props.campaignId}?step=review`);
     } else {
       const key = `errors.${result.error.code === "conflict" ? "conflict" : result.error.message}`;
       setMessage({ kind: "error", text: labels[key] ?? clab(labels, "errors.generic") });
@@ -155,8 +155,8 @@ export function AudiencePicker(props: AudiencePickerProps) {
       ) : null}
       {props.editable ? (
         <div>
-          <Button onClick={() => void save()} disabled={busy} data-testid="audience-save">
-            {clab(labels, "save")}
+          <Button onClick={() => void save()} disabled={busy || !segmentId} data-testid="audience-save">
+            {clab(labels, "save_continue")} →
           </Button>
         </div>
       ) : null}

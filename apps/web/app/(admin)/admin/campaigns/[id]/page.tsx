@@ -188,6 +188,16 @@ export default async function CampaignPage({ params, searchParams }: { params: P
               <Link href={`/admin/templates/${template.id}/preview`}>{clab(labels, "open_preview")}</Link>
             </Button>
           </div>
+          {c.status === "draft" ? (
+            <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+              <Button variant="ghost" asChild>
+                <Link href={`/admin/campaigns/${c.id}?step=audience`}>← {clab(labels, "back_audience")}</Link>
+              </Button>
+              <Button asChild data-testid="review-next">
+                <Link href={`/admin/campaigns/${c.id}?step=schedule`}>{clab(labels, "next_schedule")} →</Link>
+              </Button>
+            </div>
+          ) : null}
         </div>
       ) : null}
 

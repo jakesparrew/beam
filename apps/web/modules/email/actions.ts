@@ -194,8 +194,8 @@ export const deleteEmailSection = action(
   (ctx, input) => deleteSectionRecord(ctx, input),
 );
 
-/** Editor images may be at most 2 MB (rule 22; the editor refuses larger files before upload too). */
-const MAX_EDITOR_IMAGE_BYTES = 2 * 1024 * 1024;
+/** Editor images may be at most 5 MB (owner, December 2026; the editor scales photos down and refuses larger files before upload). */
+const MAX_EDITOR_IMAGE_BYTES = 5 * 1024 * 1024;
 const EDITOR_IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
 
 export const uploadImage = action(

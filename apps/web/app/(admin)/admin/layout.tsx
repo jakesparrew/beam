@@ -43,20 +43,24 @@ type AdminNavEntry = {
  * menu on purpose (rare, technical or partner-only pages): their pages stay reachable from the
  * page they belong to (for example the session page, the till, Technisch). `labels` renames an
  * entry inside the menu where the module's own label is too generic ("Overzicht", "Exports").
+ * `heading` is the small uppercase label above a run of groups; Settings sits at the bottom of
+ * the sidebar, under Help (back-office design, docs/design/back-office.md).
  */
-const GROUPS: ReadonlyArray<{ key: string; label: string; icon: string; keys: string[]; labels?: Record<string, string> }> = [
+const GROUPS: ReadonlyArray<{ key: string; label: string; icon: string; keys: string[]; labels?: Record<string, string>; heading?: string; bottom?: boolean }> = [
   {
     key: "dashboard",
     label: "ops.nav.dashboard",
     icon: "layout-dashboard",
+    heading: "platform.nav.section_daily",
     // One page, no sub-menu (owner): reports get their own place later.
     keys: ["ops.dashboard"],
   },
-  { key: "reception", label: "platform.nav.section_reception", icon: "clipboard-list", keys: ["booking.checkin"] },
+  { key: "reception", label: "platform.nav.section_reception", icon: "clipboard-list", heading: "platform.nav.section_daily", keys: ["booking.checkin"] },
   {
     key: "agenda",
     label: "platform.nav.section_agenda",
     icon: "calendar-days",
+    heading: "platform.nav.section_daily",
     // Waitlists are left out for now (owner): the page stays reachable from the session page.
     keys: ["booking.sessions", "booking.bookings", "booking.events"],
   },
@@ -64,12 +68,14 @@ const GROUPS: ReadonlyArray<{ key: string; label: string; icon: string; keys: st
     key: "customers",
     label: "platform.nav.section_customers",
     icon: "users",
+    heading: "platform.nav.group_business",
     keys: ["crm.persons", "credits.packages", "credits.memberships", "crm.companies", "crm.tasks", "crm.pipeline"],
   },
   {
     key: "sales",
     label: "platform.nav.section_pos",
     icon: "shopping-cart",
+    heading: "platform.nav.group_business",
     keys: ["commerce.pos", "commerce.orders", "commerce.products", "commerce.promotions"],
     labels: { "commerce.orders": "platform.nav.orders" },
   },
@@ -77,6 +83,7 @@ const GROUPS: ReadonlyArray<{ key: string; label: string; icon: string; keys: st
     key: "finance",
     label: "platform.nav.section_finance",
     icon: "receipt",
+    heading: "platform.nav.group_business",
     keys: ["finance.invoices", "finance.exports"],
     labels: { "finance.exports": "platform.nav.accountant_export" },
   },
@@ -84,6 +91,7 @@ const GROUPS: ReadonlyArray<{ key: string; label: string; icon: string; keys: st
     key: "marketing",
     label: "platform.nav.section_marketing",
     icon: "megaphone",
+    heading: "platform.nav.group_growth",
     keys: ["email.campaigns", "automation.automations", "forms.forms", "crm.segments", "email.templates", "site.website", "site.booking_links", "assistant.overview", "crm.inbox"],
     labels: { "email.templates": "platform.nav.email_templates", "assistant.overview": "platform.nav.assistant" },
   },
@@ -91,6 +99,7 @@ const GROUPS: ReadonlyArray<{ key: string; label: string; icon: string; keys: st
     key: "settings",
     label: "platform.nav.section_settings",
     icon: "settings",
+    bottom: true,
     keys: ["platform.settings", "booking.rules", "booking.templates", "booking.exceptions", "platform.users", "platform.roles", "finance.settings", "ops.privacy", "platform.system"],
     labels: { "platform.settings": "platform.nav.general", "finance.settings": "platform.nav.billing", "ops.privacy": "platform.nav.privacy", "platform.system": "platform.nav.technical" },
   },
@@ -136,13 +145,22 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     const items = g.keys.flatMap((key) => {
       const hit = byKey.get(key);
       if (!hit) return [];
-      const label = soft(g.labels?.[key] ?? hit.e.labelKey);
-      return [{ key, href: hit.e.href, label: hit.n ? tr("platform.nav.with_badge", { label, count: hit.n }) : label, icon: hit.e.icon }];
+      return [{ key, href: hit.e.href, label: soft(g.labels?.[key] ?? hit.e.labelKey), icon: hit.e.icon, ...(hit.n ? { badge: hit.n } : {}) }];
     });
     if (!items.length) return [];
     // Duplicate hrefs (one page listed by two modules) show once; a one-page group has no sub-rows.
     const unique = items.filter((it, idx) => items.findIndex((o) => o.href === it.href) === idx);
-    return [{ key: g.key, label: soft(g.label), href: unique[0]!.href, icon: g.icon, items: unique.length > 1 ? unique : [] }];
+    return [
+      {
+        key: g.key,
+        label: soft(g.label),
+        href: unique[0]!.href,
+        icon: g.icon,
+        items: unique.length > 1 ? unique : [],
+        ...(g.heading ? { group: soft(g.heading) } : {}),
+        ...(g.bottom ? { placement: "bottom" as const } : {}),
+      },
+    ];
   });
 
   const secrets = await readMfaSecrets(db, actor.userId).catch(() => null);
@@ -188,7 +206,13 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         />
       }
       logoSrc="/brand/beam-logo-dark.png"
+      // No global staff search exists yet: the top bar searches clients on /admin/persons?q=.
+      {...(hasPermission(actor, "persons.read")
+        ? { search: { action: "/admin/persons", label: tr("platform.shell.search_label"), placeholder: tr("platform.shell.search_placeholder") } }
+        : {})}
+      helpHref="/admin/support"
       labels={{
+        help: tr("platform.nav.section_help"),
         skipToContent: tr("platform.shell.skip_to_content"),
         navigation: tr("platform.shell.navigation"),
         openNavigation: tr("platform.shell.open_navigation"),

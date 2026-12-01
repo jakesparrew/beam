@@ -7,24 +7,16 @@
  * exposes a client-safe one. No hooks, so server pages and client tables both render these.
  */
 import type { ReactNode } from "react";
-import { cn } from "@beam/ui";
+import { StatusPill as UiStatusPill, cn, type StatusTone } from "@beam/ui";
 
-export type Tone = "ok" | "warn" | "bad" | "info" | "full" | "muted" | "gold";
-const TONES: Record<Tone, string> = {
-  ok: "bg-[var(--status-ok-soft)] text-[var(--status-ok)]",
-  warn: "bg-[var(--status-warn-soft)] text-[var(--status-warn)]",
-  bad: "bg-[var(--status-bad-soft)] text-[var(--status-bad)]",
-  info: "bg-[var(--status-info-soft)] text-[var(--status-info)]",
-  full: "bg-[var(--status-full)] text-white",
-  muted: "bg-muted text-muted-foreground",
-  gold: "bg-[#f7eedc] text-[#8a5a14]",
-};
+/** The status colours of `@beam/ui` (`StatusTone`). */
+export type Tone = StatusTone;
 
 export function StatusPill({ tone, children, className, ...rest }: { tone: Tone; children: ReactNode; className?: string } & React.HTMLAttributes<HTMLSpanElement>) {
   return (
-    <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[0.6875rem] leading-4 font-semibold whitespace-nowrap", TONES[tone], className)} {...rest}>
+    <UiStatusPill tone={tone} className={className} {...rest}>
       {children}
-    </span>
+    </UiStatusPill>
   );
 }
 
@@ -66,18 +58,18 @@ export function PersonAvatar({ id, name, className }: { id: string; name: string
 /** A hairline surface (white, 12px corners); `flush` drops the padding for tables. */
 export function Surface({ children, className, flush = false, ...rest }: { children: ReactNode; className?: string; flush?: boolean } & React.HTMLAttributes<HTMLElement>) {
   return (
-    <section className={cn("rounded-xl border border-border bg-card", !flush && "p-5", flush && "overflow-hidden", className)} {...rest}>
+    <section className={cn("rounded-xl border border-border bg-card shadow-[var(--bo-shadow)]", !flush && "p-5", flush && "overflow-hidden", className)} {...rest}>
       {children}
     </section>
   );
 }
 
 /** Column header cell and body cell classes for hairline data tables. */
-export const th = "px-3 py-2 text-left text-[0.75rem] font-medium whitespace-nowrap text-muted-foreground first:pl-5 last:pr-5";
-export const td = "px-3 py-2.5 align-middle first:pl-5 last:pr-5";
-export const theadClass = "bg-[#faf9f6]";
+export const th = "bg-muted px-3 py-2.5 text-left text-[0.6875rem] font-semibold tracking-[0.06em] whitespace-nowrap text-muted-foreground uppercase first:pl-5 last:pr-5";
+export const td = "px-3 py-3 align-middle first:pl-5 last:pr-5";
+export const theadClass = "bg-muted";
 /** Classes that make a whole table row open the link in its first link cell (`tr` gets `rowClass`). */
-export const rowClass = "relative border-b border-border last:border-b-0 hover:bg-[#faf9f6]";
+export const rowClass = "relative border-b border-border last:border-b-0 transition-colors hover:bg-[var(--bo-row-hover)]";
 export const rowLink = "after:absolute after:inset-0 after:content-['']";
 /** Lifts a second link or button of a clickable row above the row's link. */
 export const aboveRow = "relative z-10";

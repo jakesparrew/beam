@@ -49,6 +49,21 @@
   }
 }
 
+/*
+ * Back-office chart textures (docs/design/back-office.md), opt-in utilities: `texture-hatch`
+ * paints the "remaining" part of a capacity bar with thin diagonal stripes, `texture-dots` the
+ * faint dot grid in a stat card's corner. Colours come from the back-office tokens, with
+ * neutral fallbacks elsewhere.
+ */
+@utility texture-hatch {
+  background-color: var(--bo-hatch-bg, #f6f6f4);
+  background-image: repeating-linear-gradient(-45deg, var(--bo-hatch, #dfddd8) 0 1px, transparent 1px 6px);
+}
+@utility texture-dots {
+  background-image: radial-gradient(circle, var(--bo-dots, #d6d4cf) 0.9px, transparent 1.3px);
+  background-size: 7px 7px;
+}
+
 /* Motion respects the user's preference (PL-90). */
 @media (prefers-reduced-motion: reduce) {
   *,

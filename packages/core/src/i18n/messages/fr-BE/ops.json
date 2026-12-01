@@ -156,7 +156,10 @@
         "greeting_afternoon": "Bon après-midi, {name}",
         "greeting_evening": "Bonsoir, {name}",
         "open_bookings": "Toutes les réservations",
-        "to_do_hint": "Listes de clients à contacter. Ouvrez une liste pour voir qui, et créez une tâche avec +."
+        "to_do_hint": "Listes de clients à contacter. Ouvrez une liste pour voir qui, et créez une tâche avec +.",
+        "col_list": "Liste",
+        "col_count": "Nombre",
+        "all_clear": "Tout est en ordre : rien à suivre."
       },
       "daily": {
         "day_switch": "Choisir le jour",
@@ -228,8 +231,8 @@
         "kpi_clients": "Clients",
         "kpi_clients_sub": "{count, plural, =0 {aucun nouveau client} one {# nouveau client} other {# nouveaux clients}}",
         "kpi_revenue": "Chiffre d'affaires",
-        "kpi_week": "7 prochains jours",
-        "kpi_week_sub": "places libres dans {count, plural, one {# séance} other {# séances}}",
+        "kpi_week": "Places libres",
+        "kpi_week_sub": "dans {count, plural, one {# séance} other {# séances}} sur 7 jours",
         "vs_last_week": "vs semaine passée",
         "week_title": "Occupation de la semaine",
         "week_busiest": "Moments les plus chargés",
@@ -283,6 +286,21 @@
         "fill_open_session": "Ouvrir la session",
         "fill_add_booking": "Ajouter une réservation",
         "fill_mail": "Écrire aux clients pour remplir",
+        "chart_view": "Période du graphique",
+        "chart_day": "Jour",
+        "chart_week": "Semaine",
+        "chart_avg_label": "taux d'occupation moyen",
+        "chart_summary": "Taux d'occupation moyen : {avg} %. Complètes : {full}. Presque complètes : {almost}. Avec des places libres : {free}. Terminées : {past}.",
+        "legend_booked": "Réservé",
+        "day_sessions_title": "Séances du {date}",
+        "clients_more": "Afficher {count} de plus",
+        "kpi_occupancy_info": "Places réservées et bloquées par rapport à la capacité des séances du jour, comparées au même jour la semaine dernière.",
+        "kpi_clients_info": "Clients ayant une réservation ce jour-là ; les premières visites sont comptées à part.",
+        "kpi_revenue_info": "Commandes payées du jour, TVA comprise et remboursements déduits, comparées au même jour la semaine dernière.",
+        "kpi_sessions": "Séances",
+        "kpi_sessions_info": "Séances prévues ce jour-là (hors séances annulées et webinaires).",
+        "kpi_sessions_sub": "{count, plural, =0 {aucune complète} one {# complète} other {# complètes}}",
+        "kpi_week_info": "Places libres dans les séances ouvertes des 7 prochains jours.",
         "opp_short": {
           "first_visit": "Première visite",
           "package_low": "Dernier crédit {kind}",
@@ -292,7 +310,15 @@
           "free_session_unused": "Séance {kind} gratuite restante"
         }
       },
-      "count_tasks": "{count, plural, one {# tâche} other {# tâches}}"
+      "count_tasks": "{count, plural, one {# tâche} other {# tâches}}",
+      "assistant": {
+        "intro_ask": "Posez une question sur les réservations, les clients et le chiffre d'affaires.",
+        "intro_assistant": "Voyez ce que fait l'assistant du site et reprenez ses conversations.",
+        "placeholder": "Comment puis-je vous aider ?",
+        "chip_contact_week": "Qui contacter cette semaine",
+        "chip_top_revenue": "Meilleurs clients de l'année",
+        "chip_month_change": "Évolution du chiffre d'affaires"
+      }
     },
     "period": {
       "day": "Jour",

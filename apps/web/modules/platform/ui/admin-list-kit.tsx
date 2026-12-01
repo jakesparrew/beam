@@ -9,7 +9,7 @@ import type { Route } from "next";
 import type { UrlObject } from "node:url";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { cn } from "@beam/ui";
+import { TONE_SOLID, cn } from "@beam/ui";
 import type { Tone } from "./admin-kit";
 
 type Href = Route | UrlObject;
@@ -137,7 +137,7 @@ export function ListToolbar({
         {search ? (
           <label className="group relative flex min-w-0 flex-1 items-center">
             <span className="sr-only">{search.label ?? labels.search}</span>
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="pointer-events-none absolute left-3.5 size-[1.125rem] text-muted-foreground group-focus-within:text-[#8a5a14]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="pointer-events-none absolute left-3.5 size-[1.125rem] text-muted-foreground group-focus-within:text-[var(--status-gold)]">
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-3.5-3.5" />
             </svg>
@@ -150,7 +150,7 @@ export function ListToolbar({
               autoComplete="off"
               aria-keyshortcuts="/"
               data-super-search=""
-              className="h-11 w-full rounded-xl border border-input bg-card pr-12 pl-10 text-[0.9375rem] shadow-[0_1px_2px_rgba(20,20,20,0.04)] placeholder:text-muted-foreground/80 focus:border-[#c9973a] focus:ring-[3px] focus:ring-[#c9973a]/15 focus:outline-none"
+              className="h-11 w-full rounded-xl border border-input bg-card pr-12 pl-10 text-[0.9375rem] shadow-[var(--bo-shadow)] placeholder:text-muted-foreground/80 focus:border-[#b5852f] focus:ring-[3px] focus:ring-[var(--bo-gold)]/20 focus:outline-none"
             />
             <kbd aria-hidden="true" title={labels.shortcut} className="pointer-events-none absolute right-3 hidden h-5 min-w-5 place-items-center rounded border border-border bg-muted px-1 font-sans text-[0.6875rem] font-medium text-muted-foreground group-focus-within:invisible sm:grid">
               /
@@ -162,7 +162,7 @@ export function ListToolbar({
             label={filters.label ?? labels.filters}
             count={filters.count}
             align="right"
-            summaryClassName="h-11 rounded-xl px-3.5 shadow-[0_1px_2px_rgba(20,20,20,0.04)]"
+            summaryClassName="h-11 rounded-xl px-3.5 shadow-[var(--bo-shadow)]"
             icon={
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-4 text-muted-foreground">
                 <path d="M4 6h16M7 12h10M10 18h4" />
@@ -184,18 +184,18 @@ export function ListToolbar({
                   aria-current={c.active ? "true" : undefined}
                   className={cn(
                     "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[0.75rem] font-medium whitespace-nowrap",
-                    c.active ? "border-[#c9973a]/45 bg-[#f7eedc] text-[#8a5a14]" : "border-border bg-card text-muted-foreground hover:border-foreground/20 hover:text-foreground",
+                    c.active ? "border-[var(--bo-gold)]/45 bg-[var(--status-gold-soft)] text-[var(--status-gold)]" : "border-border bg-card text-muted-foreground hover:border-foreground/20 hover:text-foreground",
                   )}
                 >
                   {c.label}
-                  {c.count !== undefined ? <span className={cn("tabular-nums", c.active ? "text-[#8a5a14]/70" : "text-muted-foreground/70")}>{c.count}</span> : null}
+                  {c.count !== undefined ? <span className={cn("tabular-nums", c.active ? "text-[var(--status-gold)]/70" : "text-muted-foreground/70")}>{c.count}</span> : null}
                 </Link>
               ))}
             </nav>
           ) : null}
           {chips?.items.length && applied.length ? <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" /> : null}
           {applied.map((a) => (
-            <Link key={a.key} href={a.href} className="inline-flex h-7 items-center gap-1 rounded-full bg-muted pr-1.5 pl-2.5 text-[0.75rem] whitespace-nowrap hover:bg-[#ebe8e1]" data-applied-filter={a.key}>
+            <Link key={a.key} href={a.href} className="inline-flex h-7 items-center gap-1 rounded-full bg-muted pr-1.5 pl-2.5 text-[0.75rem] whitespace-nowrap hover:bg-[var(--bo-track)]" data-applied-filter={a.key}>
               <span className="text-muted-foreground">
                 {a.label}
                 {a.value !== undefined ? ":" : ""}
@@ -221,25 +221,28 @@ export function ListToolbar({
 
 export type Kpi ={ key: string; label: string; value: ReactNode; sub?: ReactNode; href?: Href; tone?: Tone };
 
-/** A row of key figures in one hairline surface, no empty space. */
+/** A row of key figures in one hairline surface, no empty space (the stat-card type scale, compact). */
 export function KpiStrip({ items, ...rest }: { items: Kpi[] } & React.HTMLAttributes<HTMLElement>) {
   const tone: Partial<Record<Tone, string>> = { bad: "text-[var(--status-bad)]", warn: "text-[var(--status-warn)]", ok: "text-[var(--status-ok)]" };
   return (
-    <section className="grid divide-y divide-border rounded-xl border border-border bg-card sm:grid-flow-col sm:auto-cols-fr sm:divide-x sm:divide-y-0" {...rest}>
+    <section className="grid divide-y divide-border rounded-xl border border-border bg-card shadow-[var(--bo-shadow)] sm:grid-flow-col sm:auto-cols-fr sm:divide-x sm:divide-y-0" {...rest}>
       {items.map((k) => {
         const body = (
           <>
-            <span className="text-[0.75rem] font-medium text-muted-foreground">{k.label}</span>
-            <span className={cn("text-[1.375rem] leading-tight font-semibold tracking-[-0.02em] tabular-nums", k.tone && tone[k.tone])}>{k.value}</span>
+            <span className="flex items-center gap-1.5 text-[0.75rem] font-medium text-muted-foreground">
+              {k.tone ? <span aria-hidden="true" className={cn("size-1.5 rounded-full", TONE_SOLID[k.tone])} /> : null}
+              {k.label}
+            </span>
+            <span className={cn("text-[1.5rem] leading-tight font-medium tracking-[-0.025em] tabular-nums", k.tone && tone[k.tone])}>{k.value}</span>
             {k.sub ? <span className="text-[0.75rem] text-muted-foreground">{k.sub}</span> : null}
           </>
         );
         return k.href ? (
-          <Link key={k.key} href={k.href} className="grid content-start gap-0.5 px-5 py-3 hover:bg-[#faf9f6]" data-kpi={k.key}>
+          <Link key={k.key} href={k.href} className="grid content-start gap-1 px-5 py-3.5 transition-colors hover:bg-[var(--bo-row-hover)]" data-kpi={k.key}>
             {body}
           </Link>
         ) : (
-          <div key={k.key} className="grid content-start gap-0.5 px-5 py-3" data-kpi={k.key}>
+          <div key={k.key} className="grid content-start gap-1 px-5 py-3.5" data-kpi={k.key}>
             {body}
           </div>
         );
@@ -248,24 +251,14 @@ export function KpiStrip({ items, ...rest }: { items: Kpi[] } & React.HTMLAttrib
   );
 }
 
-const DOT: Record<Tone, string> = {
-  ok: "bg-[var(--status-ok)]",
-  warn: "bg-[var(--status-warn)]",
-  bad: "bg-[var(--status-bad)]",
-  info: "bg-[var(--status-info)]",
-  full: "bg-[var(--status-full)]",
-  muted: "bg-muted-foreground",
-  gold: "bg-[#c9973a]",
-};
-
 /** One calm line above the data: a coloured dot, the message and its link. */
 export function Notice({ tone, children, action, ...rest }: { tone: Tone; children: ReactNode; action?: { href: Href; label: string } } & React.HTMLAttributes<HTMLParagraphElement>) {
   return (
-    <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-border bg-card px-3.5 py-2 text-[0.8125rem]" {...rest}>
-      <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", DOT[tone])} />
+    <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-border bg-card px-3.5 py-2 text-[0.8125rem] shadow-[var(--bo-shadow)]" {...rest}>
+      <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", TONE_SOLID[tone])} />
       <span>{children}</span>
       {action ? (
-        <Link href={action.href} className="font-semibold text-[#8a5a14] hover:underline">
+        <Link href={action.href} className="font-semibold text-[var(--status-gold)] hover:underline">
           {action.label} →
         </Link>
       ) : null}
@@ -299,7 +292,7 @@ export function Initials({ name }: { name: string | null | undefined }) {
 }
 
 /** Classes that make a whole table row open the link in its first cell (`tr` gets `rowClass`). */
-export const rowClass = "relative border-b border-border last:border-b-0 hover:bg-[#faf9f6]";
+export const rowClass = "relative border-b border-border transition-colors last:border-b-0 hover:bg-[var(--bo-row-hover)]";
 export const rowLink = "after:absolute after:inset-0 after:content-['']";
 /** Lifts a second link or button of a clickable row above the row's link. */
 export const aboveRow = "relative z-10";

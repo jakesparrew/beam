@@ -1,17 +1,33 @@
 "use client";
 /**
- * One action dashboard list (ops spec 5, rules 22a-32), shown as one folding row of the "To do"
- * surface: title and count; open, the first rows (name, figure, link to the person) and a small
- * "+" to create a task per row when allowed. The server formats every
+ * One action dashboard list (ops spec 5, rules 22a-32), shown as one folding row of the "To
+ * follow up" card: icon tile, title and hint, the first names, the count as a status pill; open,
+ * the first rows (name, figure, link to the person) and "+ Create task" per row when allowed. The server formats every
  * text; this component only calls `createTaskFromCard` and shows its outcome next to the row.
  * Keyboard reachable: every row action is a link or a button with a visible focus ring.
  */
 import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
-import { cn } from "@beam/ui";
+import { IconBadge, NavIcon, StatusPill, type StatusTone } from "@beam/ui";
 import type { ActionCardKey } from "@beam/core/ops";
 import { createTaskFromCard } from "../dashboard/actions";
+
+/** Each list's icon tile and the tone of its count (back-office design: red for what is overdue or failed). */
+const LOOK: Record<ActionCardKey, { icon: string; tone: StatusTone }> = {
+  packages_nearing_completion: { icon: "package", tone: "warn" },
+  vip_inactive: { icon: "user-x", tone: "warn" },
+  new_leads_follow_up: { icon: "user-plus", tone: "info" },
+  b2b_proposals: { icon: "briefcase", tone: "info" },
+  memberships_expiring: { icon: "badge-check", tone: "member" },
+  failed_payments: { icon: "credit-card", tone: "bad" },
+  open_accounts: { icon: "receipt", tone: "warn" },
+  webinar_leads_not_booked: { icon: "video", tone: "info" },
+  unused_packages_expiring: { icon: "hourglass", tone: "warn" },
+  shared_package_abuse: { icon: "shield", tone: "bad" },
+  overdue_tasks: { icon: "clipboard-list", tone: "bad" },
+  overdue_privacy_requests: { icon: "shield-check", tone: "bad" },
+};
 
 export type ActionCardRowView = {
   personId: string | null;
@@ -81,51 +97,61 @@ export function ActionCard({
     }));
   }
 
+  const look = LOOK[cardKey];
   return (
     <details className="group border-b border-border last:border-b-0" data-testid={`action-card-${cardKey}`} data-count={count} open={open}>
-      <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-3 hover:bg-[#faf9f6] [&::-webkit-details-marker]:hidden">
+      <summary className="grid cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 px-5 py-3 transition-colors hover:bg-[var(--bo-row-hover)] md:grid-cols-[auto_minmax(0,1fr)_minmax(0,14rem)_auto_auto] [&::-webkit-details-marker]:hidden">
+        <IconBadge icon={look.icon} tone={count > 0 ? look.tone : "muted"} />
         <span className="grid min-w-0 gap-0.5">
-          <span className="flex flex-wrap items-center gap-2">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="text-[0.8125rem] font-semibold">{labels.title}</span>
-            <span className={cn("rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold", count > 0 ? "bg-[var(--status-warn-soft)] text-[var(--status-warn)]" : "bg-muted text-muted-foreground")}>{labels.count}</span>
             {labels.secondary ? (
               <span className="truncate text-[0.75rem] text-muted-foreground" data-testid="action-card-secondary">
                 {labels.secondary}
               </span>
             ) : null}
           </span>
-          {labels.hint ? <span className="text-[0.75rem] text-muted-foreground">{labels.hint}</span> : null}
+          {labels.hint ? <span className="truncate text-[0.75rem] text-muted-foreground">{labels.hint}</span> : null}
         </span>
-        {labels.preview?.length && !open ? (
-          <span className="ml-auto hidden max-w-[40%] truncate text-[0.75rem] text-muted-foreground md:block">
-            {labels.preview.join(", ")}
-            {count > labels.preview.length ? ` +${count - labels.preview.length}` : ""}
-          </span>
-        ) : null}
-        <span aria-hidden="true" className={cn("text-muted-foreground transition-transform group-open:rotate-90", !(labels.preview?.length && !open) && "ml-auto")}>
-          ›
+        <span className="hidden min-w-0 truncate text-[0.75rem] text-muted-foreground md:block">
+          {labels.preview?.length && !open ? (
+            <>
+              {labels.preview.join(", ")}
+              {count > labels.preview.length ? ` +${count - labels.preview.length}` : ""}
+            </>
+          ) : null}
+        </span>
+        <StatusPill tone={count > 0 ? look.tone : "muted"} className="justify-self-end">
+          {labels.count}
+        </StatusPill>
+        <span aria-hidden="true" className="grid size-6 place-items-center rounded-md text-muted-foreground transition-transform group-open:rotate-90">
+          <NavIcon icon="chevron-right" className="size-4" />
         </span>
       </summary>
-      <div className="px-5 pb-3">
+      <div className="bg-[var(--bo-row-hover)] px-5 pt-1 pb-3 md:pl-16">
         {rows.length === 0 ? (
-          <p className="text-[0.8125rem] text-muted-foreground">{labels.empty}</p>
+          <p className="py-2 text-[0.8125rem] text-muted-foreground">{labels.empty}</p>
         ) : (
           <ul className="grid">
             {rows.map((row) => {
               const key = `${row.personId}:${row.refId}`;
               const st = state[key];
               return (
-                <li key={key} className="grid grid-cols-[minmax(0,14rem)_1fr_auto] items-center gap-3 border-t border-border py-1.5 text-[0.8125rem]" data-ref-id={row.refId}>
+                <li key={key} className="grid grid-cols-[minmax(0,13rem)_1fr_auto] items-center gap-3 border-b border-border py-2 text-[0.8125rem] last:border-b-0" data-ref-id={row.refId}>
                   {row.href ? (
-                    <Link href={row.href} className="truncate font-medium hover:underline" aria-label={`${labels.openPerson}: ${row.name}`}>
+                    <Link href={row.href} className="truncate font-semibold hover:underline" aria-label={`${labels.openPerson}: ${row.name}`}>
                       {row.name}
                     </Link>
                   ) : (
-                    <span className="truncate font-medium">{row.name}</span>
+                    <span className="truncate font-semibold">{row.name}</span>
                   )}
                   <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
                     <span className="truncate">{row.text}</span>
-                    {row.flag ? <span className="shrink-0 rounded-full bg-[var(--status-bad-soft)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--status-bad)]">{row.flag}</span> : null}
+                    {row.flag ? (
+                      <StatusPill tone="bad" className="shrink-0">
+                        {row.flag}
+                      </StatusPill>
+                    ) : null}
                   </span>
                   {canCreateTask && row.personId ? (
                     st?.kind === "done" ? (
@@ -146,9 +172,12 @@ export function ActionCard({
                           disabled={st?.kind === "busy"}
                           onClick={() => void create(row)}
                           data-testid="create-task"
-                          className="grid size-7 place-items-center rounded-md border border-border text-muted-foreground hover:border-[#c9973a] hover:text-foreground disabled:opacity-50"
+                          className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2 text-[0.75rem] font-medium text-muted-foreground shadow-[var(--bo-shadow)] hover:border-[var(--bo-gold)] hover:text-foreground disabled:opacity-50"
                         >
-                          +
+                          <span aria-hidden="true">+</span>
+                          <span className="hidden sm:inline" aria-hidden="true">
+                            {labels.createTask}
+                          </span>
                         </button>
                       </span>
                     )
@@ -160,18 +189,20 @@ export function ActionCard({
             })}
           </ul>
         )}
-        <div className="flex flex-wrap gap-4 pt-1.5 text-[0.75rem] font-medium">
-          {listHref && count > rows.length ? (
-            <Link href={listHref} className="text-muted-foreground hover:text-foreground">
-              {labels.openList} →
-            </Link>
-          ) : null}
-          {linkHref && labels.link ? (
-            <Link href={linkHref} className="text-muted-foreground hover:text-foreground" data-testid="action-card-link">
-              {labels.link} →
-            </Link>
-          ) : null}
-        </div>
+        {(listHref && count > rows.length) || (linkHref && labels.link) ? (
+          <div className="flex flex-wrap gap-4 pt-2.5 text-[0.75rem] font-semibold">
+            {listHref && count > rows.length ? (
+              <Link href={listHref} className="text-[var(--status-gold)] hover:underline">
+                {labels.openList} →
+              </Link>
+            ) : null}
+            {linkHref && labels.link ? (
+              <Link href={linkHref} className="text-[var(--status-gold)] hover:underline" data-testid="action-card-link">
+                {labels.link} →
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </details>
   );

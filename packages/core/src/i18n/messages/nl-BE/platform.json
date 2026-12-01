@@ -72,7 +72,9 @@
       "go_live_incomplete": "De go-live-checklist is niet volledig. Imports en live gebruik blijven geblokkeerd.",
       "open_go_live": "Open de go-live-checklist",
       "more": "Meer",
-      "website": "Naar de website"
+      "website": "Naar de website",
+      "search_label": "Klanten zoeken",
+      "search_placeholder": "Zoek een klant…"
     },
     "permissions": {
       "settings_write": "Instellingen van het platform en de modules wijzigen",
@@ -183,6 +185,8 @@
       "reports": "Maandrapporten",
       "my_support": "Mijn gemelde problemen",
       "with_badge": "{label} ({count})",
+      "group_business": "Klanten & verkoop",
+      "group_growth": "Groei",
       "section_daily": "Dagelijks",
       "section_account": "Account",
       "section_booking": "Boekingen",

@@ -7,6 +7,7 @@
  * language, so a section saved from a starter keeps its other languages. Pure.
  */
 import { LOCALES, URL_SEGMENT, type Locale } from "../i18n/locales";
+import type { LocalizedText } from "../i18n";
 import { newBlockId, type Block, type BlockDocument } from "./blocks";
 
 export const STARTER_KEYS = ["blank", "monthly", "event", "offer"] as const;
@@ -74,6 +75,31 @@ const STARTERS: Record<Exclude<StarterKey, "blank">, (l: Locale, id: (n: number)
     { id: id(3), type: "button", label: COPY.offer.button[l], href: home(l), style: "primary" },
   ],
 };
+
+/**
+ * The inbox line of a starter (subject and preview text per language): without it every language
+ * of a new newsletter read "incomplete" before anyone typed a word. Blank has none.
+ */
+const INBOX: Record<Exclude<StarterKey, "blank">, { subject: Copy; preheader: Copy }> = {
+  monthly: {
+    subject: { "nl-BE": "Deze maand bij BEAM", "fr-BE": "Ce mois-ci chez BEAM", en: "This month at BEAM" },
+    preheader: { "nl-BE": "Wat er de komende weken op het programma staat", "fr-BE": "Le programme des semaines à venir", en: "What is coming up in the weeks ahead" },
+  },
+  event: {
+    subject: { "nl-BE": "Een uitnodiging van BEAM", "fr-BE": "Une invitation de BEAM", en: "An invitation from BEAM" },
+    preheader: { "nl-BE": "De plaatsen zijn beperkt", "fr-BE": "Les places sont limitées", en: "Places are limited" },
+  },
+  offer: {
+    subject: { "nl-BE": "Iets kleins voor jou", "fr-BE": "Une petite attention pour vous", en: "A little something for you" },
+    preheader: { "nl-BE": "Een klein bedankje van ons", "fr-BE": "Un petit merci de notre part", en: "A small thank-you from us" },
+  },
+};
+
+/** The subject and preview text a starter begins with, per language; empty for Blank. */
+export function starterInbox(key: StarterKey): { subject: LocalizedText; preheader: LocalizedText } {
+  if (key === "blank") return { subject: {}, preheader: {} };
+  return { subject: { ...INBOX[key].subject }, preheader: { ...INBOX[key].preheader } };
+}
 
 /** A new document from a starter, with fresh block ids; Blank is the empty document. */
 export function starterDocument(key: StarterKey): BlockDocument {

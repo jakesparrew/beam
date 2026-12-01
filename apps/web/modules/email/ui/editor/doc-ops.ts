@@ -298,8 +298,8 @@ export type EditorAction =
   | { type: "blocks"; blocks: readonly Block[]; tag?: string; select?: string | null; focus?: boolean; now: number }
   /** The email's theme (only what differs from BEAM's look; undefined when nothing does). It belongs to the whole document, not to a language. */
   | { type: "theme"; theme: Partial<EmailTheme> | undefined; tag?: string; now: number }
-  /** Whole languages at once (a starter fills every language): one undo step. */
-  | { type: "locales"; locales: BlockDocument["locales"]; now: number }
+  /** Whole languages at once (a starter fills every language): one undo step. `inbox` fills only an empty subject or preview text. */
+  | { type: "locales"; locales: BlockDocument["locales"]; inbox?: { subject: LocalizedText; preheader: LocalizedText }; now: number }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "locale"; locale: Locale }
@@ -330,7 +330,18 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return { ...state, history: pushHistory(history, next, { tag: action.tag ?? "theme", now: action.now }) };
     }
     case "locales": {
-      const next = { ...present, document: { ...present.document, locales: { ...present.document.locales, ...action.locales } }, locale };
+      const fill = (have: LocalizedText, add: LocalizedText | undefined): LocalizedText => {
+        const out: LocalizedText = { ...have };
+        for (const [l, v] of Object.entries(add ?? {}) as [Locale, string][]) if (!out[l]?.trim()) out[l] = v;
+        return out;
+      };
+      const next = {
+        ...present,
+        subject: fill(present.subject, action.inbox?.subject),
+        preheader: fill(present.preheader, action.inbox?.preheader),
+        document: { ...present.document, locales: { ...present.document.locales, ...action.locales } },
+        locale,
+      };
       return { ...state, history: pushHistory(history, next, { now: action.now }), selectedId: null, focusId: null };
     }
     case "undo": {

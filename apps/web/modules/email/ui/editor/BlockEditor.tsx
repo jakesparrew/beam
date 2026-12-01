@@ -1,4 +1,5 @@
 "use client";
+import type { Route } from "next";
 /**
  * The full-screen email builder of `/admin/templates/[id]` and of a campaign's Content step
  * (email spec section 5; owner's review: "fully buildable like Mailchimp, with input from the
@@ -54,7 +55,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@beam/ui";
-import { compactTheme, resolveTheme, starterDocument, walkBlocks, type Block, type BlockDocument, type LocaleCompleteness } from "@beam/core/email";
+import { compactTheme, resolveTheme, starterDocument, starterInbox, walkBlocks, type Block, type BlockDocument, type LocaleCompleteness } from "@beam/core/email";
 import { LOCALES, type Locale, type LocalizedText } from "@beam/core/i18n";
 import {
   deleteEmailSection,
@@ -422,7 +423,7 @@ export function BlockEditor(props: BlockEditorProps) {
 
   async function goNext(href: string) {
     if (dirty && !(await save())) return;
-    router.push(href);
+    router.push(href as Route);
   }
 
   async function commitName() {
@@ -477,7 +478,7 @@ export function BlockEditor(props: BlockEditorProps) {
   // an empty language offers the blocks of the others.
   const emptySlot = LOCALES.every((l) => !doc.locales[l]?.length) ? (
     <div className="grid w-full gap-2 pt-2 text-left">
-      <StarterGallery labels={labels} disabled={disabled} onPick={(key) => dispatch({ type: "locales", locales: starterDocument(key).locales, now: clock() })} />
+      <StarterGallery labels={labels} disabled={disabled} onPick={(key) => dispatch({ type: "locales", locales: starterDocument(key).locales, inbox: starterInbox(key), now: clock() })} />
       <p className="text-xs">{lab(labels, "starters_fill")}</p>
     </div>
   ) : (

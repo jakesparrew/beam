@@ -80,6 +80,7 @@ describe("email schema", () => {
       "email_ai_drafts",
       "email_events",
       "email_messages",
+      "email_sections",
       "email_template_versions",
       "email_templates",
     ]);

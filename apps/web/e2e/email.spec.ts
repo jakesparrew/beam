@@ -19,6 +19,9 @@ import { latestEmail } from "./support/sink";
  * Part 3 (email-P7): the report of that campaign shows its two sent messages; a signed fake Resend
  * `email.bounced` (Permanent) webhook for one of them shows as bounced on the person page's email
  * history, and the address becomes unreachable for the newsletter.
+ * The builder's starting points and saved sections: a new newsletter starts from the Offer
+ * layout in every language; its heading is saved as a section and placed again from the
+ * Sections tab (sections named `E2E section *` are removed before and after).
  * Selectors use test ids, data attributes and ids, never copy. Templates this spec creates (slug
  * `e2e-newsletter-*`), their campaigns and the spec's segments (`E2E campaign segment *`) are
  * removed before and after.
@@ -42,6 +45,7 @@ async function resetTemplates(): Promise<void> {
   await e2eRewrite([sql`delete from email_messages where template_version_id in (select id from email_template_versions where template_id in (${owned}))`]);
   await e2eRows(sql`delete from email_template_versions where template_id in (${owned})`);
   await e2eRows(sql`delete from email_templates where slug like 'e2e-newsletter-%'`);
+  await e2eRows(sql`delete from email_sections where name like 'E2E section %'`);
 }
 
 /** Waits for the Server Action POST a click starts (never on a bare alert, CONVENTIONS 11). */
@@ -132,6 +136,34 @@ test("marketing builds a newsletter with a dynamic block, previews it as lead an
     sql`select count(*)::int as variants from email_templates t join email_template_versions v on v.id = t.current_version_id, jsonb_object_keys(v.html_by_locale -> 'nl-BE') where t.id = ${templateId}`,
   );
   expect(compiled!.variants).toBe(2);
+});
+
+test("a newsletter from a starting point fills every language; a block saved as a section is placed again", async ({ page }) => {
+  const section = `E2E section ${RUN}`;
+  await signInStaff(page, "marketing", { returnTo: "/admin/templates?kind=marketing" });
+  await page.goto("/admin/templates?kind=marketing");
+  await page.locator("#new-template-name").fill(`${NAME} starter`);
+  await page.locator("#new-template-name").press("Enter");
+  await page.waitForURL(/\/admin\/templates\/[0-9a-f-]{36}$/);
+  const canvas = page.getByTestId("email-canvas");
+  const rows = canvas.locator("[data-block-id]");
+
+  // The empty email offers the layouts; Offer fills Dutch, French and English at once.
+  await canvas.getByTestId("starter-gallery").locator('[data-starter="offer"]').click();
+  await expect(rows).toHaveCount(4);
+  await page.locator('[data-locale="fr-BE"]').click();
+  await expect(rows).toHaveCount(4);
+
+  // The heading is saved as a section and placed again from the Sections tab, with new ids.
+  await canvas.getByTestId("canvas-block-heading").click();
+  await page.getByTestId("block-toolbar").locator('[data-tool="save_section"]').click();
+  await page.getByTestId("section-name").fill(section);
+  await clickAndWait(page, () => page.getByTestId("section-save").click());
+  await page.getByTestId("panel-back").click();
+  await page.getByTestId("section-library").getByTestId("section-row").filter({ hasText: section }).click();
+  await expect(canvas.getByTestId("canvas-block-heading")).toHaveCount(2);
+  const ids = await canvas.getByTestId("canvas-block-heading").evaluateAll((els) => els.map((el) => el.getAttribute("data-block-id")));
+  expect(new Set(ids).size).toBe(2);
 });
 
 /** A person with a newsletter grant (the campaign's audience). */

@@ -27,6 +27,7 @@ import {
   draftCopyOf,
   draftIsCurrent,
   emptyDocument,
+  starterDocument,
   fromDomainOf,
   MARKETING_SLUG_PATTERN,
   nextVersionNumber,
@@ -212,7 +213,7 @@ export async function createTemplateRecord(ctx: Ctx, input: CreateTemplateInput)
     .returning({ id: emailTemplates.id });
   const [draft] = await tx
     .insert(emailTemplateVersions)
-    .values({ templateId: template!.id, version: 1, subject: {}, preheader: {}, document: emptyDocument(), copy: null, reactComponent: null, locales: [], createdByUserId })
+    .values({ templateId: template!.id, version: 1, subject: {}, preheader: {}, document: input.starter ? starterDocument(input.starter) : emptyDocument(), copy: null, reactComponent: null, locales: [], createdByUserId })
     .returning({ id: emailTemplateVersions.id });
   await ctx.audit({ action: "email.template_create", entityType: "email_template", entityId: template!.id, newValue: { slug, name: input.name, kind: "marketing", purpose: input.purpose } });
   return { templateId: template!.id, draftVersionId: draft!.id };

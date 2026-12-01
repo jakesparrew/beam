@@ -355,6 +355,34 @@ describe("saved sections", () => {
   });
 });
 
+describe("starters in the empty email", () => {
+  it("offer the three layouts; one fills every language in one undo step", async () => {
+    const t = open();
+    const gallery = within(t.canvas.getByTestId("starter-gallery"));
+    expect(gallery.getAllByRole("button").map((b) => b.getAttribute("data-starter"))).toEqual(["monthly", "event", "offer"]);
+    fireEvent.click(gallery.getByText("starter_monthly"));
+    expect(t.types()).toEqual(["heading", "text", "upcoming", "product", "button"]);
+    expect(t.canvas.queryByTestId("starter-gallery")).toBeNull();
+    // Every language got its own copy, with the same block ids.
+    fireEvent.click(screen.getByTestId("save-draft"));
+    await waitFor(() => expect(actions.saveTemplateDraft).toHaveBeenCalled());
+    const saved = (actions.saveTemplateDraft.mock.calls.at(-1)![0] as { document: BlockDocument }).document;
+    expect(Object.keys(saved.locales).sort()).toEqual(["en", "fr-BE", "nl-BE"]);
+    expect(saved.locales.en!.map((b) => b.id)).toEqual(saved.locales["nl-BE"]!.map((b) => b.id));
+    expect(saved.locales["fr-BE"]![0]).toMatchObject({ type: "heading", text: "Ce mois-ci chez BEAM" });
+    key(window, { key: "z", ctrlKey: true });
+    expect(t.types()).toEqual([]);
+    expect(t.canvas.getByTestId("starter-gallery")).toBeTruthy();
+  });
+
+  it("are not offered when another language already has blocks: that language's blocks are", () => {
+    const document: BlockDocument = { schemaVersion: 1, locales: { en: [{ id: "aaaaaaaaaa", type: "heading", level: 1, text: "Hello" }] } };
+    const t = open([], { initial: { subject: {}, preheader: {}, document, draftUpdatedAt: "2027-01-01T09:00:00.000Z", completeness: [], hasDraft: true, hasCurrent: false } });
+    expect(t.canvas.queryByTestId("starter-gallery")).toBeNull();
+    expect(t.canvas.getByTestId("copy-from-en")).toBeTruthy();
+  });
+});
+
 describe("the full-screen builder", () => {
   it("covers the page, closes with Escape or the arrow and opens again with the draft as it was", async () => {
     const t = open();

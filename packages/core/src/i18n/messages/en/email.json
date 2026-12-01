@@ -394,7 +394,17 @@
       "section_saved": "\"{name}\" is saved. It is in the Sections tab for every email.",
       "save_section": "Save as section",
       "save_section_help": "The block is saved with its text in every language of this email, for the whole team to use in any email.",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "starters_title": "Start from",
+      "starter_blank": "Blank",
+      "starter_blank_help": "An empty email to build yourself.",
+      "starter_monthly": "Monthly newsletter",
+      "starter_monthly_help": "A heading, a short intro, the next events, a product and a button.",
+      "starter_event": "Event announcement",
+      "starter_event_help": "An image, a heading, the event's card and a few words.",
+      "starter_offer": "Offer",
+      "starter_offer_help": "A heading, a line of text, a promotion code and a button.",
+      "starters_fill": "A layout fills every language of the email; you can undo it."
     },
     "preview": {
       "title": "Template preview",

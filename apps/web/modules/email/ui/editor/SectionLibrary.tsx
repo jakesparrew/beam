@@ -35,6 +35,16 @@ export function SectionLibrary({ sections, failed, onRetry, locale, localeNames,
   const [deleting, setDeleting] = useState<EmailSection | null>(null);
   const [busy, setBusy] = useState(false);
 
+  async function remove() {
+    if (!deleting) return;
+    setBusy(true);
+    try {
+      if (await onDelete(deleting.id)) setDeleting(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function commitRename() {
     if (!renaming) return;
     const name = renaming.name.trim();
@@ -172,15 +182,7 @@ export function SectionLibrary({ sections, failed, onRetry, locale, localeNames,
               variant="destructive"
               disabled={busy}
               data-testid="section-delete-confirm"
-              onClick={async () => {
-                if (!deleting) return;
-                setBusy(true);
-                try {
-                  if (await onDelete(deleting.id)) setDeleting(null);
-                } finally {
-                  setBusy(false);
-                }
-              }}
+              onClick={() => void remove()}
             >
               {lab(labels, "section_delete")}
             </Button>

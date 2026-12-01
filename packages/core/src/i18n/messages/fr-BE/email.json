@@ -394,7 +394,17 @@
       "section_saved": "« {name} » est enregistrée. Vous la trouvez dans l'onglet Sections, dans chaque e-mail.",
       "save_section": "Enregistrer comme section",
       "save_section_help": "Le bloc est enregistré avec son texte dans chaque langue de cet e-mail, pour que toute l'équipe puisse l'utiliser dans n'importe quel e-mail.",
-      "cancel": "Annuler"
+      "cancel": "Annuler",
+      "starters_title": "Partir de",
+      "starter_blank": "Vide",
+      "starter_blank_help": "Un e-mail vide à construire vous-même.",
+      "starter_monthly": "Newsletter mensuelle",
+      "starter_monthly_help": "Un titre, une courte introduction, les prochains événements, un produit et un bouton.",
+      "starter_event": "Annonce d'un événement",
+      "starter_event_help": "Une image, un titre, la carte de l'événement et quelques mots.",
+      "starter_offer": "Offre",
+      "starter_offer_help": "Un titre, une ligne de texte, un code promo et un bouton.",
+      "starters_fill": "Une mise en page remplit toutes les langues de l'e-mail ; vous pouvez l'annuler."
     },
     "preview": {
       "title": "Aperçu du modèle",

@@ -394,7 +394,17 @@
       "section_saved": "\"{name}\" is bewaard. Je vindt het in het tabblad Secties, in elke e-mail.",
       "save_section": "Bewaren als sectie",
       "save_section_help": "Het blok wordt bewaard met zijn tekst in elke taal van deze e-mail, zodat het hele team het in elke e-mail kan gebruiken.",
-      "cancel": "Annuleren"
+      "cancel": "Annuleren",
+      "starters_title": "Beginnen met",
+      "starter_blank": "Leeg",
+      "starter_blank_help": "Een lege e-mail om zelf op te bouwen.",
+      "starter_monthly": "Maandelijkse nieuwsbrief",
+      "starter_monthly_help": "Een titel, een korte inleiding, de volgende evenementen, een product en een knop.",
+      "starter_event": "Aankondiging van een evenement",
+      "starter_event_help": "Een afbeelding, een titel, de kaart van het evenement en een paar woorden.",
+      "starter_offer": "Aanbieding",
+      "starter_offer_help": "Een titel, een regel tekst, een kortingscode en een knop.",
+      "starters_fill": "Een opmaak vult elke taal van de e-mail; je kunt dit ongedaan maken."
     },
     "preview": {
       "title": "Voorbeeld van sjabloon",

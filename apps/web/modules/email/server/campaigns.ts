@@ -135,7 +135,7 @@ export async function createCampaignRecord(ctx: Ctx, input: CreateCampaignInput)
     if (t.purpose !== input.purpose) throw new ValidationError("purpose_mismatch", { purpose: "purpose_mismatch" });
   } else {
     const slug = await campaignTemplateSlug(tx, input.name, ctx.now);
-    ({ templateId } = await createTemplateRecord(ctx, { name: input.name, kind: "marketing", purpose: input.purpose, slug }));
+    ({ templateId } = await createTemplateRecord(ctx, { name: input.name, kind: "marketing", purpose: input.purpose, slug, ...(input.starter ? { starter: input.starter } : {}) }));
   }
   const [row] = await tx
     .insert(campaigns)

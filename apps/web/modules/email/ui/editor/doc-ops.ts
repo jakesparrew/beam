@@ -12,7 +12,7 @@
  * the same tag, typing in one field, fold into one step) and the editor's state: the history of
  * the whole draft, the open language, the selected block. Nothing here touches the DOM or React.
  */
-import { BLOCK_TYPES, newBlockId, type Block, type BlockDocument, type BlockType, type EmailTheme, type LeafBlock } from "@beam/core/email";
+import { BLOCK_TYPES, newBlockId, PLACEHOLDER_ID, type Block, type BlockDocument, type BlockType, type EmailTheme, type LeafBlock } from "@beam/core/email";
 import { LOCALES, type Locale, type LocalizedText } from "@beam/core/i18n";
 
 export const ROOT = "root";
@@ -20,8 +20,8 @@ export type ListKey = string;
 export type ListKind = "root" | "columns" | "dynamic";
 export type Place = { list: ListKey; index: number };
 
-/** The placeholder id of a new image, product, event or webinar block ("nothing chosen yet"). */
-export const PLACEHOLDER_ID = "00000000-0000-4000-8000-000000000000";
+/** The placeholder id of a new image, product, event, webinar or promotion block ("nothing chosen yet"); the starters use it too. */
+export { PLACEHOLDER_ID };
 
 /**
  * The button text a new product, event or webinar card starts with, in the language of the tab it
@@ -298,6 +298,8 @@ export type EditorAction =
   | { type: "blocks"; blocks: readonly Block[]; tag?: string; select?: string | null; focus?: boolean; now: number }
   /** The email's theme (only what differs from BEAM's look; undefined when nothing does). It belongs to the whole document, not to a language. */
   | { type: "theme"; theme: Partial<EmailTheme> | undefined; tag?: string; now: number }
+  /** Whole languages at once (a starter fills every language): one undo step. */
+  | { type: "locales"; locales: BlockDocument["locales"]; now: number }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "locale"; locale: Locale }
@@ -326,6 +328,10 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       const { theme: _previous, ...rest } = present.document;
       const next = { ...present, document: action.theme ? { ...rest, theme: action.theme } : rest, locale };
       return { ...state, history: pushHistory(history, next, { tag: action.tag ?? "theme", now: action.now }) };
+    }
+    case "locales": {
+      const next = { ...present, document: { ...present.document, locales: { ...present.document.locales, ...action.locales } }, locale };
+      return { ...state, history: pushHistory(history, next, { now: action.now }), selectedId: null, focusId: null };
     }
     case "undo": {
       const next = undoHistory(history);

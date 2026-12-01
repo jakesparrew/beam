@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDb, makeUser } from "@beam/db/testing";
 import type { DbHandle } from "@beam/db";
-import { auditLog, emailTemplates } from "@beam/db/schema";
+import { auditLog, campaigns, emailTemplates } from "@beam/db/schema";
 import { newBlockId, SaveTemplateDraftInput, type BlockDocument } from "@beam/core/email";
 import { LOCALES, type Locale } from "@beam/core/i18n";
 import { eq } from "@/lib/ctx";
@@ -15,6 +15,7 @@ import { makeCtx, resetRuntime, staffActor } from "@/lib/testing";
 const { completeCompany } = await import("./email-p3.fixtures");
 const { getEditorFrame, getPreview, getTemplate } = await import("./queries");
 const tpl = await import("./server/templates");
+const { createCampaignRecord } = await import("./server/campaigns");
 
 let h: DbHandle;
 let userId: string;
@@ -51,6 +52,20 @@ describe("the builder's top bar", () => {
     const { templateId } = await tpl.createTemplateRecord(staff(), { name: "Builder archived", kind: "marketing", purpose: "newsletter" });
     await tpl.archiveTemplateRecord(staff(), { templateId });
     await expect(tpl.renameTemplateRecord(staff(), { templateId, name: "Anders" })).rejects.toMatchObject({ code: "validation", message: "template_archived" });
+  });
+});
+
+describe("starting points", () => {
+  it("a new template or campaign can start from a starter, in every language; without one it is blank", async () => {
+    const { templateId } = await tpl.createTemplateRecord(staff(), { name: "Builder starter", kind: "marketing", purpose: "newsletter", starter: "offer" });
+    const doc = (await getTemplate(h.db, templateId))!.editing!.document!;
+    for (const l of LOCALES) expect(doc.locales[l]!.map((b) => b.type)).toEqual(["heading", "text", "promotion", "button"]);
+    const blank = await tpl.createTemplateRecord(staff(), { name: "Builder blank", kind: "marketing", purpose: "newsletter" });
+    expect((await getTemplate(h.db, blank.templateId))!.editing!.document).toEqual({ schemaVersion: 1, locales: {} });
+
+    const { campaignId } = await createCampaignRecord(staff(), { name: "Builder starter campaign", purpose: "newsletter", starter: "event" });
+    const [campaign] = await h.db.select().from(campaigns).where(eq(campaigns.id, campaignId));
+    expect((await getTemplate(h.db, campaign!.templateId!))!.editing!.document!.locales["fr-BE"]!.map((b) => b.type)).toEqual(["image", "heading", "event", "text"]);
   });
 });
 

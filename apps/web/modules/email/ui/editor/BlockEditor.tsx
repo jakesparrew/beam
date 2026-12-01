@@ -54,7 +54,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@beam/ui";
-import { compactTheme, resolveTheme, walkBlocks, type Block, type BlockDocument, type LocaleCompleteness } from "@beam/core/email";
+import { compactTheme, resolveTheme, starterDocument, walkBlocks, type Block, type BlockDocument, type LocaleCompleteness } from "@beam/core/email";
 import { LOCALES, type Locale, type LocalizedText } from "@beam/core/i18n";
 import {
   deleteEmailSection,
@@ -79,6 +79,7 @@ import { cloneWithNewIds, editorReducer, editorState, findBlock, insertBlock, ne
 import { Icon, type IconName } from "./icons";
 import { PreviewFrame, type PreviewData } from "./PreviewFrame";
 import { SectionLibrary } from "./SectionLibrary";
+import { StarterGallery } from "./StarterGallery";
 import { cardKey, lab, upcomingKey, type ContentCards, type ContentItem, type DragPayload, type EditorLabels, type EmailSection, type UpcomingLists } from "./shared";
 import { ThemePanel } from "./StylePanel";
 import { TestSendDialog } from "./TestSendDialog";
@@ -342,15 +343,13 @@ export function BlockEditor(props: BlockEditorProps) {
         .catch(() => settle(null));
     });
   }, [blocks, locale]);
-  const loadSections = useCallback(() => {
-    setSectionsFailed(false);
+  // Read when the Sections tab first opens, and again after "Try again" clears the failure.
+  useEffect(() => {
+    if (tab !== "sections" || sections !== null || sectionsFailed) return;
     listEmailSections({})
       .then((result) => (result.ok ? setSections(result.data) : setSectionsFailed(true)))
       .catch(() => setSectionsFailed(true));
-  }, []);
-  useEffect(() => {
-    if (tab === "sections" && sections === null && !sectionsFailed) loadSections();
-  }, [tab, sections, sectionsFailed, loadSections]);
+  }, [tab, sections, sectionsFailed]);
 
   async function saveSection() {
     if (!saveTarget) return;
@@ -473,6 +472,17 @@ export function BlockEditor(props: BlockEditorProps) {
       ))}
     </div>
   ) : null;
+
+  // A new email, empty in every language: the starters (they fill every language at once). Else
+  // an empty language offers the blocks of the others.
+  const emptySlot = LOCALES.every((l) => !doc.locales[l]?.length) ? (
+    <div className="grid w-full gap-2 pt-2 text-left">
+      <StarterGallery labels={labels} disabled={disabled} onPick={(key) => dispatch({ type: "locales", locales: starterDocument(key).locales, now: clock() })} />
+      <p className="text-xs">{lab(labels, "starters_fill")}</p>
+    </div>
+  ) : (
+    copySlot
+  );
 
   return (
     <div className={cn("admin-theme fixed inset-0 z-50 grid grid-rows-[3.5rem_auto_minmax(0,1fr)] font-sans text-foreground", WORKSPACE)} data-testid="block-editor" ref={rootRef}>
@@ -692,7 +702,7 @@ export function BlockEditor(props: BlockEditorProps) {
             width={canvasWidth}
             paper={paper}
             footerHtml={props.frame?.footerHtml[locale] ?? null}
-            emptySlot={copySlot}
+            emptySlot={emptySlot}
             onSaveSection={(block) => setSaveTarget({ block, name: lab(labels, `type_${block.type}`) })}
           />
         </div>
@@ -758,7 +768,7 @@ export function BlockEditor(props: BlockEditorProps) {
                 <SectionLibrary
                   sections={sections}
                   failed={sectionsFailed}
-                  onRetry={loadSections}
+                  onRetry={() => setSectionsFailed(false)}
                   locale={locale}
                   localeNames={props.localeNames}
                   labels={labels}

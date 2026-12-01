@@ -24,22 +24,23 @@ import { ForbiddenError, NotImplementedError } from "@beam/core/errors";
 import {
   assertDraftVersion,
   completenessIssues,
+  CreateTemplateInput,
   draftCopyOf,
   draftIsCurrent,
   emptyDocument,
   fromDomainOf,
   MARKETING_SLUG_PATTERN,
   nextVersionNumber,
+  SendTestEmailInput,
   templateCompleteness,
   validateDocument,
   walkBlocks,
   type BlockDocument,
-  type CreateTemplateInput,
   type DuplicateTemplateInput,
   type LocaleCompleteness,
   type MarketingPurpose,
+  type SamplePersona,
   type SaveTemplateDraftInput,
-  type SendTestEmailInput,
 } from "@beam/core/email";
 import { LOCALES, lookupMessage, MESSAGES, type Locale, type LocalizedText } from "@beam/core/i18n";
 import { footerProblems } from "@beam/email";
@@ -48,7 +49,7 @@ import { actorHasPermission, and, ConflictError, desc, eq, inArray, NotFoundErro
 import { isTemplateInUse } from "@/modules/automation/api";
 import { loadSendSettings } from "./context";
 import { mergeFieldNames, mergeFieldProblems } from "./merge-fields";
-import { resolveCardsFor, templateFooter, webinarCardsFor, type PreviewWarning } from "./preview";
+import { buildPreview, resolveCardsFor, samplePersona, templateFooter, webinarCardsFor, type PreviewWarning } from "./preview";
 import { queueMessage, SEND_PRIORITY } from "./send";
 import { registryTemplate, type TemplateRow, type VersionRow } from "./templates-info";
 
@@ -291,6 +292,51 @@ export async function saveTemplateDraftRecord(ctx: Ctx, input: SaveTemplateDraft
 }
 
 // ---------------------------------------------------------------------------
+// Drafts written through platform's Claude connector (`api.ts`)
+// ---------------------------------------------------------------------------
+
+export type DraftPatch = { subject?: LocalizedText | undefined; preheader?: LocalizedText | undefined; document?: BlockDocument | undefined };
+
+/** What a connector save reports: the editor's completeness plus what publishing and the compiler would say. Nothing here blocks a draft. */
+export type DraftReport = SaveDraftResult & { templateId: string; unknownTokens: string[]; warnings: PreviewWarning[] };
+
+/**
+ * `saveTemplateDraftRecord` for a caller that sends only what changes: a locale named in
+ * `subject`, `preheader` or `document.locales` replaces that locale, every other locale keeps
+ * what the draft (or, before the first edit, the published version) says. System and code-backed
+ * templates are refused; a published version is never written (the save creates the draft).
+ */
+export async function patchTemplateDraftRecord(ctx: Ctx, input: { templateId: string } & DraftPatch): Promise<DraftReport> {
+  const tx = ctx.tx;
+  const template = await lockTemplate(tx, input.templateId);
+  const editing = (await draftVersionOf(tx, template.id)) ?? (await versionById(tx, template.currentVersionId));
+  if (!editing) throw new NotFoundError("version_not_found");
+  if (template.isSystem || editing.reactComponent) throw new ValidationError("system_template", { templateId: "system_template" });
+  const document: BlockDocument | undefined = input.document && { schemaVersion: 1, locales: { ...(editing.document ?? emptyDocument()).locales, ...input.document.locales } };
+  const saved = await saveTemplateDraftRecord(ctx, {
+    templateId: template.id,
+    draftUpdatedAt: editing.updatedAt,
+    subject: { ...editing.subject, ...input.subject },
+    preheader: { ...editing.preheader, ...input.preheader },
+    ...(document ? { document } : {}),
+  });
+  const draft = (await versionById(tx, saved.draftVersionId))!;
+  const warnings: PreviewWarning[] = [];
+  for (const locale of LOCALES) {
+    if (!draft.document?.locales[locale]?.length) continue;
+    warnings.push(...(await buildPreview(tx, { template, version: draft, locale, recipient: samplePersona("lead"), now: ctx.now })).warnings);
+  }
+  return { ...saved, templateId: template.id, unknownTokens: mergeFieldProblems(versionTexts(draft)), warnings };
+}
+
+/** A new marketing template whose draft holds the given content (`createTemplateRecord`, then the save above). */
+export async function createTemplateDraftRecord(ctx: Ctx, input: { name: string; purpose: MarketingPurpose } & DraftPatch): Promise<DraftReport> {
+  const { name, purpose, ...content } = input;
+  const { templateId } = await createTemplateRecord(ctx, CreateTemplateInput.parse({ name, kind: "marketing", purpose }));
+  return patchTemplateDraftRecord(ctx, { templateId, ...content });
+}
+
+// ---------------------------------------------------------------------------
 // publishTemplateVersion (rules 5, 10, 12, 13, 15b, 21, 22)
 // ---------------------------------------------------------------------------
 
@@ -335,6 +381,32 @@ async function compileForPublish(
   return { htmlByLocale, textByLocale, warnings };
 }
 
+export type PublishProblem = { code: "marketing_requires_blocks" | "template_incomplete" | "unknown_token" | "footer_incomplete"; fields: Record<string, string> };
+
+/**
+ * The first rule that keeps `draft` from being published, or null: the `validation` publish
+ * throws, also read by the campaign check (scheduling a campaign publishes its template's draft).
+ */
+export async function publishProblem(tx: DbOrTx, template: TemplateRow, draft: VersionRow): Promise<PublishProblem | null> {
+  if (template.kind === "marketing" && !draft.document) return { code: "marketing_requires_blocks", fields: { document: "required" } };
+
+  // Rule 10: every locale complete; the validation lists `locale:path` items.
+  const missing = completenessIssues(versionCompleteness(draft));
+  if (missing.length) return { code: "template_incomplete", fields: issuesToFields(missing, "missing") };
+
+  // Rule 13: tokens are EMAIL_TOKENS members or registered merge fields.
+  const unknown = mergeFieldProblems(versionTexts(draft));
+  if (unknown.length) return { code: "unknown_token", fields: issuesToFields(unknown.map((n) => `token:${n}`), "unknown_token") };
+
+  // Rule 5: the legal footer data of a marketing template, in every locale.
+  if (template.kind === "marketing" && template.purpose) {
+    const settings = await loadSendSettings(tx);
+    const problems = footerProblems({ company: settings.company, footerSettings: settings.footer, purpose: template.purpose, locales: LOCALES });
+    if (problems.length) return { code: "footer_incomplete", fields: issuesToFields(problems.map((p) => `footer:${p}`), "footer_incomplete") };
+  }
+  return null;
+}
+
 export async function publishTemplateRecord(ctx: Ctx, input: { templateId: string; draftUpdatedAt: Date }): Promise<PublishResult> {
   const tx = ctx.tx;
   const template = await lockTemplate(tx, input.templateId);
@@ -343,22 +415,8 @@ export async function publishTemplateRecord(ctx: Ctx, input: { templateId: strin
   if (!draft) throw new ValidationError("no_draft", { templateId: "no_draft" });
   if (!draftIsCurrent(draft, input.draftUpdatedAt)) throw new ConflictError("draft_changed");
   assertDraftVersion(draft);
-  if (template.kind === "marketing" && !draft.document) throw new ValidationError("marketing_requires_blocks", { document: "required" });
-
-  // Rule 10: every locale complete; the validation lists `locale:path` items.
-  const missing = completenessIssues(versionCompleteness(draft));
-  if (missing.length) throw new ValidationError("template_incomplete", issuesToFields(missing, "missing"));
-
-  // Rule 13: tokens are EMAIL_TOKENS members or registered merge fields.
-  const unknown = mergeFieldProblems(versionTexts(draft));
-  if (unknown.length) throw new ValidationError("unknown_token", issuesToFields(unknown.map((n) => `token:${n}`), "unknown_token"));
-
-  // Rule 5: the legal footer data of a marketing template, in every locale.
-  if (template.kind === "marketing" && template.purpose) {
-    const settings = await loadSendSettings(tx);
-    const problems = footerProblems({ company: settings.company, footerSettings: settings.footer, purpose: template.purpose, locales: LOCALES });
-    if (problems.length) throw new ValidationError("footer_incomplete", issuesToFields(problems.map((p) => `footer:${p}`), "footer_incomplete"));
-  }
+  const problem = await publishProblem(tx, template, draft);
+  if (problem) throw new ValidationError(problem.code, problem.fields);
 
   const warnings: PreviewWarning[] = [];
   let compiled: { htmlByLocale: Record<string, Record<string, string>> | null; textByLocale: Record<string, Record<string, string>> | null } = { htmlByLocale: null, textByLocale: null };
@@ -545,6 +603,31 @@ export async function sendTestEmailRecord(ctx: Ctx, input: SendTestEmailInput): 
     newValue: { templateId: template.id, versionId: version.id, use: input.use, locales: input.locales, recipients: recipients.length, as: "personId" in input.as ? "person" : input.as.sample },
   });
   return { messageIds };
+}
+
+/**
+ * A test send to the staff actor's own `users.email` and nowhere else (platform's Claude
+ * connector): the draft when there is one, else the published version, through
+ * `sendTestEmailRecord` and its limits. A named campaign must still be a draft.
+ */
+export async function sendTestToSelfRecord(
+  ctx: Ctx,
+  input: { templateId: string; locales: readonly Locale[]; sample: SamplePersona; campaignId?: string | undefined },
+): Promise<{ messages: number; use: "draft" | "current" }> {
+  const tx = ctx.tx;
+  const userId = staffUserId(ctx);
+  const [me] = userId ? await tx.select({ email: users.email }).from(users).where(eq(users.id, userId)) : [];
+  if (!me?.email) throw new ForbiddenError("forbidden: a staff address is required");
+  if (input.campaignId) {
+    const [c] = await tx.select({ status: campaigns.status }).from(campaigns).where(eq(campaigns.id, input.campaignId));
+    if (c && c.status !== "draft") throw new ValidationError("campaign_not_draft", { status: c.status });
+  }
+  const use = (await draftVersionOf(tx, input.templateId)) ? "draft" : "current";
+  const { messageIds } = await sendTestEmailRecord(
+    ctx,
+    SendTestEmailInput.parse({ templateId: input.templateId, use, locales: input.locales, to: [me.email], as: { sample: input.sample }, ...(input.campaignId ? { campaignId: input.campaignId } : {}) }),
+  );
+  return { messages: messageIds.length, use };
 }
 
 // ---------------------------------------------------------------------------

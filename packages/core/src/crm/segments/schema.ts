@@ -80,6 +80,17 @@ export const SegmentRuleSchema: z.ZodType<SegmentRule> = z.lazy(() =>
   z.union([GroupSchema, NotSchema, FieldSchema, TagSchema, ConsentSchema, InSegmentSchema, EventSchema]),
 ) as z.ZodType<SegmentRule>;
 
+/** The schema of a group and of each rule `type`: `validateSegmentRule` names the node and key that is wrong with them. */
+export const SEGMENT_RULE_SHAPES: Readonly<Record<string, z.ZodType>> = {
+  group: GroupSchema,
+  not: NotSchema,
+  field: FieldSchema,
+  tag: TagSchema,
+  consent: ConsentSchema,
+  in_segment: InSegmentSchema,
+  event: EventSchema,
+};
+
 /** `segments.definition` default: an empty `and` group (matches everyone). */
 export const EMPTY_SEGMENT_RULE: SegmentRule = { op: "and", rules: [] };
 

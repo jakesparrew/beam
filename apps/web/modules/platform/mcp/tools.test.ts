@@ -5,12 +5,12 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTestDb } from "@beam/db/testing";
 import type { DbHandle } from "@beam/db";
-import { persons, segments } from "@beam/db/schema";
+import { emailTemplateVersions, emailTemplates, persons, segmentMembers, segments } from "@beam/db/schema";
 
 process.env.APP_URL = "https://beam.test";
 vi.mock("next/server", () => ({ after: () => undefined }));
 
-const { eq, inArray, setAppDb } = await import("@/lib/ctx");
+const { eq, inArray, setAppDb, sql } = await import("@/lib/ctx");
 const { resetRuntime } = await import("@/lib/testing");
 const { bulkPersons, campaignRow, publishedTemplate, staff, staticSegment } = await import("@/modules/email/email-p6.fixtures");
 const { connect } = await import("../oauth/test-helpers");
@@ -25,6 +25,7 @@ const PERSON_KEY = /^(e-?mail|first_?name|last_?name|full_?name|phone(_?e164)?|a
 let h: DbHandle;
 let identity: NonNullable<Awaited<ReturnType<typeof resolveAccessToken>>>;
 let staffEmail: string;
+let accessToken: string;
 const seeded = { needles: [] as string[], segmentId: "", excludedId: "", campaignId: "", draftCampaignId: "", templateId: "" };
 
 beforeAll(async () => {
@@ -33,6 +34,7 @@ beforeAll(async () => {
   const c = await connect(h.db, ["email.write", "persons.read", "reports.read"]);
   identity = (await resolveAccessToken(h.db, c.accessToken))!;
   staffEmail = c.user.email;
+  accessToken = c.accessToken;
 
   const reachable = [...(await bulkPersons(h.db, 2, { tag: "zzsecretnl", locale: "nl-BE" })), ...(await bulkPersons(h.db, 1, { tag: "zzsecretfr", locale: "fr-BE" }))];
   const unreachable = await bulkPersons(h.db, 1, { tag: "zzsecretno", consent: false });
@@ -83,25 +85,71 @@ function expectNoPerson(name: string, data: unknown) {
   for (const needle of [...seeded.needles, identity.user.id, staffEmail]) expect(text.includes(needle), `${name} leaks ${needle}`).toBe(false);
 }
 
+/**
+ * Every tool that changes something. A tool joins this list by a decision, not by being written:
+ * it must stop at a draft a staff member finishes in BEAM (the owner's rule "prepare only").
+ */
+const WRITE_TOOLS = ["archive_segment", "create_campaign_draft", "create_newsletter_draft", "create_segment", "send_test_to_me", "update_campaign_draft", "update_newsletter_draft", "update_segment"];
+/** The one tool that makes a mail leave: to the signed-in staff member's own address. */
+const MAILS_SELF = "send_test_to_me";
+
 describe("the registry", () => {
-  it("every tool declares read or write, its permissions and a description; this set only reads", () => {
+  it("every tool declares read or write, its permissions and a description, and the hints say the same", () => {
     expect(new Set(TOOLS.map((t) => t.name)).size).toBe(TOOLS.length);
     for (const tool of TOOLS) {
       expect(tool.name, tool.name).toMatch(/^[A-Za-z0-9_.-]{1,64}$/);
       expect(["read", "write"], tool.name).toContain(tool.access);
       expect(Array.isArray(tool.permissions), tool.name).toBe(true);
+      expect(tool.description.length, tool.name).toBeGreaterThan(80);
       const listed = describeTool(tool);
       expect(listed.inputSchema, tool.name).toMatchObject({ type: "object" });
       expect(listed.annotations.readOnlyHint, tool.name).toBe(tool.access === "read");
-      expect(listed.annotations.destructiveHint, tool.name).toBe(tool.access === "write");
+      expect(listed.annotations.destructiveHint, tool.name).toBe(tool.destructive === true);
+      // A read is never destructive and never reaches outside BEAM.
+      if (tool.access === "read") expect([tool.destructive, tool.openWorld], tool.name).toEqual([undefined, undefined]);
     }
     for (const name of ["whoami", "list_segments", "get_segment", "list_campaigns", "get_campaign", "list_templates", "get_template", "describe_email_blocks"]) {
       expect(TOOLS.find((t) => t.name === name)?.access, name).toBe("read");
     }
   });
 
-  it("no tool is named for sending, scheduling or publishing", () => {
-    for (const tool of TOOLS) expect(tool.name, tool.name).not.toMatch(/send|schedule|publish|dispatch|deliver/i);
+  it("every tool that is not read-only is on the explicit list; only archiving is destructive, only the test mail leaves BEAM", () => {
+    expect(TOOLS.filter((t) => t.access !== "read").map((t) => t.name).sort()).toEqual(WRITE_TOOLS);
+    expect(TOOLS.filter((t) => t.destructive).map((t) => t.name)).toEqual(["archive_segment"]);
+    expect(TOOLS.filter((t) => t.openWorld).map((t) => t.name)).toEqual([MAILS_SELF]);
+  });
+
+  it("no tool is named for sending, scheduling, publishing or cancelling, and none takes a recipient or a send time", () => {
+    for (const tool of TOOLS) {
+      if (tool.name !== MAILS_SELF) expect(tool.name, tool.name).not.toMatch(/send|schedule|publish|dispatch|deliver|cancel|pause|resume|activate|delete|remove/i);
+      const properties = Object.keys((describeTool(tool).inputSchema as { properties?: Record<string, unknown> }).properties ?? {});
+      const forbidden = /^(to|cc|bcc|recipients?|e-?mail|address|personIds?|scheduledAt|sendAt|publish)$/i;
+      // `status` filters a list; on a write it would be a way to move a campaign or a template.
+      expect(properties.filter((p) => forbidden.test(p) || (tool.access === "write" && p === "status")), tool.name).toEqual([]);
+    }
+  });
+
+  it("the tool files import nothing from another module that sends, schedules, publishes or enrols", async () => {
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const { fileURLToPath } = await import("node:url");
+    const dir = fileURLToPath(new URL(".", import.meta.url));
+    const sources = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.includes("test"));
+    expect(sources).toEqual(expect.arrayContaining(["tools.ts", "audience.ts", "newsletter.ts", "campaign.ts", "automation.ts"]));
+    const imported = sources.flatMap((file) =>
+      [...readFileSync(`${dir}/${file}`, "utf8").matchAll(/import\s*\{([^}]*)\}\s*from\s*"@\/modules\/[a-z]+\/[^"]*"/g)].flatMap((m) => m[1]!.split(",").map((name) => name.trim().replace(/^type\s+/, ""))),
+    );
+    expect(imported).toEqual(expect.arrayContaining(["sendTestToSelf", "createCampaignDraft", "saveSegment"]));
+    // Everything a tool can reach in another module, by name. The test mail to oneself is the one sender.
+    expect(imported.filter((name) => name !== "sendTestToSelf" && /send|schedule|publish|cancel|pause|resume|stop|queue|dispatch|plan|enrol|refreshAudience|recipient/i.test(name))).toEqual([]);
+  });
+
+  it("a tool with `requires` needs those permissions on top of one of `permissions`", async () => {
+    const { mayUse } = await import("./registry");
+    const { staffActor } = await import("@/lib/testing");
+    const tool = TOOLS.find((t) => t.name === "create_segment")!;
+    expect(mayUse(staffActor({ permissions: ["persons.read", "email.write"] }), tool)).toBe(true);
+    expect(mayUse(staffActor({ permissions: ["persons.read"] }), tool)).toBe(false);
+    expect(mayUse(staffActor({ permissions: ["email.write"] }), tool)).toBe(false);
   });
 });
 
@@ -111,9 +159,72 @@ describe("the first tools", () => {
     expect(data).toMatchObject({
       name: "Test User",
       role: { key: "marketing" },
-      capabilities: { read_segments: true, read_campaigns: true, read_and_prepare_templates: true, may_publish_templates_in_beam: false, may_send_campaigns_in_beam: false },
+      capabilities: {
+        read_segments: true,
+        estimate_audiences: true,
+        build_segments: true,
+        read_campaigns: true,
+        read_and_prepare_templates: true,
+        prepare_campaign_drafts: true,
+        send_test_mail_to_self: true,
+        read_automations: true,
+        may_publish_templates_in_beam: false,
+        may_send_campaigns_in_beam: false,
+      },
     });
+    // The order of work names tools that exist, and the limits say what never happens.
+    const text = JSON.stringify([data.workflow, data.limits]);
+    for (const name of text.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []) expect(TOOLS.some((t) => t.name === name), `whoami names ${name}`).toBe(true);
+    expect(text).toMatch(/Nothing can be sent, scheduled, published or cancelled/);
     expectNoPerson("whoami", data);
+
+    // What it says matches the tools the role opens: persons.read alone estimates but does not build.
+    const viewer = (await resolveAccessToken(h.db, (await connect(h.db, ["persons.read"], "finance")).accessToken))!;
+    const seen = await callTool(h.db, viewer, "whoami", {}, { requestId: "req_viewer", ip: null });
+    expect((seen!.structuredContent as { capabilities: Record<string, boolean> }).capabilities).toMatchObject({ read_segments: true, estimate_audiences: true, build_segments: false, prepare_campaign_drafts: false });
+  });
+
+  it("the server's instructions name tools that exist and the hard limits", async () => {
+    const { handleMcp } = await import("./protocol");
+    const { setConnectorFlag } = await import("../oauth/test-helpers");
+    await setConnectorFlag(h.db, "on");
+    const res = await handleMcp(
+      new Request("https://beam.test/api/mcp", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {} } }),
+      }),
+    );
+    const { instructions } = ((await res.json()) as { result: { instructions: string } }).result;
+    for (const name of instructions.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []) expect(TOOLS.some((t) => t.name === name), `instructions name ${name}`).toBe(true);
+    for (const step of ["search_content", "estimate_audience", "create_newsletter_draft", "preview_newsletter", "send_test_to_me", "create_campaign_draft", "check_campaign"]) expect(instructions).toContain(step);
+    expect(instructions).toMatch(/nothing here can send, schedule, publish or cancel/i);
+    expect(instructions).toMatch(/own address/);
+  });
+
+  it("a dynamic segment of fewer than five members gives no count, in the list and on its own", async () => {
+    const few = await bulkPersons(h.db, 2, { tag: "zzsecretdyn" });
+    const [dynamic] = await h.db.insert(segments).values({ name: "A pair by rule", kind: "dynamic", lastCount: 2, lastCountedAt: new Date() }).returning({ id: segments.id });
+    await h.db.insert(segmentMembers).values(few.map((personId) => ({ segmentId: dynamic!.id, personId, source: "rule" as const })));
+    const listed = ((await run("list_segments")).segments as Record<string, unknown>[]).find((s) => s.id === dynamic!.id);
+    expect(listed).toMatchObject({ kind: "dynamic", memberCount: null, smallAudience: true });
+    const one = await run("get_segment", { segmentId: dynamic!.id, purpose: "newsletter" });
+    expect(one).toMatchObject({ memberCount: null, smallAudience: true, reachability: [{ purpose: "newsletter", total: null, reachable: null, smallAudience: true }] });
+    expect(JSON.stringify(one)).not.toMatch(/"(total|reachable|memberCount)":\s*[0-4]\b/);
+    expectNoPerson("get_segment (small dynamic)", one);
+  });
+
+  it("list_segments pages by 50, and a page of the longest descriptions fits one result", async () => {
+    const { MAX_RESULT_CHARS } = await import("./registry");
+    await h.db.insert(segments).values(Array.from({ length: 55 }, (_, i) => ({ name: `Paged ${String(i).padStart(2, "0")} ${"n".repeat(190)}`, description: "d".repeat(1000), kind: "static" as const })));
+    const first = await run("list_segments");
+    expect(first).toMatchObject({ page: 1, pageSize: 50 });
+    expect(first.segments as unknown[]).toHaveLength(50);
+    expect(JSON.stringify(first).length).toBeLessThan(MAX_RESULT_CHARS);
+    expect(String(first.note)).toMatch(/cut[\s\S]*get_segment/);
+    expect((first.segments as { description: string }[]).find((s) => s.description?.startsWith("ddd"))!.description).toMatch(/^d{280}…$/);
+    const second = await run("list_segments", { page: 2 });
+    expect((second.segments as unknown[]).length).toBe((first.total as number) - 50);
   });
 
   it("list_segments and get_segment: the rule, counts and the reachability breakdown, no members", async () => {
@@ -155,9 +266,22 @@ describe("the first tools", () => {
       excludedSegments: [{ id: seeded.excludedId, name: "Already members" }],
       recipientsCount: 3,
     });
-    expect(Object.keys(sent.report as object).sort()).toEqual(["bounces", "clicks", "complaints", "delivered", "opens", "recipients", "sent", "unsubscribes"]);
-    for (const value of Object.values(sent.report as object)) expect(typeof value).toBe("number");
+    // Three recipients: what they did would describe single people, so the report is their number only, and the list gives no rates.
+    expect(sent.report).toMatchObject({ smallAudience: true });
+    expect(Object.keys(sent.report as object).sort()).toEqual(["note", "recipients", "smallAudience"]);
+    expect(row).toMatchObject({ openRate: null, clickRate: null });
     expectNoPerson("get_campaign", sent);
+
+    // From five recipients on, every total.
+    const snapshot = { recipients: 12, sent: 12, delivered: 11, unique_opens: 6, unique_clicks: 2, unsubscribed: 1, open_rate: 0.5, click_rate: 0.2 };
+    const big = await campaignRow(h.db, { templateId: seeded.templateId, createdByUserId: identity.user.id, status: "sent", startedAt: new Date(), finishedAt: new Date(), recipientsCount: 12, sentCount: 12, statsSnapshot: snapshot });
+    const full = await run("get_campaign", { campaignId: big.id });
+    expect(Object.keys(full.report as object).sort()).toEqual(["bounces", "clicks", "complaints", "delivered", "opens", "recipients", "sent", "unsubscribes"]);
+    for (const value of Object.values(full.report as object)) expect(typeof value).toBe("number");
+    expect(full.report).toMatchObject({ recipients: 12, delivered: 11, opens: 6, clicks: 2, unsubscribes: 1 });
+    const listed = ((await run("list_campaigns", { status: "sent" })).campaigns as Record<string, unknown>[]).find((x) => x.id === big.id);
+    expect(typeof listed!.openRate).toBe("number");
+    expectNoPerson("get_campaign (report)", [full, listed]);
 
     const draft = await run("get_campaign", { campaignId: seeded.draftCampaignId });
     expect(draft).toMatchObject({ status: "draft", report: null });
@@ -179,6 +303,60 @@ describe("the first tools", () => {
     // Compiled HTML is a rendering, not content to read back.
     expect([...keysOf(one)].filter((k) => /html|textByLocale/i.test(k))).toEqual([]);
     expectNoPerson("get_template", one);
+
+    // One language of one version.
+    const french = await run("get_template", { templateId: seeded.templateId, version: "current", locale: "fr-BE" });
+    const part = french.current as { document: { locales: Record<string, unknown[]> }; subject: Record<string, string> };
+    expect(Object.keys(part.document.locales)).toEqual(["fr-BE"]);
+    expect(Object.keys(part.subject)).toEqual(["fr-BE"]);
+    expect(french).not.toHaveProperty("truncated");
+    expect((await run("get_template", { templateId: seeded.templateId, version: "draft" })).current).toBeNull();
+  });
+
+  it("get_template cuts a long template to fit and says where to read on; no result passes the size net", async () => {
+    const { MAX_RESULT_CHARS } = await import("./registry");
+    const [template] = await h.db.select().from(emailTemplates).where(eq(emailTemplates.id, seeded.templateId));
+    const long = Array.from({ length: 120 }, (_, i) => ({ id: `long${String(i).padStart(6, "0")}`, type: "text" as const, markdown: `Paragraph ${i}. ${"Lorem ipsum dolor sit amet. ".repeat(30)}` }));
+    await h.db.execute(sql`set beam.allow_rewrite = 'on'`);
+    await h.db.update(emailTemplateVersions).set({ document: { schemaVersion: 1, locales: { "nl-BE": long, "fr-BE": long, en: long } } }).where(eq(emailTemplateVersions.id, template!.currentVersionId!));
+    await h.db.execute(sql`set beam.allow_rewrite = 'off'`);
+
+    const whole = await callTool(h.db, identity, "get_template", { templateId: seeded.templateId }, { requestId: "req_long", ip: null });
+    expect(whole!.isError).toBe(false);
+    expect(whole!.content[0]!.text.length).toBeLessThan(MAX_RESULT_CHARS);
+    const cut = (whole!.structuredContent as { truncated: { version: string; locale: string; fromBlock: number; shown: number; total: number }[]; note: string }).truncated;
+    expect(cut.map((c) => c.locale).sort()).toEqual(["en", "fr-BE", "nl-BE"]);
+    for (const c of cut) expect(c).toMatchObject({ version: "current", fromBlock: 0, total: 120 });
+    expect(cut[0]!.shown).toBeGreaterThan(0);
+    expect(cut[0]!.shown).toBeLessThan(120);
+
+    // Reading on: one language from where the cut was, until nothing is left.
+    let from = 0;
+    const seen: string[] = [];
+    for (let i = 0; i < 20 && from < 120; i++) {
+      const next = await run("get_template", { templateId: seeded.templateId, version: "current", locale: "en", fromBlock: from });
+      const blocks = (next.current as { document: { locales: { en: { id: string }[] } } }).document.locales.en;
+      expect(blocks.length).toBeGreaterThan(0);
+      seen.push(...blocks.map((b) => b.id));
+      from += blocks.length;
+    }
+    expect(seen).toEqual(long.map((b) => b.id));
+  });
+
+  it("a result over the size limit is refused with a hint, never sent", async () => {
+    const { MAX_RESULT_CHARS } = await import("./registry");
+    const { TOOLS: all } = await import("./tools");
+    const { z } = await import("zod");
+    const huge = { name: "huge_for_test", title: "Huge", description: "x", input: z.strictObject({}), permissions: [], access: "read" as const, run: () => Promise.resolve({ text: "x".repeat(MAX_RESULT_CHARS) }) };
+    (all as unknown[]).push(huge);
+    try {
+      const result = await callTool(h.db, identity, "huge_for_test", {}, { requestId: "req_huge", ip: null });
+      expect(result).toMatchObject({ isError: true });
+      expect(result!.content[0]!.text).toMatch(/too large/);
+      expect(result!.content[0]!.text.length).toBeLessThan(300);
+    } finally {
+      (all as unknown[]).pop();
+    }
   });
 
   it("describe_email_blocks: block types, their fields, tokens and limits", async () => {
@@ -191,5 +369,48 @@ describe("the first tools", () => {
     for (const field of ["schemaVersion", "markdown", "fileId", "ctaLabel", "stackOnMobile", "fallback", "assessmentOutcome"]) expect(schema, field).toContain(`"${field}"`);
     expect((data.tokens as { names: string[] }).names).toEqual([...core.EMAIL_TOKENS]);
     expectNoPerson("describe_email_blocks", data);
+  });
+});
+
+describe("every tool", () => {
+  it("runs once here, and no result carries a person-level key or a seeded person", async () => {
+    const { ensurePersonProfileView } = await import("@/modules/crm/segments/test-fixtures");
+    const { makeAutomation, makeGroup } = await import("@/modules/automation/engine/automation-p2.fixtures");
+    await ensurePersonProfileView(h.db);
+    const automationId = (await makeAutomation(h.db, { slug: "mcp-every-tool", group: await makeGroup(h.db, { name: "Every tool" }) })).id;
+    const everyone = { op: "and", rules: [{ type: "field", field: "status", cmp: "in", value: ["lead", "customer", "member"] }] };
+    const made: Record<string, unknown> = {};
+    // In order: a later call uses what an earlier one made. A new tool is not done until it has its line here.
+    const calls: Record<string, () => Record<string, unknown>> = {
+      whoami: () => ({}),
+      list_segments: () => ({}),
+      get_segment: () => ({ segmentId: seeded.segmentId }),
+      list_campaigns: () => ({}),
+      get_campaign: () => ({ campaignId: seeded.campaignId }),
+      list_templates: () => ({}),
+      get_template: () => ({ templateId: seeded.templateId }),
+      describe_email_blocks: () => ({}),
+      search_content: () => ({}),
+      create_newsletter_draft: () => ({ name: "Every tool", purpose: "newsletter", subject: { en: "Hello {{first_name}}" }, document: { locales: { en: [{ type: "text", markdown: "Hello." }] } } }),
+      update_newsletter_draft: () => ({ templateId: made.create_newsletter_draft, preheader: { en: "News" } }),
+      preview_newsletter: () => ({ templateId: made.create_newsletter_draft, locale: "en", as: "member" }),
+      send_test_to_me: () => ({ templateId: made.create_newsletter_draft, locales: ["en"] }),
+      describe_segment_rules: () => ({}),
+      estimate_audience: () => ({ definition: everyone }),
+      create_segment: () => ({ name: "Everyone by rule", definition: everyone }),
+      update_segment: () => ({ segmentId: made.create_segment, name: "Everyone, renamed" }),
+      create_campaign_draft: () => ({ name: "Every tool", purpose: "newsletter", templateId: made.create_newsletter_draft, segmentId: made.create_segment }),
+      check_campaign: () => ({ campaignId: made.create_campaign_draft }),
+      update_campaign_draft: () => ({ campaignId: made.create_campaign_draft, name: "Every tool, renamed", segmentId: null }),
+      archive_segment: () => ({ segmentId: made.create_segment }),
+      list_automations: () => ({}),
+      get_automation: () => ({ automationId }),
+    };
+    expect(Object.keys(calls).sort()).toEqual(TOOLS.map((tool) => tool.name).sort());
+    for (const [name, args] of Object.entries(calls)) {
+      const data = await run(name, args());
+      if (name.startsWith("create_")) made[name] = data.id;
+      expectNoPerson(name, data);
+    }
   });
 });

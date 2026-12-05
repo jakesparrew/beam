@@ -6,7 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DbHandle } from "@beam/db";
-import { bookings, files, jobs, waitlistEntries } from "@beam/db/schema";
+import { bookings, files, habitTicks, jobs, waitlistEntries } from "@beam/db/schema";
 import { createTestDb, makePerson, makeSession } from "@beam/db/testing";
 import { makePaidOrder } from "@beam/db/testing/commerce-factories";
 import { BOOKING_RETENTION_POLICIES } from "@beam/db/seed/booking";
@@ -52,7 +52,7 @@ async function qrFile(personId: string) {
 
 describe("registration", () => {
   it("lists bookings and waitlist_entries, is in the generated registry and declares the NO_PII tables", () => {
-    expect([...privacy.tables].sort()).toEqual(["bookings", "waitlist_entries", "wellbeing_checkins"]);
+    expect([...privacy.tables].sort()).toEqual(["bookings", "habit_ticks", "waitlist_entries", "wellbeing_checkins"]);
     expect(GDPR_REGISTRY.booking).toBe(privacy);
     expect(bookingPrivacy).toBe(privacy);
     for (const t of noPiiTables) {
@@ -102,7 +102,28 @@ describe("export", () => {
 
   it("returns empty lists for a person without bookings", async () => {
     const nobody = await makePerson(h.db);
-    await expect(inTx((tx) => privacy.export(tx, nobody.id))).resolves.toEqual({ "booking/bookings.json": [], "booking/waitlist.json": [], "booking/wellbeing.json": [] });
+    await expect(inTx((tx) => privacy.export(tx, nobody.id))).resolves.toEqual({ "booking/bookings.json": [], "booking/waitlist.json": [], "booking/wellbeing.json": [], "booking/habits.json": [] });
+  });
+});
+
+describe("habit ticks", () => {
+  it("follow the person: exported in full, deleted on erase, other people's ticks untouched", async () => {
+    const me = await makePerson(h.db);
+    const other = await makePerson(h.db);
+    await h.db.insert(habitTicks).values([
+      { personId: me.id, onDate: "2026-11-24", habitKey: "water" },
+      { personId: me.id, onDate: "2026-11-25", habitKey: "walk" },
+      { personId: other.id, onDate: "2026-11-25", habitKey: "water" },
+    ]);
+    const out = await inTx((tx) => privacy.export(tx, me.id));
+    expect(asRows(out["booking/habits.json"])).toEqual([
+      expect.objectContaining({ on_date: "2026-11-24", habit: "water" }),
+      expect.objectContaining({ on_date: "2026-11-25", habit: "walk" }),
+    ]);
+    const report = await inTx((tx) => privacy.erase(tx, me.id));
+    expect(report).toContainEqual({ table: "habit_ticks", rows: 2, action: "deleted" });
+    expect(await h.db.select().from(habitTicks).where(eq(habitTicks.personId, me.id))).toEqual([]);
+    expect(await h.db.select().from(habitTicks).where(eq(habitTicks.personId, other.id))).toHaveLength(1);
   });
 });
 
@@ -139,6 +160,7 @@ describe("erase", () => {
     expect(report).toEqual([
       { table: "waitlist_entries", rows: 2, action: "deleted" },
       { table: "wellbeing_checkins", rows: 0, action: "deleted" },
+      { table: "habit_ticks", rows: 0, action: "deleted" },
       { table: "bookings", rows: 2, action: "anonymised" },
       { table: "bookings", rows: 1, action: "retained_legal" },
       { table: "bookings", rows: 1, action: "unlinked" },

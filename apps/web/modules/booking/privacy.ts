@@ -13,12 +13,13 @@
  *   session (R34); then every row of the person loses its free text, gets a fresh check-in code
  *   and loses its QR file; `booked_by_person_id` is cleared on other people's guest rows, which
  *   otherwise stay as they are. Rows linked to an order line are `retained_legal` (accounting).
- * - Wellbeing check-ins (`booking/wellbeing.json`) are exported in full and deleted on erase.
+ * - Wellbeing check-ins (`booking/wellbeing.json`) and daily habit ticks (`booking/habits.json`)
+ *   are exported in full and deleted on erase.
  * - `sweep`: `booking.waitlist_entries` deletes, `booking.bookings_free_text` clears `notes` and
  *   `cancel_reason`, both for sessions that started before the cutoff, one batch per call.
  */
 import type { Tx } from "@beam/db";
-import { bookings, files, sessions, waitlistEntries, wellbeingCheckins } from "@beam/db/schema";
+import { bookings, files, habitTicks, sessions, waitlistEntries, wellbeingCheckins } from "@beam/db/schema";
 import { newCheckinCode } from "@beam/core/booking";
 import type { EraseReportRow, PrivacyRegistration, RetentionPolicySeed } from "@beam/core/privacy";
 import { BOOKING_RETENTION_POLICIES } from "@beam/db/seed/booking";
@@ -176,7 +177,10 @@ async function exportPerson(tx: Tx, personId: string): Promise<Record<string, un
     created_at: iso(c.createdAt),
   }));
 
-  return { "booking/bookings.json": bookingsJson, "booking/waitlist.json": waitlistJson, "booking/wellbeing.json": wellbeingJson };
+  const ticks = await tx.select().from(habitTicks).where(eq(habitTicks.personId, personId)).orderBy(asc(habitTicks.onDate), asc(habitTicks.habitKey));
+  const habitsJson = ticks.map((t) => ({ on_date: t.onDate, habit: t.habitKey, created_at: iso(t.createdAt) }));
+
+  return { "booking/bookings.json": bookingsJson, "booking/waitlist.json": waitlistJson, "booking/wellbeing.json": wellbeingJson, "booking/habits.json": habitsJson };
 }
 
 async function erasePerson(tx: Tx, personId: string): Promise<EraseReportRow[]> {
@@ -186,6 +190,7 @@ async function erasePerson(tx: Tx, personId: string): Promise<EraseReportRow[]> 
 
   // Wellbeing check-ins (self-reported wellbeing): deleted.
   const deletedCheckins = await tx.delete(wellbeingCheckins).where(eq(wellbeingCheckins.personId, personId)).returning({ id: wellbeingCheckins.id });
+  const deletedTicks = await tx.delete(habitTicks).where(eq(habitTicks.personId, personId)).returning({ id: habitTicks.id });
 
   // Waitlist entries: deleted. A live offer of the person frees its seat, so the session offers on.
   const deletedEntries = await tx
@@ -241,6 +246,7 @@ async function erasePerson(tx: Tx, personId: string): Promise<EraseReportRow[]> 
   return [
     { table: "waitlist_entries", rows: deletedEntries.length, action: "deleted" },
     { table: "wellbeing_checkins", rows: deletedCheckins.length, action: "deleted" },
+    { table: "habit_ticks", rows: deletedTicks.length, action: "deleted" },
     { table: "bookings", rows: own.length - legal, action: "anonymised" },
     { table: "bookings", rows: legal, action: "retained_legal" },
     { table: "bookings", rows: unlinked.filter((u) => u.personId !== personId).length, action: "unlinked" },
@@ -248,7 +254,7 @@ async function erasePerson(tx: Tx, personId: string): Promise<EraseReportRow[]> 
 }
 
 export const privacy: PrivacyRegistration<Tx> = {
-  tables: ["bookings", "waitlist_entries", "wellbeing_checkins"],
+  tables: ["bookings", "waitlist_entries", "wellbeing_checkins", "habit_ticks"],
   export: exportPerson,
   erase: erasePerson,
   sweep,

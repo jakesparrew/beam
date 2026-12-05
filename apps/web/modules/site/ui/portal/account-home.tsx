@@ -126,12 +126,12 @@ export function AccountHome({
   onboarding?: OnboardingCardData | null;
 }) {
   return (
-    <div className="grid gap-8" data-account-home>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8" data-account-home>
       <Hero locale={locale} home={home} tr={tr} />
       {onboarding ? <OnboardingCard data={onboarding} tr={tr} /> : null}
       <OffersCard locale={locale} offers={home.offers} tr={tr} />
       {wellbeing ? (
-        <div className="grid gap-6 lg:grid-cols-[1.15fr_1fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           <div className="grid content-start gap-6">
             <HabitsToday habits={wellbeing.journey.habits} toggle={wellbeing.toggleHabit} locale={locale} tr={tr} />
             <CheckinCard prompt={wellbeing.journey.prompt} action={wellbeing.action} saved={wellbeing.saved} locale={locale} tr={tr} />
@@ -139,7 +139,7 @@ export function AccountHome({
           <JourneyCard journey={wellbeing.journey} tr={tr} />
         </div>
       ) : null}
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <BookingsCard locale={locale} bookings={home.bookings} tr={tr} />
         </div>

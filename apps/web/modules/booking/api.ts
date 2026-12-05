@@ -22,3 +22,4 @@ export * from "./api/waitlist";
 export * from "./api/webinar";
 export * from "./api/partner";
 export * from "./api/wellbeing";
+export * from "./api/habits";

@@ -9,7 +9,7 @@ import { notFound, redirect } from "next/navigation";
 import { localeFromSegment } from "@beam/core/i18n";
 import { requireCustomer } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
-import { saveCheckin } from "@/modules/booking/actions";
+import { saveCheckin, toggleHabit } from "@/modules/booking/actions";
 import { markMyOnboarding } from "@/modules/crm/actions";
 import { getMyOnboardingProgress } from "@/modules/crm/queries";
 import { getWellbeingJourney } from "@/modules/booking/api";
@@ -65,7 +65,7 @@ export default async function AccountHomePage({ params, searchParams }: { params
       locale={locale}
       home={home}
       tr={translator(locale)}
-      wellbeing={journey ? { journey, action: saveWellbeing, saved: checkin === "saved" } : null}
+      wellbeing={journey ? { journey, action: saveWellbeing, saved: checkin === "saved", toggleHabit } : null}
       onboarding={onboarding && !onboarding.done ? { answered: onboarding.answered, total: onboarding.total, href: `${here}/welcome`, dismiss: dismissOnboarding } : null}
     />
   );

@@ -4,7 +4,7 @@
  * `@beam/core/booking` (`rules.ts`); staff edit both settings only through platform's
  * `updateSetting` action at `/admin/sessions/rules`.
  */
-import { BookingRules, BusinessHours, DEFAULT_BOOKING_RULES, DEFAULT_BUSINESS_HOURS } from "@beam/core/booking";
+import { BookingRules, BusinessHours, DailyHabits, DEFAULT_BOOKING_RULES, DEFAULT_BUSINESS_HOURS, DEFAULT_DAILY_HABITS } from "@beam/core/booking";
 import { defineSetting } from "@/lib/settings";
 
 export const settings = [
@@ -19,6 +19,13 @@ export const settings = [
     schema: BusinessHours,
     default: DEFAULT_BUSINESS_HOURS,
     description: "Public opening hours per weekday (special hours are session exceptions)",
+  }),
+  defineSetting({
+    key: "daily_habits",
+    schema: DailyHabits,
+    default: DEFAULT_DAILY_HABITS,
+    description:
+      "The daily routine on the portal's Today card: per habit a key, an icon (drop, breath, leaf, bath, moon, sun), a title and a second line in nl-BE, fr-BE and en, and when it shows (daily, or around_session: the day of a session and the day after)",
   }),
 ] as const;
 

@@ -2,11 +2,13 @@
  * The guest's wellbeing journey for the portal home: check-ins before and after visits (and
  * daily), the average change a visit brings, visits and hours so far, milestones, and which
  * check-in to ask for now (before an upcoming visit within a day, after a visit of the last three
- * days, or the daily one). Read-only; `booking.save_checkin` writes.
+ * days, or the daily one), and the daily habits of the "Today" card. Read-only;
+ * `booking.save_checkin` and `booking.toggle_habit` write.
  */
 import { addDays, brusselsDate } from "@beam/core/booking";
 import { bookings, sessions, wellbeingCheckins } from "@beam/db/schema";
 import { and, asc, desc, eq, gte, inArray, sql, type DbOrTx } from "@/lib/ctx";
+import { getHabitDay, type HabitDay } from "./habits";
 
 export type WellbeingScores = { energy: number; sleep: number | null; calm: number; mood: number };
 export type WellbeingCheckin = WellbeingScores & { id: string; moment: "before" | "after" | "daily"; bookingId: string | null; onDate: string; note: string | null };
@@ -24,6 +26,8 @@ export type WellbeingJourney = {
   nights: number;
   firstVisitOn: string | null;
   prompt: CheckinPrompt | null;
+  /** Today's habits, this week and the streak. */
+  habits: HabitDay;
 };
 
 const LIVE = ["reserved", "confirmed", "attended"] as const;
@@ -125,5 +129,6 @@ export async function getWellbeingJourney(db: DbOrTx, personId: string, now: Dat
     nights: stats?.nights ?? 0,
     firstVisitOn: stats?.first ?? null,
     prompt,
+    habits: await getHabitDay(db, personId, now),
   };
 }

@@ -482,3 +482,28 @@ export const wellbeingCheckins = pgTable(
     check("wellbeing_checkins_note_ck", sql`${t.note} is null or char_length(${t.note}) <= 500`),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// habit_ticks
+// ---------------------------------------------------------------------------
+
+/**
+ * A habit of `settings.daily_habits` a guest ticked off on a Brussels calendar day (the portal's
+ * "Today" card). One row per person, day and habit; unticking deletes the row.
+ */
+export const habitTicks = pgTable(
+  "habit_ticks",
+  {
+    id: id(),
+    personId: uuid()
+      .notNull()
+      .references(() => persons.id),
+    onDate: date().notNull(),
+    habitKey: text().notNull(),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("habit_ticks_person_day_habit_uq").on(t.personId, t.onDate, t.habitKey),
+    check("habit_ticks_key_ck", sql`char_length(${t.habitKey}) between 1 and 40`),
+  ],
+);

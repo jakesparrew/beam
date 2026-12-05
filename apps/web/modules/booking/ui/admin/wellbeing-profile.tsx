@@ -3,7 +3,8 @@
  * (energy, sleep, calm, mood), for each score whether the last 14 days went up or down against
  * the 46 days before, the average change a visit brings, and visits and hours. Each visit of the
  * period is a marker on the chart (hover: its before and after scores), so the lines can be read
- * against the bookings; a no-show is a dashed marker. The guest's notes
+ * against the bookings; a no-show is a dashed marker. One line gives the daily-habits streak and
+ * this week's complete days. The guest's notes
  * stay private (never shown here). Shown to staff with `persons.sensitive_read` only.
  */
 import type { WellbeingJourney } from "../../api";
@@ -55,6 +56,9 @@ export function WellbeingProfile({ journey, tr, locale = "nl-BE", now = new Date
           {tr("site.portal.wellbeing.staff.summary", { checkins: journey.checkins.length, visits: journey.visits, hours: journey.hours })}
         </p>
       </div>
+      <p className="text-sm text-muted-foreground" data-testid="wellbeing-habits">
+        {tr("site.portal.wellbeing.staff.habits", { streak: journey.habits.streak, days: journey.habits.week.filter((d) => d.complete).length })}
+      </p>
 
       {points.length < 2 ? (
         <p className="text-sm text-muted-foreground">{tr("site.portal.wellbeing.staff.empty")}</p>

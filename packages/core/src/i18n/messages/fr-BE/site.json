@@ -830,7 +830,8 @@
           "visit": "Visite",
           "noShow": "Absent",
           "noCheckin": "pas de check-in",
-          "visitHint": "Survolez une visite pour voir les scores avant et après."
+          "visitHint": "Survolez une visite pour voir les scores avant et après.",
+          "habits": "Habitudes quotidiennes : série de {streak, plural, one {# jour} other {# jours}} · {days} jours complets sur 7 cette semaine"
         }
       },
       "onboarding": {
@@ -838,6 +839,21 @@
         "body": "Quelques questions courtes et facultatives : un contact d'urgence, ce que vous souhaitez recevoir de notre part et les factures d'entreprise.",
         "continue": "Continuer",
         "dismiss": "Masquer"
+      },
+      "habits": {
+        "title": "Aujourd'hui",
+        "progress": "Fait : {done} sur {total}",
+        "streak": "{count, plural, one {# jour} other {# jours}}",
+        "streakLabel": "Série",
+        "week": "Cette semaine",
+        "day": {
+          "done": "tout est fait",
+          "today": "aujourd'hui",
+          "open": "pas fait",
+          "future": "à venir"
+        },
+        "allDone": "Très bien, tout est fait pour aujourd'hui",
+        "error": "Pas enregistré. Veuillez réessayer."
       }
     },
     "public": {

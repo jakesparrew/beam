@@ -11,7 +11,8 @@ import type { AccountHome as AccountHomeData } from "../../queries/portal";
 import { ArrowBadge, goldButtonClass } from "../public/block-renderer";
 import type { WellbeingJourney } from "@/modules/booking/api";
 import { BalanceCard } from "./cards/balance-card";
-import { CheckinCard, JourneyCard } from "./wellbeing";
+import { CheckinCard, HabitsToday, JourneyCard } from "./wellbeing";
+import type { HabitsCardProps } from "./habits-card";
 import { BookingsCard, type Tr } from "./cards/bookings-card";
 import { MembershipCard } from "./cards/membership-card";
 import { OffersCard } from "./cards/offers-card";
@@ -119,8 +120,8 @@ export function AccountHome({
   locale: Locale;
   home: AccountHomeData;
   tr: Tr;
-  /** The journey and check-in form (from booking); absent in tests and when booking fails. */
-  wellbeing?: { journey: WellbeingJourney; action: (fd: FormData) => Promise<void>; saved: boolean } | null;
+  /** The journey, check-in form and daily habits (from booking); absent in tests and when booking fails. */
+  wellbeing?: { journey: WellbeingJourney; action: (fd: FormData) => Promise<void>; saved: boolean; toggleHabit: HabitsCardProps["toggle"] } | null;
   /** "Complete your profile (2 of 4)" while the onboarding is open; absent when done, hidden or failing. */
   onboarding?: OnboardingCardData | null;
 }) {
@@ -131,7 +132,10 @@ export function AccountHome({
       <OffersCard locale={locale} offers={home.offers} tr={tr} />
       {wellbeing ? (
         <div className="grid gap-6 lg:grid-cols-[1.15fr_1fr]">
-          <CheckinCard prompt={wellbeing.journey.prompt} action={wellbeing.action} saved={wellbeing.saved} locale={locale} tr={tr} />
+          <div className="grid content-start gap-6">
+            <HabitsToday habits={wellbeing.journey.habits} toggle={wellbeing.toggleHabit} locale={locale} tr={tr} />
+            <CheckinCard prompt={wellbeing.journey.prompt} action={wellbeing.action} saved={wellbeing.saved} locale={locale} tr={tr} />
+          </div>
           <JourneyCard journey={wellbeing.journey} tr={tr} />
         </div>
       ) : null}

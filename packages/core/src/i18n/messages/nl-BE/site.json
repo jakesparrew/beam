@@ -830,7 +830,8 @@
           "visit": "Bezoek",
           "noShow": "Niet opgedaagd",
           "noCheckin": "geen check-in",
-          "visitHint": "Beweeg over een bezoek voor de scores voor en na."
+          "visitHint": "Beweeg over een bezoek voor de scores voor en na.",
+          "habits": "Dagelijkse gewoontes: reeks van {streak, plural, one {# dag} other {# dagen}} · deze week {days} van 7 dagen volledig"
         }
       },
       "onboarding": {
@@ -838,6 +839,21 @@
         "body": "Een paar korte, vrijblijvende vragen: een noodcontact, waarover je van ons wilt horen en facturen op bedrijfsnaam.",
         "continue": "Verder",
         "dismiss": "Verbergen"
+      },
+      "habits": {
+        "title": "Vandaag",
+        "progress": "{done} van {total} gedaan",
+        "streak": "{count, plural, one {# dag} other {# dagen}}",
+        "streakLabel": "Reeks",
+        "week": "Deze week",
+        "day": {
+          "done": "alles gedaan",
+          "today": "vandaag",
+          "open": "niet gedaan",
+          "future": "nog te komen"
+        },
+        "allDone": "Mooi zo, alles gedaan vandaag",
+        "error": "Niet bewaard. Probeer het opnieuw."
       }
     },
     "public": {

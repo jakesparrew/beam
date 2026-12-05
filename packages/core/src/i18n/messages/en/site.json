@@ -830,7 +830,8 @@
           "visit": "Visit",
           "noShow": "No-show",
           "noCheckin": "no check-in",
-          "visitHint": "Hover a visit to see the scores before and after."
+          "visitHint": "Hover a visit to see the scores before and after.",
+          "habits": "Daily habits: streak of {streak, plural, one {# day} other {# days}} · {days} of 7 days complete this week"
         }
       },
       "onboarding": {
@@ -838,6 +839,21 @@
         "body": "A few short, optional questions: an emergency contact, what you want to hear from us and company invoices.",
         "continue": "Continue",
         "dismiss": "Hide"
+      },
+      "habits": {
+        "title": "Today",
+        "progress": "{done} of {total} done",
+        "streak": "{count, plural, one {# day} other {# days}}",
+        "streakLabel": "Streak",
+        "week": "This week",
+        "day": {
+          "done": "all done",
+          "today": "today",
+          "open": "not done",
+          "future": "still to come"
+        },
+        "allDone": "Lovely, all done for today",
+        "error": "Not saved. Please try again."
       }
     },
     "public": {

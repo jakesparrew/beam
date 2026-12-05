@@ -2,12 +2,14 @@
  * Wellbeing on the portal home: the check-in card (before or after a visit, or the daily one; a
  * plain form, each score a row of five tappable choices) and the journey card (visits, hours,
  * the average change a visit brings, a 60-day trend of energy and calm, and the next milestone).
- * Data comes from `booking.getWellbeingJourney`; the form posts the page's server action.
+ * Data comes from `booking.getWellbeingJourney`; the form posts the page's server action. The
+ * "Today" card (daily habits) gets its labels here and ticks through `booking.toggle_habit`.
  */
 import type { Locale } from "@beam/core/i18n";
-import type { CheckinPrompt, WellbeingJourney } from "@/modules/booking/api";
+import type { CheckinPrompt, HabitDay, WellbeingJourney } from "@/modules/booking/api";
 import type { Tr } from "./cards/bookings-card";
 import { CheckinFlow, type CheckinQuestion } from "./checkin-flow";
+import { HabitsCard, type HabitsCardProps } from "./habits-card";
 
 const MOOD_ICONS = ["🌧", "🌫", "☁", "🌤", "☀"];
 const SLEEP_ICONS = ["🌑", "🌘", "🌗", "🌖", "🌕"];
@@ -162,5 +164,34 @@ export function JourneyCard({ journey, tr }: { journey: WellbeingJourney; tr: Tr
         </div>
       ) : null}
     </section>
+  );
+}
+
+/** The "Today" card: translated labels around the client card; nothing when no habit shows today. */
+export function HabitsToday({ habits, toggle, locale, tr }: { habits: HabitDay; toggle: HabitsCardProps["toggle"]; locale: Locale; tr: Tr }) {
+  if (!habits.total) return null;
+  const fmt = (onDate: string, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { timeZone: "UTC", ...opts }).format(new Date(`${onDate}T12:00:00Z`));
+  return (
+    <HabitsCard
+      today={habits.today}
+      items={habits.items.map((h) => ({ key: h.key, icon: h.icon, title: h.title[locale] ?? "", detail: h.detail[locale] ?? "", done: h.done }))}
+      week={habits.week.map((d) => ({ ...d, letter: fmt(d.onDate, { weekday: "narrow" }), name: fmt(d.onDate, { weekday: "long" }) }))}
+      streakBefore={habits.streakBefore}
+      toggle={toggle}
+      labels={{
+        title: tr("site.portal.habits.title"),
+        date: fmt(habits.today, { weekday: "short", day: "numeric", month: "short" }),
+        progress: Array.from({ length: habits.total + 1 }, (_, done) => tr("site.portal.habits.progress", { done, total: habits.total })),
+        streak: [tr("site.portal.habits.streak", { count: habits.streakBefore }), tr("site.portal.habits.streak", { count: habits.streakBefore + 1 })],
+        streakLabel: tr("site.portal.habits.streakLabel"),
+        week: tr("site.portal.habits.week"),
+        dayDone: tr("site.portal.habits.day.done"),
+        dayToday: tr("site.portal.habits.day.today"),
+        dayOpen: tr("site.portal.habits.day.open"),
+        dayFuture: tr("site.portal.habits.day.future"),
+        allDone: tr("site.portal.habits.allDone"),
+        error: tr("site.portal.habits.error"),
+      }}
+    />
   );
 }

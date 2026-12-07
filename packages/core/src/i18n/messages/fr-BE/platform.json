@@ -219,7 +219,7 @@
       "email_templates": "Modèles d'e-mail",
       "bookings": "Réservations",
       "orders": "Commandes & paiements",
-      "connections": "Connecteur Claude"
+      "connect": "Connecter Claude"
     },
     "report": {
       "title": "Signaler un problème",
@@ -335,7 +335,8 @@
       "sessions_unknown": "Appareil inconnu",
       "revoke": "Déconnecter",
       "sign_out_others": "Se déconnecter de tous les autres appareils",
-      "signed_out_others": "Déconnecté de {count, plural, one {# autre appareil} other {# autres appareils}}."
+      "signed_out_others": "Déconnecté de {count, plural, one {# autre appareil} other {# autres appareils}}.",
+      "connect_link": "Connectez votre propre Claude à BEAM, ou déconnectez-le"
     },
     "jobs": {
       "title": "Tâches en arrière-plan",
@@ -553,11 +554,7 @@
           "ai": "Budget mensuel, plafond quotidien, prix des modèles et traitements sensibles.",
           "assistant": "Rôles, modèles, plafonds de dépenses et limites visiteurs de l'assistant.",
           "ads": "Les comptes publicitaires dont les chiffres sont récupérés chaque jour.",
-          "platform_connections": "Qui a connecté Claude à BEAM, et déconnexion."
-        },
-        "soon": "Bientôt",
-        "soon_desc": {
-          "platform_connections": "Connectez votre propre Claude à BEAM pour préparer newsletters et audiences."
+          "platform_connect": "Laissez votre propre Claude préparer des newsletters et plus, et voyez qui est connecté."
         }
       }
     },
@@ -1077,17 +1074,47 @@
       "no": "Non"
     },
     "connector": {
-      "title": "Connecteur Claude",
-      "intro": "Connectez Claude à BEAM pour lire et préparer des newsletters. Claude agit au nom du membre de l’équipe qui le connecte et ne peut jamais rien envoyer aux clients.",
-      "own_intro": "Connectez Claude à BEAM pour lire et préparer des newsletters en votre nom. Claude ne peut jamais rien envoyer aux clients.",
+      "title": "Connecter Claude",
+      "intro": "Laissez votre propre Claude travailler dans BEAM : newsletters avec photos, campagnes, pages, formulaires et événements. Claude prépare, dans les limites de votre propre rôle ; l’envoi et la publication se font toujours par vous.",
       "url_label": "Adresse du connecteur",
       "copy": "Copier",
       "copied": "Copié",
-      "steps_title": "Ajouter BEAM dans Claude",
-      "step_1": "Dans Claude, ouvrez Connectors et choisissez « Add custom connector ». Avec un abonnement Team ou Enterprise, un propriétaire de l’organisation Claude le fait une seule fois pour tout le monde.",
-      "step_2": "Donnez-lui le nom BEAM, collez l’adresse du connecteur et laissez les autres réglages tels quels.",
+      "connected": "Connecté",
+      "off": "La connexion est désactivée. Un administrateur l’active sous Fonctionnalités.",
+      "off_action": "Ouvrir les fonctionnalités",
+      "step_address": "Copiez l’adresse",
+      "step_add": "Ajoutez-la dans Claude",
+      "tab_web": "Sur le web",
+      "tab_desktop": "Application de bureau",
+      "tab_code": "Claude Code",
+      "web_1": "Ouvrez claude.ai et choisissez Customize, Connectors, « + Add », puis « Add custom connector ».",
+      "desktop_1": "Ouvrez l’application Claude et choisissez Customize, Connectors, « + Add », puis « Add custom connector ». Déjà ajouté sur le web ? Il est alors ici aussi.",
+      "step_2": "Collez l’adresse et choisissez Continue. Donnez-lui le nom BEAM, laissez le reste tel quel et choisissez Add.",
       "step_3": "Choisissez Connect, connectez-vous avec votre identifiant BEAM et choisissez Autoriser.",
-      "claude_code": "Dans Claude Code, exécutez cette commande, puis tapez /mcp pour vous connecter :",
+      "team_note": "Avec Claude pour Team ou Enterprise, un propriétaire l’ajoute d’abord une seule fois pour tout le monde, sous Organization settings, Connectors. Il ne vous reste alors que la dernière étape.",
+      "code_1": "Exécutez cette commande dans un terminal :",
+      "code_2": "Lancez Claude Code, tapez /mcp et choisissez beam.",
+      "code_3": "Connectez-vous avec votre identifiant BEAM et choisissez Autoriser.",
+      "step_start": "Collez ceci dans une nouvelle conversation",
+      "start_prompt": "Cette conversation est connectée à BEAM, le back-office de notre centre. Appelle d’abord l’outil BEAM whoami.\nDis-moi ensuite avec des mots simples, en quelques lignes courtes, ce que tu peux créer pour moi dans BEAM et ce que je dois y faire moi-même.\nDemande-moi après ce que je veux créer et donne trois propositions.\nGarde tout sous forme de brouillon : je vérifie et j’envoie ou publie moi-même dans BEAM.",
+      "examples_title": "Ou demandez par exemple",
+      "example_1": "Crée une newsletter sur nos séances de la semaine prochaine, avec une photo de la bibliothèque, en néerlandais, français et anglais.",
+      "example_2": "Donne-moi un lien pour ajouter des photos depuis mon téléphone et mets-les dans la newsletter.",
+      "example_3": "Quelles newsletters des trois derniers mois ont été le plus ouvertes, et que pouvons-nous en apprendre ?",
+      "example_4": "Crée une audience de clients qui ne sont pas venus depuis deux mois et prépare une campagne pour eux.",
+      "example_5": "Crée un court formulaire pour demander un avis après un événement.",
+      "can_title": "Claude peut",
+      "can_1": "Écrire des newsletters et des campagnes, ajouter des photos et envoyer un test à votre propre adresse",
+      "can_2": "Créer des audiences et dire combien de personnes elles comptent",
+      "can_3": "Préparer des pages web, formulaires, automatisations et événements sous forme de brouillons",
+      "can_4": "Améliorer les descriptions des produits et des images (visible immédiatement)",
+      "can_5": "Consulter les séances, places libres, produits et chiffres",
+      "only_title": "Réservé à vous",
+      "only_1": "Envoyer ou planifier une newsletter",
+      "only_2": "Publier une page, un formulaire ou un événement, ou activer une automatisation",
+      "only_3": "Réserver, déplacer ou annuler une séance",
+      "only_4": "Voir, ajouter, modifier ou supprimer des clients",
+      "only_5": "Modifier les prix, commandes, paiements, crédits, bons, factures, utilisateurs et réglages",
       "connections_title": "Connexions",
       "connections_all_intro": "Chaque application connectée par un membre de l’équipe. Déconnecter met fin à son accès immédiatement.",
       "col_client": "Application",
@@ -1096,14 +1123,13 @@
       "col_last_used": "Dernière utilisation",
       "never_used": "Pas encore utilisée",
       "revoke": "Déconnecter",
-      "empty": "Rien n’est connecté.",
       "consent_title": "Connecter {client} à BEAM ?",
       "consent_intro": "{client} demande à travailler dans BEAM en votre nom, {name}.",
-      "consent_can": "Elle peut lire les segments, les campagnes, les automatisations et les modèles d’e-mail. Elle peut créer, modifier et archiver des segments, et préparer des newsletters et des campagnes sous forme de brouillons. Elle peut envoyer un e-mail de test à votre propre adresse.",
-      "consent_cannot": "Elle ne peut rien envoyer ni planifier à destination des clients, et ne peut rien publier. Elle ne reçoit aucune donnée client : uniquement des chiffres et du contenu.",
+      "consent_can": "Elle peut lire les newsletters, audiences, automatisations, pages, formulaires, séances, produits et chiffres, dans les limites de votre propre rôle. Elle peut préparer des newsletters, campagnes, pages, formulaires, automatisations et événements sous forme de brouillons, modifier des audiences et ajouter des photos. Les changements aux descriptions des produits et des images sont visibles immédiatement. Elle peut envoyer un e-mail de test à votre propre adresse.",
+      "consent_cannot": "Elle ne peut rien envoyer, planifier, publier ni activer pour les clients, ne peut ni réserver ni annuler, et ne peut modifier ni clients, ni prix, ni commandes, ni paiements. Elle ne reçoit aucune donnée client : uniquement des chiffres et du contenu.",
       "consent_redirect": "Après votre choix, vous retournez vers {host}. Ne continuez que si vous avez lancé cette demande vous-même dans Claude.",
       "consent_loopback": "Cette application fonctionne sur votre propre ordinateur.",
-      "consent_revoke_hint": "Vous pouvez déconnecter à tout moment dans Mon compte.",
+      "consent_revoke_hint": "Vous pouvez déconnecter à tout moment sous Connecter Claude.",
       "allow": "Autoriser",
       "deny": "Refuser",
       "working": "Un instant…",
@@ -1111,8 +1137,21 @@
       "error_title": "Cette connexion ne peut pas être établie",
       "error_unknown_client": "BEAM ne connaît pas cette application. Supprimez le connecteur dans Claude et ajoutez-le à nouveau.",
       "error_invalid_redirect_uri": "L’application a demandé à revenir vers une adresse qu’elle n’a pas enregistrée. Rien n’a été connecté.",
-      "error_no_permission": "Votre rôle dans BEAM ne peut pas utiliser le connecteur Claude. Demandez à un propriétaire l’accès aux e-mails.",
-      "soon_intro": "Bientôt, vous connecterez votre propre Claude à BEAM. Claude préparera newsletters, audiences et campagnes ; l’envoi se fait toujours par vous dans BEAM."
+      "error_no_permission": "Votre rôle dans BEAM ne peut pas utiliser le connecteur Claude. Demandez à un propriétaire l’accès aux e-mails."
+    },
+    "photos": {
+      "title": "Ajouter des photos",
+      "intro": "Les photos vont dans la médiathèque de BEAM, où Claude peut les utiliser. Le lien fonctionne pendant une demi-heure.",
+      "left": "{count, plural, one {Vous pouvez ajouter # photo.} other {Vous pouvez ajouter # photos.}}",
+      "choose": "Choisir des photos",
+      "busy": "Ajout en cours…",
+      "added": "Ajoutée",
+      "done": "C’est fait. Retournez dans Claude et dites que les photos sont là.",
+      "failed": "Non ajoutée, réessayez",
+      "failed_type": "Non ajoutée : utilisez un JPG, PNG, WebP ou GIF",
+      "failed_size": "Non ajoutée : la photo est trop lourde",
+      "failed_limit": "Non ajoutée : la limite du jour est atteinte",
+      "invalid": "Ce lien ne fonctionne plus. Demandez-en un nouveau à Claude."
     }
   }
 }

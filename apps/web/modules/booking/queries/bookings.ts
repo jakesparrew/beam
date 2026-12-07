@@ -7,7 +7,7 @@
  * attend. Other modules never import this file (they use `../api.ts`).
  */
 import type { DbOrTx } from "@beam/db";
-import { bookings, persons, sessions, vPersonBookings, vSessionUtilisation } from "@beam/db/schema";
+import { bookings, orderLines, orders, persons, sessions, vPersonBookings, vSessionUtilisation } from "@beam/db/schema";
 import { NotImplementedError } from "@beam/core/errors";
 import { canReschedule, computeAvailability, type Availability, type PaidWith, type SessionKind, type SessionSummary } from "@beam/core/booking";
 import type { LocalizedText } from "@beam/core/i18n";
@@ -48,6 +48,8 @@ export type StaffBookingRow = {
   source: (typeof bookings.$inferSelect)["source"];
   isGuest: boolean;
   isPayAtDesk: boolean;
+  /** Bought with an order that was never paid (still open, at the desk, or lapsed). */
+  isUnpaid: boolean;
   isOverCapacity: boolean;
   createdAt: Date;
 };
@@ -97,12 +99,15 @@ export async function listBookings(
       source: bookings.source,
       guestOf: bookings.guestOfBookingId,
       isPayAtDesk: bookings.isPayAtDesk,
+      paidAt: orders.paidAt,
       isOverCapacity: bookings.isOverCapacity,
       createdAt: bookings.createdAt,
     })
     .from(bookings)
     .innerJoin(sessions, eq(sessions.id, bookings.sessionId))
     .innerJoin(persons, eq(persons.id, bookings.personId))
+    .leftJoin(orderLines, eq(orderLines.id, bookings.orderLineId))
+    .leftJoin(orders, eq(orders.id, orderLines.orderId))
     .where(and(...where))
     .orderBy(desc(bookings.createdAt), desc(bookings.id))
     .limit(PAGE + 1);
@@ -119,6 +124,7 @@ export async function listBookings(
     source: r.source,
     isGuest: r.guestOf !== null,
     isPayAtDesk: r.isPayAtDesk,
+    isUnpaid: r.paidWith === "order" && r.paidAt === null,
     isOverCapacity: r.isOverCapacity,
     createdAt: r.createdAt,
   }));

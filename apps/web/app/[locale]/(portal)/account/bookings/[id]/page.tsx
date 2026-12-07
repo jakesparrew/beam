@@ -15,6 +15,7 @@ import { getEventAccess, getMyBooking } from "@/modules/booking/queries";
 import { GuestFields } from "@/modules/booking/ui/portal/guest-fields";
 import { PolicyNote } from "@/modules/booking/ui/portal/policy-note";
 import { QrCard } from "@/modules/booking/ui/portal/qr-card";
+import { getPageUrl } from "@/modules/site/api";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DONE = { booked: "booked_ok", cancelled: "cancelled_ok", rescheduled: "rescheduled_ok", guest: "guest_added" } as const;
@@ -56,6 +57,8 @@ export default async function MyBookingPage({
   const rules = await getSetting(db, "booking_rules");
   // Owner requirement 5: the WebinarGeek link and the released materials of an event or webinar.
   const access = b.kind === "event" ? await getEventAccess(db, id) : { joinUrl: null, materials: [] };
+  // House rules and preparation, for a day or night visit that is still to come.
+  const visitPage = b.kind === "event" ? null : await getPageUrl(db, { slug: "your-visit" }, locale);
   const now = new Date();
   const here = `/${URL_SEGMENT[locale]}/account/bookings/${id}`;
 
@@ -228,6 +231,11 @@ export default async function MyBookingPage({
       {canCancel ? <PolicyNote policy={policy} tone={inFree ? "info" : "warning"} /> : null}
 
       <div className="flex flex-wrap gap-3">
+        {visitPage && !started && (confirmed || b.status === "reserved") ? (
+          <Link href={new URL(visitPage).pathname as Route} className={cn(buttonVariants({ variant: "outline" }), "min-h-11")} data-testid="visit-link">
+            {tr("booking.email.booking_confirmed.visit_cta")}
+          </Link>
+        ) : null}
         {canReschedule ? (
           <Link href={`${here}/reschedule` as Route} className={cn(buttonVariants({ variant: "outline" }), "min-h-11")} data-testid="reschedule-link">
             {tr("booking.portalBooking.reschedule")}

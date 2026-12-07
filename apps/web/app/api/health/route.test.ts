@@ -42,6 +42,7 @@ function production(over: Record<string, string | undefined> = {}) {
     PAYMENTS_FAKE: undefined,
     INTEGRATIONS: undefined,
     MOLLIE_API_KEY: "live_abc",
+    STRIPE_API_KEY: undefined,
     ...over,
   };
   for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v as string);
@@ -96,6 +97,8 @@ describe("GET /api/health (PL-74)", () => {
     ["EMAIL_SINK set", { EMAIL_SINK: "sink@beam.be" }],
     ["INTEGRATIONS=fake", { INTEGRATIONS: "fake" }],
     ["a test_ Mollie key", { MOLLIE_API_KEY: "test_abc" }],
+    ["a Stripe test key", { STRIPE_API_KEY: "sk_test_abc", STRIPE_WEBHOOK_SECRET: "whsec_abc" }],
+    ["no Stripe webhook secret", { STRIPE_API_KEY: "sk_live_abc", STRIPE_WEBHOOK_SECRET: undefined }],
     ["no SENSITIVE_DATA_KEY_V1", { SENSITIVE_DATA_KEY_V1: undefined }],
     ["DATABASE_URL without sslmode=require", { DATABASE_URL: "postgresql://u:p@host/db" }],
   ])("503 in production with %s", async (_label, over) => {

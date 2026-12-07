@@ -1,5 +1,7 @@
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { prerenderToNodeStream } from "react-dom/static";
+import { text } from "node:stream/consumers";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDb, makeUser } from "@beam/db/testing";
 import type { DbHandle } from "@beam/db";
@@ -202,10 +204,10 @@ describe("portal layout", () => {
   it("renders PortalShell inside the site chrome for a customer", async () => {
     const { personId } = await signInCustomer();
     const el = (await PortalLayout({ children: page, params })) as ReactElement<Parameters<typeof PortalSiteChrome>[0]>;
-    // The layout's root is the (async) chrome around PortalShell; render the chrome's output.
+    // The layout's root is the (async) chrome around PortalShell, which holds async parts of its own.
     expect(el.type).toBe(PortalSiteChrome);
     expect(el.props).toMatchObject({ locale: "en", personId, nonce: "test-nonce" });
-    const html = renderToStaticMarkup(await PortalSiteChrome(el.props));
+    const html = await text((await prerenderToNodeStream(await PortalSiteChrome(el.props))).prelude);
     expect(html).toContain('data-slot="portal-shell"');
     expect(html).toContain('id="portal-page"');
     expect(html).toContain("data-cookie-settings");

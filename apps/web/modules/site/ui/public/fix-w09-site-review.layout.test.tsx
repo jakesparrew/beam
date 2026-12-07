@@ -49,6 +49,7 @@ vi.mock("@/modules/site/server/consent", async (importOriginal) => {
 vi.mock("@/modules/site/ui/public/site-header", () => ({ SiteHeader: () => <header /> }));
 vi.mock("@/modules/site/ui/public/site-footer", () => ({ SiteFooter: () => <footer /> }));
 vi.mock("@/modules/site/ui/public/sw-register", () => ({ SwRegister: () => null }));
+vi.mock("@/modules/assistant/ui/mount", () => ({ AssistantMount: () => null }));
 
 const { default: SiteLayout } = await import("@/app/[locale]/(site)/layout");
 

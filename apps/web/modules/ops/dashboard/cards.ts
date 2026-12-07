@@ -129,7 +129,7 @@ export const CARDS: readonly CardDef[] = [
     query: ({ now, add }) => ({
       base: sql`select op.primary_contact_person_id as person_id, 'opportunity' as ref_type, op.id::text as ref_id,
           extract(epoch from coalesce(op.next_action_at, op.stage_entered_at))::numeric as sort1,
-          jsonb_build_object('company', co.name, 'stage', op.stage, 'title', op.title, 'date', op.next_action_at, 'amount', op.value_cents) as params
+          jsonb_build_object('company', co.name, 'companyId', co.id, 'stage', op.stage, 'title', op.title, 'date', op.next_action_at, 'amount', op.value_cents) as params
         from opportunities op join companies co on co.id = op.company_id
         where op.stage in ('proposal', 'negotiation')
           and (op.next_action_at is null or op.next_action_at <= ${ts(now)} + ${days(add)})`,

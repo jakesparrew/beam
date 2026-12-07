@@ -467,7 +467,8 @@
       "pick_person": "Pick a person:",
       "pay_at_desk_short": "Pay at the desk",
       "over_capacity_short": "Over capacity",
-      "search_placeholder": "Search by name, email, phone or customer number…"
+      "search_placeholder": "Search by name, email, phone or customer number…",
+      "booked_on": "Booked on"
     },
     "manual": {
       "title": "New booking",
@@ -733,7 +734,9 @@
         "qr": "Show this code at reception.",
         "cta": "View my booking",
         "join": "This webinar runs on WebinarGeek. The button below takes you to the webinar page.",
-        "join_cta": "Go to the webinar"
+        "join_cta": "Go to the webinar",
+        "visit": "Before you come, please read our house rules and practical information: how to find us, what to wear and how to prepare. Please arrive 15 minutes before your session.",
+        "visit_cta": "House rules and practical info"
       },
       "booking_rescheduled": {
         "subject": "Your booking has moved to {date}",
@@ -747,7 +750,9 @@
         "heading": "You are invited",
         "intro": "{ownerFirstName} booked {title} on {date} for you.",
         "qr": "Show this code at reception.",
-        "cta": "View the booking"
+        "cta": "View the booking",
+        "visit": "Before you come, please read our house rules and practical information: how to find us, what to wear and how to prepare. Please arrive 15 minutes before your session.",
+        "visit_cta": "House rules and practical info"
       },
       "booking_cancelled": {
         "subject": "Your booking for {title} is cancelled",

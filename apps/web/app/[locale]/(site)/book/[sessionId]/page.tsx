@@ -13,7 +13,7 @@ import { getSessionCards } from "@/modules/booking/api";
 import { getBookableSession, getBookingAddOns, getBookingOffers } from "@/modules/booking/queries";
 import { GuestBookForm, type BookFormSession, type ExtraIcon, type GuestBookState } from "@/modules/booking/ui/site/guest-book-form";
 import { getPersonCreditSummary } from "@/modules/credits/api";
-import { getCurrentLegalVersion, getLegalLinks, hasAcceptedCurrentTerms } from "@/modules/site/api";
+import { getCurrentLegalVersion, getLegalLinks, getPageUrl, hasAcceptedCurrentTerms } from "@/modules/site/api";
 import { BookSteps, InfoCard, TrustStrip } from "@/modules/site/ui/public/book-flow";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -267,8 +267,13 @@ export default async function PublicBookSessionPage({ params, searchParams }: { 
   }
 
   const prefill = customer ? undefined : Object.fromEntries(Object.entries(await knownVisitorDetails(db, session).catch(() => ({}))).filter((e): e is [string, string] => !!e[1]));
+  const moments = [
+    { ...formSession, startsAt: card.startsAt },
+    ...moreSessions.map((m) => ({ ...m, startsAt: addOns.moreSessions.find((x) => x.sessionId === m.sessionId)!.startsAt })),
+  ];
+  const visitPage = card.kind === "event" ? null : await getPageUrl(db, { slug: "your-visit" }, locale).catch(() => null);
   const hero = (
-      <section aria-labelledby="session-title" className="relative isolate overflow-hidden rounded-[2rem] p-7 text-[#fffaef] sm:p-10">
+      <section aria-labelledby="session-title" className="site-on-dark relative isolate overflow-hidden rounded-[2rem] p-7 text-[#fffaef] sm:p-10">
         {/* eslint-disable-next-line @next/next/no-img-element -- static brand photo */}
         <img src={heroImage} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover" />
         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(110deg,rgba(23,28,48,0.94)_0%,rgba(23,28,48,0.78)_55%,rgba(23,28,48,0.35)_100%)]" />
@@ -276,16 +281,23 @@ export default async function PublicBookSessionPage({ params, searchParams }: { 
         <h1 id="session-title" className="font-display mt-2 text-4xl sm:text-5xl">
           {card.title}
         </h1>
-        <dl className="mt-6 grid gap-4 sm:grid-cols-3">
-          <div>
-            <dt className="text-xs tracking-widest text-[#fffaef]/60 uppercase">{tr("site.bookFlow.summary.when")}</dt>
-            {[formSession, ...moreSessions].map((x) => (
-              <dd key={x.sessionId} className="mt-1 first-letter:uppercase">
-                <span className="font-medium">{x.day}</span>
-                <span className="block text-[#fffaef]/80 tabular-nums">{x.time}</span>
-              </dd>
-            ))}
-          </div>
+        {/* Owner: the chosen moment as a calendar leaf, so day and hour are clear at a glance. */}
+        <ul aria-label={tr("site.bookFlow.summary.when")} className="mt-6 flex flex-wrap gap-4" data-testid="chosen-moments">
+          {moments.map((m) => (
+            <li key={m.sessionId} className="flex items-center gap-4 rounded-2xl bg-[#171c30]/60 py-3 pr-6 pl-3 ring-1 ring-[#fffaef]/15">
+              <span aria-hidden="true" className="grid w-20 shrink-0 overflow-hidden rounded-xl bg-[#fffaef] text-center text-[#212842] shadow-lg">
+                <span className="bg-[#d1a64a] py-1 text-xs font-semibold tracking-widest uppercase">{fmt({ month: "short" }).format(m.startsAt).replace(".", "")}</span>
+                <span className="pt-1.5 text-4xl leading-none font-semibold tabular-nums">{fmt({ day: "numeric" }).format(m.startsAt)}</span>
+                <span className="pt-1 pb-2 text-xs font-medium">{fmt({ weekday: "short" }).format(m.startsAt).replace(".", "")}</span>
+              </span>
+              <span>
+                <span className="block text-sm text-[#fffaef]/80 first-letter:uppercase">{m.day}</span>
+                <span className="mt-0.5 block text-2xl font-semibold whitespace-nowrap tabular-nums">{m.time}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <dl className="mt-6 grid gap-4 sm:grid-cols-2">
           <div>
             <dt className="text-xs tracking-widest text-[#fffaef]/60 uppercase">{tr("site.bookFlow.summary.where")}</dt>
             <dd className="mt-1 font-medium">{card.location ?? (card.eventCategory === "webinar" ? tr("site.bookFlow.summary.online") : tr("site.bookFlow.summary.whereValue"))}</dd>
@@ -314,6 +326,11 @@ export default async function PublicBookSessionPage({ params, searchParams }: { 
     <>
       <InfoCard title={tr("site.bookFlow.bring.title")}>
         <p>{tr("site.bookFlow.bring.body")}</p>
+        {visitPage ? (
+          <a href={new URL(visitPage).pathname} target="_blank" rel="noreferrer" className="inline-block font-medium text-foreground underline underline-offset-4">
+            {tr("booking.email.booking_confirmed.visit_cta")}
+          </a>
+        ) : null}
       </InfoCard>
       <InfoCard title={tr("site.bookFlow.after.title")}>
         <p>{tr("site.bookFlow.after.body")}</p>
@@ -401,7 +418,6 @@ export default async function PublicBookSessionPage({ params, searchParams }: { 
             acceptTerms: tr("booking.portalSession.accept_terms"),
             readTerms: tr("booking.portalSession.read_terms"),
             submit: tr("site.bookFlow.guest.submit"),
-            next: tr("site.bookFlow.guest.next"),
             companionsTitle: tr("site.bookFlow.guest.companionsTitle"),
             companionsBody: tr("site.bookFlow.guest.companionsBody", { max: Math.min(MAX_COMPANIONS, rules.max_guests_per_booking) }),
             companion: tr("site.bookFlow.guest.companion", { n: "{n}" }),

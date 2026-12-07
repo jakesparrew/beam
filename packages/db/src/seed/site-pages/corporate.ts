@@ -440,7 +440,7 @@ export const PAGES: Record<string, PageModule> = {
       path: ["corporate-reset-day", "corporate-reset-day", "corporate-reset-day"],
       description: [
         "Corporate Reset Day bij BEAM Vitality Center in Sint-Martens-Latem: een begeleide teamdag rond stressbeheersing, herstel en menselijke energie.",
-        "Corporate Reset Day au BEAM Vitality Center à Sint-Martens-Latem : une journée d'équipe accompagnée autour de la gestion du stress, de la récupération et de l'énergie humaine.",
+        "Corporate Reset Day au BEAM Vitality Center à Sint-Martens-Latem : une journée d'équipe guidée sur la gestion du stress, la récupération et l'énergie humaine.",
         "Corporate Reset Day at BEAM Vitality Center in Sint-Martens-Latem: a guided team day on stress management, recovery and human energy.",
       ],
     },
@@ -468,7 +468,7 @@ export const PAGES: Record<string, PageModule> = {
       path: ["discovery-experience", "discovery-experience", "discovery-experience"],
       description: [
         "BEAM Discovery Experience: een begeleide ervaring van 3,5 uur voor teams bij BEAM Vitality Center in Sint-Martens-Latem, rond energie, stress en herstel.",
-        "BEAM Discovery Experience : une expérience accompagnée de 3,5 heures pour les équipes au BEAM Vitality Center à Sint-Martens-Latem, autour de l'énergie, du stress et de la récupération.",
+        "BEAM Discovery Experience : 3,5 heures accompagnées pour votre équipe au BEAM Vitality Center à Sint-Martens-Latem, autour de l'énergie, du stress et de la récupération.",
         "BEAM Discovery Experience: a guided 3.5-hour experience for teams at BEAM Vitality Center in Sint-Martens-Latem, about energy, stress and recovery.",
       ],
     },

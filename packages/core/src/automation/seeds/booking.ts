@@ -13,9 +13,9 @@ const t = (slug: string, name: string, path: string, copy: Parameters<typeof see
 
 export const FIRST_BOOKING_TEMPLATES = [
   t("automation.first_booking_preparation", "Automation: first booking preparation", "/account/bookings", {
-    "nl-BE": c("Zo bereid je je eerste bezoek voor", "Wat je meebrengt en hoe je ons vindt.", "Klaar voor je eerste bezoek", "Breng comfortabele kleding mee, kom tien minuten vroeger en lees onze huisregels en openingsuren.", "Bekijk je boeking"),
-    "fr-BE": c("Préparez votre première visite", "Ce qu'il faut apporter et comment nous trouver.", "Prêt·e pour votre première visite", "Apportez des vêtements confortables, arrivez dix minutes plus tôt et lisez notre règlement et nos horaires.", "Voir votre réservation"),
-    en: c("How to prepare for your first visit", "What to bring and how to find us.", "Ready for your first visit", "Bring comfortable clothes, arrive ten minutes early and read our house rules and opening hours.", "View your booking"),
+    "nl-BE": c("Zo bereid je je eerste bezoek voor", "Wat je meebrengt en hoe je ons vindt.", "Klaar voor je eerste bezoek", "Breng comfortabele kleding mee, kom 15 minuten vroeger en lees onze huisregels en openingsuren.", "Bekijk je boeking"),
+    "fr-BE": c("Préparez votre première visite", "Ce qu'il faut apporter et comment nous trouver.", "Prêt·e pour votre première visite", "Apportez des vêtements confortables, arrivez 15 minutes plus tôt et lisez notre règlement et nos horaires.", "Voir votre réservation"),
+    en: c("How to prepare for your first visit", "What to bring and how to find us.", "Ready for your first visit", "Bring comfortable clothes, arrive 15 minutes early and read our house rules and opening hours.", "View your booking"),
   }),
   t("automation.first_booking_intake_reminder", "Automation: first booking intake reminder", "/f/health-declaration", {
     "nl-BE": c("Vul je gezondheidsverklaring in vóór je bezoek", "Zo verloopt je ontvangst vlot.", "Nog één ding vóór je bezoek", "Vul je gezondheidsverklaring en afstandsverklaring online in, dan kan je meteen beginnen.", "Vul de verklaring in"),

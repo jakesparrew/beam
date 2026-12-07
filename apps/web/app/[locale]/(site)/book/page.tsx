@@ -109,7 +109,7 @@ export default async function PublicBookPage({ params, searchParams }: { params:
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
       <BookSteps current={2} tr={tr} />
       <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <header className="space-y-3">
             <a href={base} className="text-sm text-muted-foreground underline-offset-4 hover:underline">
               ← {tr("site.bookFlow.s2.change")}

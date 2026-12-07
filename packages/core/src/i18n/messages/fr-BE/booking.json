@@ -467,7 +467,8 @@
       "pick_person": "Choisissez une personne :",
       "pay_at_desk_short": "Paiement à l’accueil",
       "over_capacity_short": "Hors capacité",
-      "search_placeholder": "Rechercher par nom, e-mail, téléphone ou numéro client…"
+      "search_placeholder": "Rechercher par nom, e-mail, téléphone ou numéro client…",
+      "booked_on": "Réservé le"
     },
     "manual": {
       "title": "Nouvelle réservation",
@@ -733,7 +734,9 @@
         "qr": "Montrez ce code à l’accueil.",
         "cta": "Voir ma réservation",
         "join": "Ce webinaire a lieu sur WebinarGeek. Le bouton ci-dessous vous mène à la page du webinaire.",
-        "join_cta": "Accéder au webinaire"
+        "join_cta": "Accéder au webinaire",
+        "visit": "Avant de venir, lisez notre règlement intérieur et nos infos pratiques : comment nous trouver, quelle tenue porter et comment vous préparer. Arrivez 15 minutes avant votre séance.",
+        "visit_cta": "Règlement et infos pratiques"
       },
       "booking_rescheduled": {
         "subject": "Votre réservation est déplacée au {date}",
@@ -747,7 +750,9 @@
         "heading": "Vous êtes invité",
         "intro": "{ownerFirstName} a réservé {title} le {date} pour vous.",
         "qr": "Montrez ce code à l’accueil.",
-        "cta": "Voir la réservation"
+        "cta": "Voir la réservation",
+        "visit": "Avant de venir, lisez notre règlement intérieur et nos infos pratiques : comment nous trouver, quelle tenue porter et comment vous préparer. Arrivez 15 minutes avant votre séance.",
+        "visit_cta": "Règlement et infos pratiques"
       },
       "booking_cancelled": {
         "subject": "Votre réservation pour {title} est annulée",

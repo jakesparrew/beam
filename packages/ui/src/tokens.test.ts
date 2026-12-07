@@ -50,13 +50,20 @@ function resolve(theme: Theme, name: string): string {
   return value;
 }
 
-/** OKLCH (Björn Ottosson's matrices) to linear sRGB, clipped to the gamut. */
-function oklchToLinearSrgb(value: string): [number, number, number] {
+/** `#rrggbb`, or OKLCH (Björn Ottosson's matrices), to linear sRGB, clipped to the gamut. */
+function toLinearSrgb(value: string): [number, number, number] {
+  if (/^#[0-9a-f]{6}$/i.test(value)) {
+    const channel = (at: number) => {
+      const v = parseInt(value.slice(at, at + 2), 16) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    };
+    return [channel(1), channel(3), channel(5)];
+  }
   const m =
     /^oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+)\s*(?:\/\s*([\d.]+%?))?\s*\)$/.exec(
       value,
     );
-  if (!m) throw new Error(`not an oklch() colour: ${value}`);
+  if (!m) throw new Error(`neither #rrggbb nor oklch(): ${value}`);
   if (m[5] !== undefined)
     throw new Error(`text colours must be opaque: ${value}`);
   const L = Number(m[1]) / (m[2] === "%" ? 100 : 1);
@@ -86,7 +93,7 @@ function quantize(x: number): number {
 }
 
 function luminance(value: string): number {
-  const [r, g, b] = oklchToLinearSrgb(value).map(quantize) as [number, number, number];
+  const [r, g, b] = toLinearSrgb(value).map(quantize) as [number, number, number];
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 

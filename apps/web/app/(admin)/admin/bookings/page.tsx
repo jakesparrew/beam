@@ -172,12 +172,13 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
       ) : (
         <Surface flush data-testid="admin-bookings-list">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[50rem] text-[0.8125rem]">
+            <table className="w-full min-w-[58rem] text-[0.8125rem]">
               <thead className="bg-[#faf9f6]">
                 <tr className="border-b border-border">
                   <th scope="col" className={th}>{tr("booking.bookings.person")}</th>
                   <th scope="col" className={th}>{tr("booking.bookings.session")}</th>
                   <th scope="col" className={cn(th, "w-36")}>{tr("booking.bookings.starts_at")}</th>
+                  <th scope="col" className={cn(th, "w-36")}>{tr("booking.bookings.booked_on")}</th>
                   <th scope="col" className={cn(th, "w-40")}>{tr("booking.bookings.filter_paid_with")}</th>
                   <th scope="col" className={cn(th, "w-32")}>{tr("booking.bookings.filter_source")}</th>
                   <th scope="col" className={cn(th, "w-40")}>{tr("booking.bookings.filter_status")}</th>
@@ -201,7 +202,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                       <td className={td}>
                         <Link href={link} className="grid leading-tight">
                           <span className="font-medium">{show(r.sessionTitle, locale)}</span>
-                          <span className="text-[0.75rem] text-muted-foreground">{tr(`booking.kind.${r.kind}`)}</span>
+                          {show(r.sessionTitle, locale) === tr(`booking.kind.${r.kind}`) ? null : <span className="text-[0.75rem] text-muted-foreground">{tr(`booking.kind.${r.kind}`)}</span>}
                         </Link>
                       </td>
                       <td className={cn(td, "whitespace-nowrap tabular-nums")}>
@@ -210,9 +211,15 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                           <span className="text-[0.75rem] text-muted-foreground">{brusselsTime(r.startsAt)}</span>
                         </Link>
                       </td>
+                      <td className={cn(td, "whitespace-nowrap tabular-nums")} data-testid="booked-on">
+                        <Link href={link} className="grid leading-tight">
+                          <span>{formatDate(r.createdAt, locale)}</span>
+                          <span className="text-[0.75rem] text-muted-foreground">{brusselsTime(r.createdAt)}</span>
+                        </Link>
+                      </td>
                       <td className={td}>
                         <span className="grid leading-tight">
-                          <span>{tr(`booking.paidWith.${r.paidWith}`)}</span>
+                          <span>{r.isUnpaid ? "–" : tr(`booking.paidWith.${r.paidWith}`)}</span>
                           {r.isPayAtDesk ? <span className="text-[0.75rem] text-[var(--status-warn)]">{tr("booking.bookings.pay_at_desk_short")}</span> : null}
                         </span>
                       </td>

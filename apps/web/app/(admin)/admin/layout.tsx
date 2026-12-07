@@ -105,6 +105,9 @@ const GROUPS: ReadonlyArray<{ key: string; label: string; icon: string; keys: st
   },
 ];
 
+/** Greyed out in the menu for now (owner, December 2026): shown but not clickable, without its count. */
+const GREYED: ReadonlySet<string> = new Set(["crm.tasks"]);
+
 /** A badge that throws or takes longer than this is left out; the shell never waits on it. */
 const BADGE_TIMEOUT_MS = 800;
 
@@ -145,7 +148,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     const items = g.keys.flatMap((key) => {
       const hit = byKey.get(key);
       if (!hit) return [];
-      return [{ key, href: hit.e.href, label: soft(g.labels?.[key] ?? hit.e.labelKey), icon: hit.e.icon, ...(hit.n ? { badge: hit.n } : {}) }];
+      return [{ key, href: hit.e.href, label: soft(g.labels?.[key] ?? hit.e.labelKey), icon: hit.e.icon, ...(GREYED.has(key) ? { disabled: tr("platform.shell.soon") } : hit.n ? { badge: hit.n } : {}) }];
     });
     if (!items.length) return [];
     // Duplicate hrefs (one page listed by two modules) show once; a one-page group has no sub-rows.

@@ -37,6 +37,7 @@ import { createOrder } from "@/modules/commerce/api";
 import { InsufficientCreditsError, SharingNotAllowedError, checkCredits, consumeCredits, getGuestUsesLeft, getMembershipForPerson } from "@/modules/credits/api";
 import { createPersonWithoutEmail, findOrCreatePersonByEmail, getPersonStatus } from "@/modules/crm/api";
 import { sendTransactional } from "@/modules/email/api";
+import { getPageUrl } from "@/modules/site/api";
 import { ensureHealthAndContact, type EmergencyContactInput } from "./declarations";
 import { recordBookingFact } from "./facts";
 import { confirmPackageSeat, linkOrderLines } from "./order-hooks";
@@ -285,11 +286,12 @@ function isUniqueViolation(error: unknown): boolean {
  * R59: `booking.booking_confirmed` (owner) or `booking.guest_invited` (guest), QR inline, key
  * `booking:<id>:confirmed`. Owner requirement 5: a WebinarGeek webinar adds its link to the email,
  * and a confirmed seat with a broadcast id enqueues `bookings.register_webinargeek` (same transaction).
+ * A day or night session links the "Your visit" page (house rules, preparation), when it is published.
  */
 export async function sendConfirmationEmail(
   ctx: Ctx,
   booking: BookingRow,
-  session: Pick<SessionRow, "title" | "startsAt"> & Partial<Pick<SessionRow, "webinarGeekUrl" | "webinarGeekBroadcastId">>,
+  session: Pick<SessionRow, "kind" | "title" | "startsAt"> & Partial<Pick<SessionRow, "webinarGeekUrl" | "webinarGeekBroadcastId">>,
   opts: { payAtDesk?: boolean } = {},
 ): Promise<boolean> {
   if (booking.status === "confirmed" && session.webinarGeekBroadcastId) {
@@ -302,10 +304,13 @@ export async function sendConfirmationEmail(
   // the QR (the guest template keeps its QR).
   const joinUrl = booking.guestOfBookingId ? null : (session.webinarGeekUrl ?? null);
   const fileId = joinUrl ? null : await renderCheckinQr(ctx, booking);
+  const visitPage = session.kind === "event" ? null : await getPageUrl(ctx.tx, { slug: "your-visit" }, locale);
   const base = {
     title: pick(session.title, locale, "session title"),
     date: formatDateTime(session.startsAt, locale, "full"),
     url: appUrl(`/${URL_SEGMENT[locale]}/account/bookings/${booking.id}`),
+    // On this deployment's own host, like `url`: the canonical origin is www.beam.be everywhere.
+    ...(visitPage ? { visitUrl: appUrl(new URL(visitPage).pathname) } : {}),
   };
   let template = "booking.booking_confirmed";
   let data: Record<string, unknown> = { ...base, payAtDesk: opts.payAtDesk ?? false, ...(joinUrl ? { joinUrl } : {}) };

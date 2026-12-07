@@ -131,16 +131,21 @@ describe("/admin/dashboard renders ActionCard.secondary and ActionCard.linkHref"
       { key: "shared_package_abuse", count: 1, rows: [], canCreateTask: false, linkHref: SHARING_REVIEW_HREF },
       { key: "vip_inactive", count: 0, rows: [], canCreateTask: false },
     ];
-    const html = renderToStaticMarkup(await DashboardPage({ searchParams: Promise.resolve({}) }));
     const tr = translator(await adminLocale());
+    // The overview names the lists that need something, each opening its own page.
+    const overview = renderToStaticMarkup(await DashboardPage({ searchParams: Promise.resolve({}) }));
+    expect(overview).toContain('data-testid="follow-up-webinar_leads_not_booked"');
+    expect(overview).toContain('href="/admin/dashboard?card=shared_package_abuse"');
+    expect(overview).not.toContain('data-testid="follow-up-vip_inactive"');
+
+    const open = async (card: string) => renderToStaticMarkup(await DashboardPage({ searchParams: Promise.resolve({ card }) }));
     const secondary = tr("ops.dashboard.card.webinar_leads_not_booked.secondary", { count: 2 });
     expect(secondary).toContain("2");
-    const webinar = html.slice(html.indexOf('data-testid="action-card-webinar_leads_not_booked"'), html.indexOf('data-testid="action-card-shared_package_abuse"'));
-    expect(webinar).toContain(secondary.replace(/'/g, "&#x27;"));
-    const sharing = html.slice(html.indexOf('data-testid="action-card-shared_package_abuse"'), html.indexOf('data-testid="action-card-vip_inactive"'));
+    expect(await open("webinar_leads_not_booked")).toContain(secondary.replace(/'/g, "&#x27;"));
+    const sharing = await open("shared_package_abuse");
     expect(sharing).toContain(`href="${SHARING_REVIEW_HREF}"`);
     expect(sharing).toContain(tr("ops.dashboard.card.shared_package_abuse.review"));
-    const vip = html.slice(html.indexOf('data-testid="action-card-vip_inactive"'));
+    const vip = await open("vip_inactive");
     expect(vip).not.toContain("action-card-secondary");
     expect(vip).not.toContain("action-card-link");
   });

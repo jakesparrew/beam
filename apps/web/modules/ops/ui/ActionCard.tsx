@@ -9,25 +9,10 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
-import { IconBadge, NavIcon, StatusPill, type StatusTone } from "@beam/ui";
+import { IconBadge, NavIcon, StatusPill } from "@beam/ui";
 import type { ActionCardKey } from "@beam/core/ops";
 import { createTaskFromCard } from "../dashboard/actions";
-
-/** Each list's icon tile and the tone of its count (back-office design: red for what is overdue or failed). */
-const LOOK: Record<ActionCardKey, { icon: string; tone: StatusTone }> = {
-  packages_nearing_completion: { icon: "package", tone: "warn" },
-  vip_inactive: { icon: "user-x", tone: "warn" },
-  new_leads_follow_up: { icon: "user-plus", tone: "info" },
-  b2b_proposals: { icon: "briefcase", tone: "info" },
-  memberships_expiring: { icon: "badge-check", tone: "member" },
-  failed_payments: { icon: "credit-card", tone: "bad" },
-  open_accounts: { icon: "receipt", tone: "warn" },
-  webinar_leads_not_booked: { icon: "video", tone: "info" },
-  unused_packages_expiring: { icon: "hourglass", tone: "warn" },
-  shared_package_abuse: { icon: "shield", tone: "bad" },
-  overdue_tasks: { icon: "clipboard-list", tone: "bad" },
-  overdue_privacy_requests: { icon: "shield-check", tone: "bad" },
-};
+import { ACTION_LOOK } from "./action-look";
 
 export type ActionCardRowView = {
   personId: string | null;
@@ -97,7 +82,7 @@ export function ActionCard({
     }));
   }
 
-  const look = LOOK[cardKey];
+  const look = ACTION_LOOK[cardKey];
   return (
     <details className="group border-b border-border last:border-b-0" data-testid={`action-card-${cardKey}`} data-count={count} open={open}>
       <summary className="grid cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 px-5 py-3 transition-colors hover:bg-[var(--bo-row-hover)] md:grid-cols-[auto_minmax(0,1fr)_minmax(0,14rem)_auto_auto] [&::-webkit-details-marker]:hidden">

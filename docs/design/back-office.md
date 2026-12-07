@@ -14,7 +14,7 @@ portal have their own looks and are not covered.
 | Primitives | `packages/ui/src/back-office.tsx` (exported from `@beam/ui`) |
 | Shell (frame, sidebar, top bar) | `packages/ui/src/admin-shell.tsx`, wired in `apps/web/app/(admin)/admin/layout.tsx` |
 | Page kit (headers, toolbars, tables) | `apps/web/modules/platform/ui/admin-kit.tsx`, `admin-list-kit.tsx` (app pages only; module components use `@beam/ui`, PL-82) |
-| Reference screen | `/admin/dashboard` (`apps/web/modules/ops/ui/DailyDashboard.tsx`) |
+| Reference screen | `/admin/dashboard` (`apps/web/app/(admin)/admin/dashboard/overview.tsx`) |
 
 ## Tokens
 
@@ -74,7 +74,7 @@ Use them in that order; a series keeps its colour on every chart.
 
 | Component | Use it for |
 | --- | --- |
-| `StatCard` | One key figure: label (+ `info` tooltip), solid `IconBadge` top right, the number, a `delta` against the previous comparable period (green up, red down; `goodWhen: "down"` for no-shows) or a `hint`. Four in a row on a dashboard. |
+| `StatCard` | One key figure: label (+ `info` tooltip), solid `IconBadge` top right, the number, a `delta` against the previous comparable period (green up, red down; `goodWhen: "down"` for no-shows) or a `hint`. For a report page; an overview or a list uses the slim `KpiStrip`. |
 | `ChartCard` | Any titled block: title, muted subtitle, compact `actions` on the right (a `SegmentedTabs`, a "View all" link), optional `footer`. `flush` for lists and tables. |
 | `StatusPill` | Every status word: soft background, coloured dot, the word. Never colour alone. |
 | `IconBadge` | Small rounded icon tile: soft in lists ("Upcoming", follow-up lists), solid in stat cards. Decorative. |
@@ -88,7 +88,7 @@ Use them in that order; a series keeps its colour on every chart.
 Page kit (`admin-kit`, app pages): `PageHeader`, `PrimaryAction` (navy, one per page),
 `SecondaryAction` (outlined), `MoreMenu` (⋯), `Segmented`, `PeriodSwitch`, `Surface`,
 `OccupancyBar`, `StatusPill`, and the `th` / `td` cell classes; `admin-list-kit`: `ListToolbar`,
-`KpiStrip`, `Notice`, `Initials`, `rowClass`. Module client components use the `@beam/ui`
+`KpiStrip` (one slim row: label, figure, note; never repeat numbers the filter chips already show), `Notice`, `Initials`, `rowClass`. Module client components use the `@beam/ui`
 primitives (their own `ui/kit.tsx` delegates to them).
 
 ## The frame
@@ -103,6 +103,7 @@ primitives (their own `ui/kit.tsx` delegates to them).
 
 ## Do
 
+- Make what you see the way in (owner, December 2026): a figure or a card opens its section, a row opens that one booking, payment or session, a client's name opens the client.
 - Put one primary (navy) action per screen; everything else outlined or a link.
 - Show status as `StatusPill` with a word; show capacity as `HatchedBar`.
 - Give every chart a text alternative: an `aria-label` per bar link, an sr-only summary or table.
@@ -111,8 +112,9 @@ primitives (their own `ui/kit.tsx` delegates to them).
 
 ## Don't
 
+- No large figure cards, no empty sections, no button that repeats the menu.
 - No new colours: pick a tone or a chart series. No hex values in pages when a token exists.
-- No heavy borders, no strong shadows, no gradients except the soft gold wash of the suggestion line and the assistant card.
+- No heavy borders, no strong shadows, no gradients.
 - No chart library: charts are HTML and CSS.
 - No icon-only button without an accessible name; no text below 4.5:1.
 - Do not restyle the email editor (`apps/web/modules/email/ui/`) from here; it has its own full-screen layout.

@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { DbHandle } from "@beam/db";
-import { bookings, capacityHolds } from "@beam/db/schema";
+import { bookings, capacityHolds, payments } from "@beam/db/schema";
 import { createTestDb, makePerson, makeSession } from "@beam/db/testing";
 import { makePaidOrder } from "@beam/db/testing/commerce-factories";
 import { makeCreditGrant, makeEntry, makeMembership } from "@beam/db/testing/credits-factories";
@@ -19,8 +19,8 @@ import { makeCustomer } from "./ops-p3.fixtures";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined, refresh: () => undefined }) }));
 
-const { clientOpportunities, dailyAccess, getClientSnapshot, getDailyCapacity, getDailyRevenue, listDayClients, parseDay, shiftDay } = await import("./daily");
-const { DailyDashboard } = await import("../ui/DailyDashboard");
+const { clientOpportunities, dailyAccess, getClientSnapshot, getDailyCapacity, getDailyRevenue, getNewBookings, getWeekAhead, listDayClients, listRecentBookings, listRecentPayments, parseDay, shiftDay } = await import("./daily");
+const { DashboardOverview } = await import("@/app/(admin)/admin/dashboard/overview");
 type DayClient = Awaited<ReturnType<typeof listDayClients>>[number];
 
 let h: DbHandle;
@@ -92,6 +92,67 @@ describe("getDailyCapacity", () => {
   });
 });
 
+describe("getWeekAhead", () => {
+  it("lists 7 days from the given one with each session's Brussels day and time", async () => {
+    const from = shiftDay(TODAY, 100);
+    const first = await makeSession(h.db, { startsAt: at(from, 9), capacitySeats: 14 });
+    const last = await makeSession(h.db, { startsAt: at(shiftDay(from, 6), 9), capacitySeats: 14 });
+    await makeSession(h.db, { startsAt: at(shiftDay(from, 7), 9) });
+    await makeSession(h.db, { startsAt: at(from, 12), status: "cancelled", cancelledAt: NOW });
+    const w = await getWeekAhead(h.db, { from, locale: "en" });
+    expect(w.days).toHaveLength(7);
+    expect(w.slots.map((s) => [s.sessionId, s.day])).toEqual([
+      [first.id, from],
+      [last.id, shiftDay(from, 6)],
+    ]);
+    expect(w.slots[0]!.time).toMatch(/^1[01]:00$/);
+  });
+});
+
+describe("recent bookings and payments", () => {
+  it("newest first, webinars and lapsed reservations left out; counts real clients over the last 7 days against the 7 before", async () => {
+    // A moment long ago keeps this file's other bookings (made today) out of the windows.
+    const then = new Date(NOW.getTime() - 2000 * DAY);
+    const ago = (days: number) => new Date(then.getTime() - days * DAY);
+    const s = await makeSession(h.db, { startsAt: new Date(then.getTime() + DAY), capacitySeats: 14 });
+    const webinar = await makeSession(h.db, { startsAt: new Date(then.getTime() + DAY), webinarId: randomUUID() });
+    const p = async () => (await makeCustomer(h.db)).id;
+    const row = { sessionId: s.id, paidWith: "free" as const, source: "admin" as const, status: "confirmed" as const };
+    await h.db.insert(bookings).values([
+      { ...row, personId: await p(), createdAt: ago(1) },
+      { ...row, personId: await p(), createdAt: ago(2) },
+      { ...row, personId: await p(), createdAt: ago(9) },
+      { ...row, personId: await p(), createdAt: ago(3), status: "cancelled", cancelledAt: ago(2), cancelReasonCode: "customer" },
+      { ...row, personId: await p(), createdAt: ago(1), status: "reserved", reservedUntil: ago(0.5) },
+      { ...row, personId: await p(), createdAt: ago(1), sessionId: webinar.id },
+      { ...row, personId: (await makePerson(h.db)).id, createdAt: ago(1) }, // tester
+    ]);
+    expect(await getNewBookings(h.db, { now: then })).toMatchObject({ current: 2, previous: 1 });
+
+    const newest = await makeCustomer(h.db, { firstName: "Nora", lastName: "Newest" });
+    await h.db.insert(bookings).values({ ...row, personId: newest.id, createdAt: new Date(NOW.getTime() + DAY) });
+    const [b] = await listRecentBookings(h.db, { now: NOW, locale: "en", limit: 1 });
+    expect(b).toMatchObject({ personId: newest.id, name: "Nora Newest", status: "confirmed" });
+    expect(b!.startsAt.getTime()).toBe(s.startsAt.getTime());
+  });
+
+  it("payments: the latest paid one with its order, client, first line and how many lines follow", async () => {
+    const c = await makeCustomer(h.db, { firstName: "Paul", lastName: "Payer" });
+    const paidAt = new Date(NOW.getTime() + DAY);
+    const lines = [
+      { productKind: "package" as const, unitAmountCents: 60_000 },
+      { productKind: "item" as const, unitAmountCents: 1_500 },
+    ];
+    const { order } = await makePaidOrder(h.db, { personId: c.id, order: { paidAt }, lines });
+    await h.db.insert(payments).values({ orderId: order.id, provider: "mollie", status: "paid", amountCents: order.totalCents, paidAt });
+    await h.db.insert(payments).values({ orderId: order.id, provider: "mollie", status: "failed", amountCents: order.totalCents });
+    const [r, ...others] = await listRecentPayments(h.db, { locale: "en", limit: 5 });
+    expect(others).toEqual([]);
+    expect(r).toMatchObject({ orderId: order.id, personId: c.id, name: "Paul Payer", amountCents: 61_500, refundedCents: 0, more: 1 });
+    expect(r!.item).not.toBe("");
+  });
+});
+
 describe("getDailyRevenue", () => {
   it("groups the day's paid orders (till included, testers left out) and compares with the same weekday last week", async () => {
     const day = shiftDay(TODAY, -30);
@@ -125,7 +186,7 @@ describe("getDailyRevenue", () => {
 });
 
 describe("listDayClients", () => {
-  it("lists who comes with membership, free credits, packages and first visit; cancelled and testers left out", async () => {
+  it("lists who comes with membership, free credits, packages and first visit; cancelled left out, testers listed like any booking", async () => {
     const day = shiftDay(TODAY, 3);
     const morning = await makeSession(h.db, { startsAt: at(day, 9), capacitySeats: 14 });
     const night = await makeSession(h.db, { kind: "night", startsAt: at(day, 19), capacityBeds: 8 });
@@ -146,10 +207,11 @@ describe("listDayClients", () => {
 
     const cancelled = await makeCustomer(h.db);
     await book(morning.id, cancelled.id, "cancelled");
-    await book(morning.id, (await makePerson(h.db)).id); // tester
+    const tester = await makePerson(h.db, { firstName: "Zoe", lastName: "Tester" });
+    await book(morning.id, tester.id);
 
     const rows = await listDayClients(h.db, { day, now: NOW });
-    expect(rows.map((r) => r.personId)).toEqual([first.id, regular.id]);
+    expect(rows.map((r) => r.personId)).toEqual([first.id, regular.id, tester.id]);
     const ann = rows.find((r) => r.personId === first.id)!;
     expect(ann).toMatchObject({ name: "Ann First", isFirstVisit: true, membership: null, packages: [] });
     const bert = rows.find((r) => r.personId === regular.id)!;
@@ -207,38 +269,47 @@ describe("who sees which block", () => {
     expect(access(["persons.read", "persons.write", "bookings.read", "bookings.write", "waitlist.manage", "commerce.sell", "credits.read", "tasks.all"])).toEqual({
       capacity: true,
       clients: true,
+      bookings: true,
+      payments: true,
       fill: false,
       revenue: false,
     });
   });
 
   it("finance sees revenue; marketing can fill a session; client details need persons.read", () => {
-    expect(access(["persons.read", "reports.read", "reports.finance"])).toMatchObject({ revenue: true, fill: false });
+    expect(access(["persons.read", "reports.read", "reports.finance"])).toMatchObject({ revenue: true, fill: false, bookings: false, payments: false });
     expect(access(["persons.read", "reports.read", "email.write"])).toMatchObject({ revenue: false, fill: true });
-    expect(access(["reports.read"])).toEqual({ capacity: true, clients: false, fill: false, revenue: false });
-    expect(access(["persons.read", "email.write", "reports.finance"])).toEqual({ capacity: false, clients: false, fill: false, revenue: false });
+    expect(access(["reports.read"])).toEqual({ capacity: true, clients: false, bookings: false, payments: false, fill: false, revenue: false });
+    expect(access(["persons.read", "email.write", "reports.finance"])).toEqual({ capacity: false, clients: false, bookings: false, payments: false, fill: false, revenue: false });
   });
 
-  it("the rendered blocks follow the access", async () => {
+  it("the rendered blocks and their links follow the access", async () => {
     const day = shiftDay(TODAY, 3);
     const tr = translator("en");
     const render = async (permissions: string[]) => {
       const ctx = { tx: h.db, actor: staffActor({ permissions }), now: NOW, locale: "en" as const };
-      return renderToStaticMarkup(await DailyDashboard({ ctx, tr, day, access: dailyAccess(ctx.actor), errors: {} }));
+      return renderToStaticMarkup(await DashboardOverview({ ctx, tr, day, access: dailyAccess(ctx.actor), errors: {}, cards: [], cardHref: () => "/admin/dashboard" }));
     };
-    const desk = await render(["persons.read", "tasks.all"]);
-    expect(desk).toContain('data-testid="daily-capacity"');
-    expect(desk).toContain('data-testid="daily-clients"');
+    const desk = await render(["persons.read", "bookings.read", "commerce.sell", "tasks.all"]);
     expect(desk).toContain("Ann First");
-    expect(desk).not.toContain('data-testid="daily-revenue"');
+    expect(desk).toMatch(/href="\/admin\/bookings\/[0-9a-f-]{36}"/); // a row opens its booking
+    expect(desk).toMatch(/href="\/admin\/persons\/[0-9a-f-]{36}"/); // a name opens the client
+    expect(desk).toMatch(/href="\/admin\/orders\/[0-9a-f-]{36}"/); // a payment opens its order
+    expect(desk).toContain('href="/admin/orders"');
+    expect(desk).not.toContain("/admin/reports/revenue");
     expect(desk).not.toContain('data-testid="fill-session"');
 
-    const owner = await render(["reports.read", "reports.finance", "persons.read", "email.write"]);
-    expect(owner).toContain('data-testid="daily-revenue"');
+    const owner = await render(["reports.read", "reports.finance", "persons.read", "bookings.read", "email.write"]);
+    expect(owner).toContain('data-kpi="revenue-day"');
+    expect(owner).toContain('data-kpi="revenue-month"');
     expect(owner).toContain('data-opportunity="first_visit"');
 
+    // Without `bookings.read` the figures stay, the links to pages that would refuse are gone.
     const noClients = await render(["reports.read"]);
-    expect(noClients).not.toContain('data-testid="daily-clients"');
+    expect(noClients).toContain('data-testid="daily-slot"');
     expect(noClients).not.toContain("Ann First");
+    expect(noClients).not.toContain("/admin/sessions");
+    expect(noClients).not.toContain("/admin/bookings");
+    expect(noClients).not.toContain('data-testid="recent-payments"');
   });
 });

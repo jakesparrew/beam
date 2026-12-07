@@ -22,7 +22,21 @@ export const BookingConfirmedProps = z.object({
   payAtDesk: z.boolean().default(false),
   /** Owner requirement 5: the WebinarGeek link of a webinar (registration or watch page). */
   joinUrl: z.string().url().optional(),
+  /** Day and night sessions: the "Your visit" page (house rules, preparation, how to find BEAM). */
+  visitUrl: z.string().url().optional(),
 });
+
+/** Asks the visitor to read the "Your visit" page before a day or night session. */
+export function VisitInfo({ url, text, cta, locale }: { url: string; text: string | undefined; cta: string | undefined; locale: TemplateComponentProps<typeof BookingConfirmedProps>["locale"] }) {
+  return (
+    <>
+      <EmailText>{text}</EmailText>
+      <EmailButton href={url} locale={locale}>
+        {cta}
+      </EmailButton>
+    </>
+  );
+}
 
 /** The QR block shared by the booking templates. */
 export function CheckinQr({ caption }: { caption: string }) {
@@ -36,7 +50,7 @@ export function CheckinQr({ caption }: { caption: string }) {
   );
 }
 
-export function BookingConfirmed({ title, date, url, payAtDesk, joinUrl, copy, locale }: TemplateComponentProps<typeof BookingConfirmedProps>) {
+export function BookingConfirmed({ title, date, url, payAtDesk, joinUrl, visitUrl, copy, locale }: TemplateComponentProps<typeof BookingConfirmedProps>) {
   return (
     <EmailLayout locale={locale} preheader={copy.intro} hero={"space"}>
       <EmailHeading>{copy.heading}</EmailHeading>
@@ -53,6 +67,7 @@ export function BookingConfirmed({ title, date, url, payAtDesk, joinUrl, copy, l
       ) : (
         <CheckinQr caption={copy.qr ?? ""} />
       )}
+      {visitUrl ? <VisitInfo url={visitUrl} text={copy.visit} cta={copy.visit_cta} locale={locale} /> : null}
       <EmailButton href={url} locale={locale}>
         {copy.cta}
       </EmailButton>

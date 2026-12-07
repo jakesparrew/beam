@@ -29,6 +29,8 @@ import { TicketTypesForm } from "@/modules/booking/ui/ticket-types-form";
 import { listTicketTypesWithSold, readAvailabilityRow } from "@/modules/booking/server/book";
 import { EventDetailsForm, EventMediaPanel } from "@/modules/booking/ui/event-details";
 import { getProductPrice } from "@/modules/commerce/api";
+import { FillSessionButton } from "@/modules/ops/ui/FillSessionButton";
+import { fillSessionLabels } from "@/modules/ops/ui/fill-session-labels";
 import { PageHeader, PrimaryAction, Segmented, StatusPill, Surface, td, th, type Tone } from "@/modules/platform/ui/admin-kit";
 import { files } from "@beam/db/schema";
 import { inArray } from "@/lib/ctx";
@@ -158,6 +160,9 @@ export default async function SessionDetailPage({ params, searchParams }: { para
               <a href={`/admin/sessions/${id}/registrations.csv`} className={secondary} data-testid="registrations-csv">
                 {tr("booking.event.export_csv")}
               </a>
+            ) : null}
+            {hasPermission(actor, "email.write") && session.status === "open" && !session.webinarId && session.startsAt > now && block && block.availableTotal > 0 ? (
+              <FillSessionButton sessionId={id} size="default" labels={fillSessionLabels(tr, Object.fromEntries(["unauthorized", "forbidden", "validation", "not_found", "conflict", "rate_limited"].map((c) => [c, tr(`platform.errors.${c}`)])))} />
             ) : null}
             {canWrite && !cancelled ? <PrimaryAction href={`/admin/bookings/new?sessionId=${id}` as Route}>+ {tr("booking.session.manual_booking")}</PrimaryAction> : null}
           </>

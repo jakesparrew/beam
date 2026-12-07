@@ -74,7 +74,8 @@
       "more": "Meer",
       "website": "Naar de website",
       "search_label": "Klanten zoeken",
-      "search_placeholder": "Zoek een klant…"
+      "search_placeholder": "Zoek een klant…",
+      "soon": "Binnenkort"
     },
     "permissions": {
       "settings_write": "Instellingen van het platform en de modules wijzigen",

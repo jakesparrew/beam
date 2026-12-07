@@ -1,8 +1,8 @@
 /**
  * The public header (site spec section 5): BEAM's logo linking home, the `header` menu (depth 2,
  * keyboard-operable: sub-items are a plain nested list revealed on hover and focus), the locale
- * switch, the account link ("Hi <name>" when signed in: customers to their account, staff to the
- * back-office) and the gold "Book your session" pill, and the mobile menu. Sticky, on navy.
+ * switch, the account link ("Log in", or "My account" when signed in: customers to their account, staff to
+ * the back-office) and the gold "Book your session" pill, and the mobile menu. Sticky, on navy.
  */
 import { LOCALES, type Locale } from "@beam/core/i18n";
 import { localePath, portalPath } from "@beam/core/site";
@@ -63,7 +63,7 @@ export function SiteHeader({ locale, items, brand, tr }: { locale: Locale; items
           <AccountLink
             accountHref={portalPath(locale, "home")}
             label={tr("site.public.header.account")}
-            helloTemplate={tr("site.public.header.hello", { name: "{name}" })}
+            loginLabel={tr("site.public.header.login")}
             className="hidden items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-[#fffaef]/90 transition hover:bg-[#fffaef]/10 xl:inline-flex"
           />
           <a href={localePath(locale, "book")} className={`${goldButtonClass} whitespace-nowrap py-1.5 pr-1.5 pl-5 max-sm:hidden`}>
@@ -76,7 +76,7 @@ export function SiteHeader({ locale, items, brand, tr }: { locale: Locale; items
               <AccountLink
                 accountHref={portalPath(locale, "home")}
                 label={tr("site.public.header.account")}
-                helloTemplate={tr("site.public.header.hello", { name: "{name}" })}
+                loginLabel={tr("site.public.header.login")}
                 className="inline-flex items-center gap-2 text-sm font-medium"
               />
             </div>

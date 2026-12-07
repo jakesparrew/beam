@@ -129,6 +129,19 @@
   padding-inline: 1.5rem;
 }
 
+/* The header's account link until it knows who is signed in; CSS only, so it also shows when scripts do not run. */
+.site-await {
+  animation: site-await 0s linear 1.5s both;
+}
+@keyframes site-await {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* Slow zoom on hover for image panels and cards. */
 .site-zoom img {
   transition: transform 1.2s cubic-bezier(0.2, 0.6, 0.2, 1);

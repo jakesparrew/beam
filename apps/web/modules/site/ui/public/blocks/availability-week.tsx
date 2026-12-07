@@ -67,7 +67,7 @@ export function AvailabilityWeeks({ weeks, night, labels, pick }: { weeks: Week[
           </button>
         </div>
       </div>
-      <ul className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2 md:grid md:grid-cols-7 md:overflow-visible">
+      <ul className="relative -mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2 md:grid md:grid-cols-7 md:overflow-visible">
         {week.days.map((d) => {
           const closed = d.slots.length === 0;
           return (

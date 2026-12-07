@@ -2,7 +2,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { EmptyState } from "@beam/ui";
 import { ACQUISITION_SOURCES, PERSON_STATUSES, type AcquisitionSource, type PersonStatus } from "@beam/core/crm";
-import { formatNumber, isLocale, type Locale } from "@beam/core/i18n";
+import { isLocale, type Locale } from "@beam/core/i18n";
 import { hasPermission, requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
 import { adminLocale, messageTemplate, translator } from "@/lib/i18n";
@@ -10,7 +10,7 @@ import { getPersonListFacts, getPersonListKpis, listPersons, listSegments, listT
 import { PersonsTable } from "@/modules/crm/ui/person-search";
 import { localeOptions, sourceOptions } from "@/modules/crm/ui/status-badge";
 import { MoreMenu, PageHeader, PrimaryAction, SecondaryAction } from "@/modules/platform/ui/admin-kit";
-import { Field, fieldClass, KpiStrip, ListToolbar, listToolbarLabels, type AppliedFilter } from "@/modules/platform/ui/admin-list-kit";
+import { Field, fieldClass, ListToolbar, listToolbarLabels, type AppliedFilter } from "@/modules/platform/ui/admin-list-kit";
 
 type Search = { q?: string; view?: string; status?: string; tag?: string; segment?: string; locale?: string; source?: string; tester?: string; corporate?: string; page?: string; sort?: string };
 
@@ -110,7 +110,6 @@ export default async function PersonsPage({ searchParams }: { searchParams: Prom
   const filtered = !!(q || view || moreFilters || corporate);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const selectedTemplate = messageTemplate(locale, "crm.persons.list.selected");
-  const n = (v: number) => formatNumber(v, locale);
   const viewLabel: Record<(typeof VIEWS)[number], string> = { members: l("view_members"), package: l("view_package"), new: l("view_new"), corporate: l("view_corporate") };
 
   const select = (name: string, label: string, value: string | undefined, options: { value: string; label: string }[]) => (
@@ -142,16 +141,6 @@ export default async function PersonsPage({ searchParams }: { searchParams: Prom
             {canWrite ? <PrimaryAction href="/admin/persons/new">+ {l("create")}</PrimaryAction> : null}
           </>
         }
-      />
-
-      <KpiStrip
-        data-testid="persons-kpis"
-        items={[
-          { key: "total", label: l("kpi_total"), value: n(kpis.total), href: href({ view: undefined, page: undefined }) },
-          { key: "members", label: l("kpi_members"), value: n(kpis.members), href: href({ view: "members", page: undefined }) },
-          { key: "package", label: l("kpi_package"), value: n(kpis.withPackage), href: href({ view: "package", page: undefined }) },
-          { key: "new", label: l("kpi_new", { days: NEW_DAYS }), value: n(kpis.newSince), href: href({ view: "new", page: undefined }) },
-        ]}
       />
 
       <ListToolbar

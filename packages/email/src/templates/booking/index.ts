@@ -31,6 +31,7 @@ export const templates = [
       date: "do 12 nov. 2026, 18:30",
       url: "https://beam.example.com/nl/account/bookings/bk_sample",
       payAtDesk: true,
+      visitUrl: "https://beam.example.com/nl/je-bezoek",
     },
     slots: {
       subject: "booking.email.booking_confirmed.subject",
@@ -41,6 +42,8 @@ export const templates = [
       cta: "booking.email.booking_confirmed.cta",
       join: "booking.email.booking_confirmed.join",
       join_cta: "booking.email.booking_confirmed.join_cta",
+      visit: "booking.email.booking_confirmed.visit",
+      visit_cta: "booking.email.booking_confirmed.visit_cta",
     },
   }),
   defineTemplate({
@@ -52,6 +55,7 @@ export const templates = [
       date: "do 12 nov. 2026, 18:30",
       url: "https://beam.example.com/nl/account/bookings/bk_sample/guest",
       ownerFirstName: "An",
+      visitUrl: "https://beam.example.com/nl/je-bezoek",
     },
     slots: {
       subject: "booking.email.guest_invited.subject",
@@ -59,6 +63,8 @@ export const templates = [
       intro: "booking.email.guest_invited.intro",
       qr: "booking.email.guest_invited.qr",
       cta: "booking.email.guest_invited.cta",
+      visit: "booking.email.guest_invited.visit",
+      visit_cta: "booking.email.guest_invited.visit_cta",
     },
   }),
   defineTemplate({

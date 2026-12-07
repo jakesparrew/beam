@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DbHandle } from "@beam/db";
 import { emailMessages } from "@beam/db/schema";
+import { seedSiteContent } from "@beam/db/seed/site";
 import { createTestDb, makePerson, makeUser } from "@beam/db/testing";
 import { makeCreditGrant } from "@beam/db/testing/credits-factories";
 import { eq, type Actor } from "@/lib/ctx";
@@ -177,5 +178,18 @@ describe("addGuestRow (R54-R56)", () => {
     const override = staffActor({ userId: staffUserId, permissions: ["bookings.write", "bookings.override"] });
     const res = await add(override, { ownerBookingId: ownerBooking.id, guest: { firstName: "K", lastName: "Gast", payWith: "free" }, reason: "friend" });
     expect(await bookingById(h.db, res.bookingId)).toMatchObject({ paidWith: "free", source: "admin", notes: "friend" });
+  });
+});
+
+describe("the confirmation links the house rules page", () => {
+  it("for day sessions on this host, never for events", async () => {
+    await seedSiteContent(h.db);
+    const linkFor = async (kind: "day" | "event") => {
+      const { ownerBooking } = await ownerOn(await openSession(h.db, { ...FREE, kind }));
+      const mail = await emailByKey(h.db, `booking:${ownerBooking.id}:confirmed`);
+      return (mail!.props as { visitUrl?: string }).visitUrl ?? null;
+    };
+    expect(await linkFor("day")).toBe(`${(process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "")}/nl/je-bezoek`);
+    expect(await linkFor("event")).toBeNull();
   });
 });

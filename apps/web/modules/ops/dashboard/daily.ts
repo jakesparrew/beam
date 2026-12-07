@@ -1,13 +1,14 @@
 /**
- * The day view at the top of `/admin/dashboard` (owner requirements, section 6): for one Brussels
- * day, the capacity per session, the clients who come with their membership and package status
- * and the opportunities they open, the sessions of the next 7 days with free places, and the
- * revenue of the day against the same weekday a week earlier. Read-only SQL over booking's
+ * The data of `/admin/dashboard` (owner requirements, section 6): for one Brussels day, the
+ * capacity per session, the clients who come with their membership and package status and the
+ * opportunities they open; the places booked over the next 7 days; the latest bookings and
+ * payments; and the revenue against the period before. Read-only SQL over booking's
  * `v_session_availability`, credits' `v_credit_grant_balances` and ops' `v_revenue_daily`.
  *
- * Who sees what (`dailyAccess`): every dashboard viewer sees capacity and the sessions to fill;
- * client details need `persons.read`; "fill this session" needs `email.write` (it makes a
- * segment and a campaign draft); revenue needs `reports.finance` (Front Desk does not see it).
+ * Who sees what (`dailyAccess`): every dashboard viewer sees capacity; client details need
+ * `persons.read`; bookings (and links to them) `bookings.read`; payments what `/admin/orders`
+ * asks; "fill this session" needs `email.write` (it makes a segment and a campaign draft);
+ * revenue needs `reports.finance` (Front Desk does not see it).
  */
 import type { DbOrTx } from "@beam/db";
 import type { Locale } from "@beam/core/i18n";
@@ -23,16 +24,16 @@ const DAY_MS = 86_400_000;
 export const EXPIRY_HORIZON_DAYS = 30;
 /** A package with this many credits or fewer left is "almost used up". */
 export const PACKAGE_LOW_UNITS = 1;
-/** The look-ahead of the "sessions to fill" block. */
-export const FILL_AHEAD_DAYS = 7;
 
-export type DailyAccess = { capacity: boolean; clients: boolean; fill: boolean; revenue: boolean };
+export type DailyAccess = { capacity: boolean; clients: boolean; bookings: boolean; payments: boolean; fill: boolean; revenue: boolean };
 
 export function dailyAccess(actor: Actor): DailyAccess {
   const dashboard = holdsAny(actor, ...DASHBOARD_PERMISSIONS);
   return {
     capacity: dashboard,
     clients: dashboard && holdsAny(actor, "persons.read"),
+    bookings: dashboard && holdsAny(actor, "bookings.read"),
+    payments: dashboard && holdsAny(actor, "persons.read") && holdsAny(actor, "commerce.sell", "commerce.refund", "invoices.read"),
     fill: dashboard && holdsAny(actor, "email.write"),
     revenue: dashboard && holdsAny(actor, "reports.finance"),
   };
@@ -117,36 +118,109 @@ export function weekStart(day: string): string {
   return shiftDay(day, -((dow + 6) % 7));
 }
 
-export type WeekOccupancy = { from: string; days: string[]; slots: (CapacitySlot & { day: string; time: string })[] };
+export type AheadSlot = CapacitySlot & { day: string; time: string; open: boolean };
+export type WeekAhead = { days: string[]; slots: AheadSlot[] };
 
 /**
- * Every session of the Monday-to-Sunday week that holds `day` (cancelled ones and webinars left
- * out), with its Brussels day and start time: the cells of the dashboard's week heatmap.
+ * Every session of the 7 days from `from` (cancelled ones and webinars left out), with its
+ * Brussels day and start time: the cells of the dashboard's timetable.
  */
-export async function getWeekOccupancy(db: DbOrTx, input: { day: string; locale: Locale }): Promise<WeekOccupancy> {
-  const from = weekStart(input.day);
-  const days = Array.from({ length: 7 }, (_, i) => shiftDay(from, i));
-  const rows = rowsOf<SlotRow & { day: string; time: string }>(
-    await db.execute(sql`select ${slotColumns(input.locale)},
+export async function getWeekAhead(db: DbOrTx, input: { from: string; locale: Locale }): Promise<WeekAhead> {
+  const days = Array.from({ length: 7 }, (_, i) => shiftDay(input.from, i));
+  const rows = rowsOf<SlotRow & { day: string; time: string; open: boolean }>(
+    await db.execute(sql`select ${slotColumns(input.locale)}, s.status = 'open' as open,
         to_char(s.starts_at at time zone 'Europe/Brussels', 'YYYY-MM-DD') as day,
         to_char(s.starts_at at time zone 'Europe/Brussels', 'HH24:MI') as time
       from sessions s join v_session_availability a on a.session_id = s.id
-      where (s.starts_at at time zone 'Europe/Brussels')::date between ${from}::date and ${days[6]}::date
+      where (s.starts_at at time zone 'Europe/Brussels')::date between ${input.from}::date and ${days[6]}::date
         and s.status <> 'cancelled' and s.webinar_id is null
       order by s.starts_at, s.id`),
   );
-  return { from, days, slots: rows.map((r) => ({ ...toSlot(r), day: r.day, time: r.time })) };
+  return { days, slots: rows.map((r) => ({ ...toSlot(r), day: r.day, time: r.time, open: r.open })) };
 }
 
-/** Open sessions starting within the next 7 days that still have free places (the "fill this session" list). */
-export async function listSessionsToFill(db: DbOrTx, input: { now: Date; locale: Locale }): Promise<CapacitySlot[]> {
-  return rowsOf<SlotRow>(
-    await db.execute(sql`select ${slotColumns(input.locale)}
-      from sessions s join v_session_availability a on a.session_id = s.id
-      where s.starts_at > ${ts(input.now)} and s.starts_at < ${ts(input.now)} + ${FILL_AHEAD_DAYS}::int * interval '1 day'
-        and s.status = 'open' and s.webinar_id is null and a.available_total > 0
-      order by s.starts_at, s.id`),
-  ).map(toSlot);
+// ---------------------------------------------------------------------------------------------
+// 1b. The latest bookings and payments
+// ---------------------------------------------------------------------------------------------
+
+const personName = sql`nullif(trim(concat_ws(' ', pe.first_name, pe.last_name)), '')`;
+/**
+ * A booking on a session (webinars left out); an unpaid reservation counts until it lapses. The
+ * lists show testers too, like the sections they open; only the figures leave them out.
+ */
+const liveBooking = (now: Date) => sql`s.webinar_id is null and pe.erased_at is null
+  and (b.status <> 'reserved' or b.reserved_until > ${ts(now)})`;
+
+export type RecentBooking = {
+  bookingId: string;
+  personId: string;
+  name: string | null;
+  status: "reserved" | "confirmed" | "attended" | "no_show" | "cancelled" | "late_cancelled";
+  bookedAt: Date;
+  title: string;
+  startsAt: Date;
+};
+
+/** The bookings made last, newest first (cancelled ones included, with their status). */
+export async function listRecentBookings(db: DbOrTx, input: { now: Date; locale: Locale; limit: number }): Promise<RecentBooking[]> {
+  const rows = rowsOf<{ id: string; person_id: string; name: string | null; status: RecentBooking["status"]; created_at: string | Date; title: string; starts_at: string | Date }>(
+    await db.execute(sql`select b.id, b.person_id, ${personName} as name, b.status, b.created_at, ${title(input.locale)} as title, s.starts_at
+      from bookings b join sessions s on s.id = b.session_id join persons pe on pe.id = b.person_id
+      where ${liveBooking(input.now)}
+      order by b.created_at desc, b.id desc limit ${input.limit}`),
+  );
+  return rows.map((r) => ({ bookingId: r.id, personId: r.person_id, name: r.name, status: r.status, bookedAt: new Date(r.created_at), title: r.title, startsAt: new Date(r.starts_at) }));
+}
+
+/** Bookings made in the last 7 days and not cancelled, against the 7 days before (testers left out). */
+export async function getNewBookings(db: DbOrTx, input: { now: Date }): Promise<Comparison> {
+  const now = ts(input.now);
+  const [r] = rowsOf<{ cur: number; prev: number }>(
+    await db.execute(sql`select count(*) filter (where b.created_at > ${now} - interval '7 days')::int as cur,
+        count(*) filter (where b.created_at <= ${now} - interval '7 days')::int as prev
+      from bookings b join sessions s on s.id = b.session_id join persons pe on pe.id = b.person_id
+      where ${liveBooking(input.now)} and pe.is_tester = false and b.status not in ('cancelled', 'late_cancelled')
+        and b.created_at > ${now} - interval '14 days' and b.created_at <= ${now}`),
+  );
+  return comparePeriods(Number(r?.cur ?? 0), Number(r?.prev ?? 0));
+}
+
+export type RecentPayment = {
+  paymentId: string;
+  orderId: string;
+  /** Null for a sale at the till without a client. */
+  personId: string | null;
+  name: string | null;
+  amountCents: number;
+  refundedCents: number;
+  paidAt: Date;
+  /** What was bought: the order's first line, and how many lines follow it. */
+  item: string;
+  more: number;
+};
+
+/** The payments received last, newest first (every channel, the till included). */
+export async function listRecentPayments(db: DbOrTx, input: { locale: Locale; limit: number }): Promise<RecentPayment[]> {
+  const rows = rowsOf<{ id: string; order_id: string; person_id: string | null; name: string | null; amount: number; refunded: number; paid_at: string | Date; item: string | null; lines: number }>(
+    await db.execute(sql`select p.id, p.order_id, o.person_id, coalesce(co.name, ${personName}) as name, p.amount_cents as amount, p.refunded_cents as refunded, p.paid_at,
+        (select coalesce(l.description->>${input.locale}, l.description->>'nl-BE') from order_lines l where l.order_id = o.id order by l.line_no limit 1) as item,
+        (select count(*)::int from order_lines l where l.order_id = o.id) as lines
+      from payments p join orders o on o.id = p.order_id
+        left join persons pe on pe.id = o.person_id left join companies co on co.id = o.company_id
+      where p.paid_at is not null and p.status in ('paid', 'partially_refunded', 'refunded')
+      order by p.paid_at desc, p.id desc limit ${input.limit}`),
+  );
+  return rows.map((r) => ({
+    paymentId: r.id,
+    orderId: r.order_id,
+    personId: r.person_id,
+    name: r.name,
+    amountCents: Number(r.amount),
+    refundedCents: Number(r.refunded),
+    paidAt: new Date(r.paid_at),
+    item: r.item ?? "",
+    more: Math.max(0, Number(r.lines) - 1),
+  }));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -157,7 +231,7 @@ export type CreditKind = "day" | "night";
 export type DayClient = {
   personId: string;
   name: string | null;
-  sessions: { sessionId: string; kind: SessionKind; startsAt: Date }[];
+  sessions: { sessionId: string; bookingId: string; kind: SessionKind; startsAt: Date }[];
   /** No earlier confirmed or attended booking. */
   isFirstVisit: boolean;
   membership: {
@@ -215,7 +289,7 @@ function toDayClient(r: ClientRow): DayClient {
   return {
     personId: r.person_id,
     name: r.name,
-    sessions: json<{ sessionId: string; kind: SessionKind; startsAt: string }[]>(r.sessions).map((s) => ({ ...s, startsAt: new Date(s.startsAt) })),
+    sessions: json<{ sessionId: string; bookingId: string; kind: SessionKind; startsAt: string }[]>(r.sessions).map((s) => ({ ...s, startsAt: new Date(s.startsAt) })),
     isFirstVisit: r.is_first_visit,
     membership: r.membership_status
       ? {
@@ -232,20 +306,20 @@ function toDayClient(r: ClientRow): DayClient {
   };
 }
 
-/** The real persons with a live booking on a session of `day`, first arrivals first. */
+/** Everyone with a live booking on a session of `day`, first arrivals first. */
 export async function listDayClients(db: DbOrTx, input: { day: string; now: Date }): Promise<DayClient[]> {
   const now = ts(input.now);
   const rows = rowsOf<ClientRow>(
     await db.execute(sql`
       with day_bookings as (
-        select b.person_id, s.id as session_id, s.kind, s.starts_at
+        select b.id as booking_id, b.person_id, s.id as session_id, s.kind, s.starts_at
         from bookings b join sessions s on s.id = b.session_id join persons pe on pe.id = b.person_id
         where ${onDay("s.starts_at", input.day)} and s.status <> 'cancelled' and s.webinar_id is null
           and (b.status in ('confirmed', 'attended', 'no_show') or (b.status = 'reserved' and b.reserved_until > ${now}))
-          and pe.is_tester = false and pe.erased_at is null and pe.merged_into_person_id is null
+          and pe.erased_at is null and pe.merged_into_person_id is null
       ), people as (
         select person_id, min(starts_at) as first_start,
-          jsonb_agg(jsonb_build_object('sessionId', session_id, 'kind', kind, 'startsAt', starts_at) order by starts_at) as sessions
+          jsonb_agg(jsonb_build_object('sessionId', session_id, 'bookingId', booking_id, 'kind', kind, 'startsAt', starts_at) order by starts_at) as sessions
         from day_bookings group by person_id
       )
       select pp.person_id, nullif(trim(concat_ws(' ', pe.first_name, pe.last_name)), '') as name, pp.sessions,

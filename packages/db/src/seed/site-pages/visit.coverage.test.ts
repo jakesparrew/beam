@@ -1,5 +1,5 @@
 /**
- * The "visit" pages (events, experiences, contact, FAQ) keep every line of their beam.be pages
+ * The "visit" pages (events, experiences, contact, FAQ, your visit) keep every line of their beam.be pages
  * (docs/research/beam-be/, the crawl of the old site) in nl and en. Layout may change, the words
  * may not. A failure names the missing lines.
  */
@@ -21,6 +21,9 @@ const CASES: [file: string, slug: string, i: 0 | 2, opts: CoverageOptions][] = [
   ["en-experiences.md", "experiences", 2, { skip: experienceSkips("EXPERIENCES", "Load more"), corrected: [[/142/, "145"]] }],
   ["contact.md", "contact", 0, { skip: formLines(["Voornaam [text] (required)", "Achternaam [text]", "E-mail [email] (required)", "Bericht [textarea] (required)", 'Submit button: "Stuur bericht"', 'Submit button: "Abonneer"']), corrected: [[/gewoon lets/, "gewoon iets"]] }],
   ["en-contact.md", "contact", 2, { skip: formLines(["First name [text] (required)", "Last name [text]", "Email [email] (required)", "Message [textarea] (required)", 'Submit button: "Send message"', 'Submit button: "Subscribe"']) }],
+  // The sign-off had two typos, and the old headings mixed capitals and spelling.
+  ["horeca.md", "your-visit", 0, { corrected: [[/ene energetische/, "en energetische"], [/Sanne and Christophe/, "Sanne en Christophe"], [/^Parking$/m, "Parkeren"], [/privé parkeerplaatsen/, "privéparkeerplaatsen"], [/Mandalas & NATUURLIJKE/, "mandala’s en natuurlijke"], [/meditatie muziek/, "meditatiemuziek"]] }],
+  ["en-hospitality.md", "your-visit", 2, { corrected: [[/78 naar Deinze/, "78 to Deinze"]] }],
   // "Q:" marks the old accordion's questions; the page title is the h1 and "Slotvraag" only labelled the closing band.
   ["faq.md", "faq", 0, { corrected: [[/\*\*Q: /g, "**"], [/standaard-sessie/, "standaardsessie"]], skip: ["Veelgestelde Vragen BEAM Vitality Center", "Slotvraag"] }],
   ["en-faq.md", "faq", 2, { corrected: [[/\*\*Q: /g, "**"]], skip: ["Frequently Asked Questions BEAM Vitality Center", "Final question"] }],

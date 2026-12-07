@@ -860,7 +860,7 @@
       "header": {
         "account": "My account",
         "book": "Book your session",
-        "hello": "Hi {name}"
+        "login": "Log in"
       },
       "brand": {
         "tagline": "Your energy. Your life.",
@@ -1057,7 +1057,6 @@
         "ageChild": "Under 12 (free)",
         "ageYouth": "12 to 17 ({price})",
         "submit": "Continue to checkout",
-        "next": "Next you review your booking and pay.",
         "booked": "Your booking is confirmed. We sent the details to your email address.",
         "noPayOption": "This session cannot be booked online. Please contact us.",
         "companionsTitle": "Coming with others?",

@@ -3,7 +3,9 @@ import type { DbHandle } from "@beam/db";
 import { bookings } from "@beam/db/schema";
 import { createTestDb, makePerson } from "@beam/db/testing";
 import { resetRuntime } from "@/lib/testing";
+import { eq } from "@/lib/ctx";
 import { DAY, openSession, setBookingRules } from "../server/booking-p3a.fixtures";
+import { paidOrderBooking, unpaidOrderBooking } from "../server/booking-p3b.fixtures";
 import { getBookableSession, getMyBooking, listBookings, listMyBookings, listRescheduleTargets } from "./bookings";
 
 vi.mock("@/lib/auth", () => ({ requirePermission: vi.fn().mockResolvedValue(undefined) }));
@@ -96,5 +98,15 @@ describe("booking queries (booking-P3a)", () => {
     expect(all.nextCursor).toBeNull();
     const rest = await listBookings(h.db, { personId: person.id, cursor: { createdAt: all.rows[0]!.createdAt, id: all.rows[0]!.id } });
     expect(rest.rows.map((r) => r.id)).toEqual(all.rows.slice(1).map((r) => r.id));
+  });
+
+  it("listBookings says which bookings were never paid, also after they lapsed", async () => {
+    const person = await makePerson(h.db);
+    const s = await openSession(h.db, { startsAt: at(30) });
+    const unpaid = await unpaidOrderBooking(h.db, { sessionId: s.id, personId: person.id });
+    await h.db.update(bookings).set({ status: "cancelled", cancelledAt: new Date(), cancelReasonCode: "payment_expired", reservedUntil: null }).where(eq(bookings.id, unpaid.booking.id));
+    const paid = await paidOrderBooking(h.db, { sessionId: s.id, personId: person.id });
+    const { rows } = await listBookings(h.db, { personId: person.id });
+    expect(Object.fromEntries(rows.map((r) => [r.id, r.isUnpaid]))).toEqual({ [unpaid.booking.id]: true, [paid.booking.id]: false });
   });
 });

@@ -74,7 +74,8 @@
       "more": "Plus",
       "website": "Vers le site",
       "search_label": "Rechercher des clients",
-      "search_placeholder": "Rechercher un client…"
+      "search_placeholder": "Rechercher un client…",
+      "soon": "Bientôt disponible"
     },
     "permissions": {
       "settings_write": "Modifier les paramètres de la plateforme et des modules",

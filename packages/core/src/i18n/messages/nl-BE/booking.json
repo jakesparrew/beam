@@ -467,7 +467,8 @@
       "pick_person": "Kies een persoon:",
       "pay_at_desk_short": "Betalen aan het onthaal",
       "over_capacity_short": "Boven capaciteit",
-      "search_placeholder": "Zoek op naam, e-mail, telefoon of klantnummer…"
+      "search_placeholder": "Zoek op naam, e-mail, telefoon of klantnummer…",
+      "booked_on": "Geboekt op"
     },
     "manual": {
       "title": "Nieuwe boeking",
@@ -733,7 +734,9 @@
         "qr": "Toon deze code aan het onthaal.",
         "cta": "Mijn boeking bekijken",
         "join": "Deze webinar loopt via WebinarGeek. Met de knop hieronder kom je op de webinarpagina.",
-        "join_cta": "Naar de webinar"
+        "join_cta": "Naar de webinar",
+        "visit": "Lees voor je komt even onze huisregels en praktische info: hoe je ons vindt, wat je aandoet en hoe je je voorbereidt. Kom 15 minuten voor je sessie.",
+        "visit_cta": "Huisregels en praktische info"
       },
       "booking_rescheduled": {
         "subject": "Je boeking is verplaatst naar {date}",
@@ -747,7 +750,9 @@
         "heading": "Je bent uitgenodigd",
         "intro": "{ownerFirstName} heeft {title} op {date} voor je geboekt.",
         "qr": "Toon deze code aan het onthaal.",
-        "cta": "De boeking bekijken"
+        "cta": "De boeking bekijken",
+        "visit": "Lees voor je komt even onze huisregels en praktische info: hoe je ons vindt, wat je aandoet en hoe je je voorbereidt. Kom 15 minuten voor je sessie.",
+        "visit_cta": "Huisregels en praktische info"
       },
       "booking_cancelled": {
         "subject": "Je boeking voor {title} is geannuleerd",

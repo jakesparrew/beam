@@ -38,7 +38,7 @@ Also set `BETTERSTACK_MONITOR_ID` to the health monitor's id, so the monthly rep
 ## Production configuration (checked by `/api/health`)
 
 `SENSITIVE_DATA_KEY_V<current>` present; `EMAIL_SINK` not set; `PAYMENTS_FAKE` and
-`INTEGRATIONS=fake` not set; Mollie live key (not `test_`); both database URLs with
+`INTEGRATIONS=fake` not set; a live Stripe key (not `sk_test_`) with `STRIPE_WEBHOOK_SECRET`; both database URLs with
 `sslmode=require`.
 
 ## Day of go-live

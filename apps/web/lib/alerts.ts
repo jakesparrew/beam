@@ -110,13 +110,13 @@ export async function runCheckAlerts(ctx: Ctx, deps: CheckAlertsDeps = {}): Prom
     }
   }
 
-  const mollieEvents = await count(tx, sql`select count(*)::int as n from webhook_events where provider = 'mollie' and received_at > now() - interval '24 hours'`);
-  if (mollieEvents === 0) {
+  const paymentEvents = await count(tx, sql`select count(*)::int as n from webhook_events where provider in ('stripe', 'mollie') and received_at > now() - interval '24 hours'`);
+  if (paymentEvents === 0) {
     const onlineOrders = await count(
       tx,
       sql`select count(*)::int as n from orders where channel::text in ('portal', 'site', 'link') and created_at > now() - interval '24 hours'`,
     );
-    if (onlineOrders > 0) raise("mollie-silence", "high", `No Mollie webhook in 24 hours while ${onlineOrders} online order(s) were created.`);
+    if (onlineOrders > 0) raise("payment-webhook-silence", "high", `No payment webhook in 24 hours while ${onlineOrders} online order(s) were created.`);
   }
 
   const down = rowsOf<{ provider: string; failed: number | string }>(
@@ -218,7 +218,10 @@ export function configProblems(env: Env, currentKeyVersion: number): string[] {
   if (env.PAYMENTS_FAKE === "1") problems.push("PAYMENTS_FAKE=1");
   if (env.DEV_SKIP_MFA) problems.push("DEV_SKIP_MFA set");
   if (env.INTEGRATIONS === "fake") problems.push("INTEGRATIONS=fake");
-  if (env.MOLLIE_API_KEY?.startsWith("test_")) problems.push("MOLLIE_API_KEY is a test key");
+  if (env.STRIPE_API_KEY) {
+    if (/^[sr]k_test_/.test(env.STRIPE_API_KEY)) problems.push("STRIPE_API_KEY is a test key");
+    if (!env.STRIPE_WEBHOOK_SECRET) problems.push("STRIPE_WEBHOOK_SECRET missing");
+  } else if (env.MOLLIE_API_KEY?.startsWith("test_")) problems.push("MOLLIE_API_KEY is a test key");
   if (!env.DATABASE_URL || !/[?&]sslmode=require\b/.test(env.DATABASE_URL)) problems.push("DATABASE_URL without sslmode=require");
   return problems;
 }

@@ -17,14 +17,14 @@ import { eq } from "drizzle-orm";
 import { DEFAULT_SITE_SETTINGS, type Block, type Link, type NavItem, type PageKind, type PageSeo, type RichBlockNode } from "@beam/core/site";
 import type { DbOrTx } from "../client";
 import { settings } from "../schema/platform";
-import { navMenus, pageRoutes, pages, pageVersions } from "../schema/site";
+import { navMenus, pageRoutes, pages, pageVersions, redirects } from "../schema/site";
 import type { DefaultSeed } from "./run";
 import { BEAM_SKUS } from "./commerce";
 import { products } from "../schema/commerce";
 import {
   BOOK, DAY_NOTE, FAQ_PRACTICAL, FAQ_SESSIONS, FAQ_TECH, GIFT_NOTE, L_DAY, L_GIFT, L_NIGHT, LOCALES, NIGHT_NOTE, SCHEDULE, SITE_MEDIA,
   book, cards, chapter, cta, faq, hero, iconCards, imageText, per, portal, priceCards, reviews, rt, seedSiteMedia, statement, txt, videoStory,
-  type Builder, type L3, type MediaKey, type MediaSeed, type Part,
+  type Builder, type L3, type MediaKey, type MediaSeed, type PageMeta, type Part,
 } from "./site-kit";
 import { PAGE_MODULES } from "./site-pages";
 
@@ -53,6 +53,8 @@ type SeedPage = {
   noindex?: boolean;
   /** Full block list per locale; when set, `sections` and `extra` are not used. */
   build?: Builder;
+  /** Addresses of the old site that lead to this page. */
+  oldPaths?: PageMeta["oldPaths"];
 };
 
 const PLACEHOLDER: L3 = [
@@ -603,6 +605,12 @@ export async function seedSiteContent(db: DbOrTx, opts: { now?: Date } = {}): Pr
       .insert(pageRoutes)
       .values(LOCALES.map((locale, i) => ({ pageId: row.id, locale, path: page.path[i]!, versionId: version!.id })))
       .onConflictDoNothing();
+    if (page.oldPaths?.length) {
+      await db
+        .insert(redirects)
+        .values(page.oldPaths.map((o) => ({ fromPath: o.from, toPageId: row.id, toLocale: o.locale, source: "manual" as const })))
+        .onConflictDoNothing();
+    }
     created.push(page.slug);
   }
 

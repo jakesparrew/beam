@@ -47,7 +47,6 @@ export type GuestBookLabels = {
   acceptTerms: string;
   readTerms: string;
   submit: string;
-  next: string;
   companionsTitle: string;
   companionsBody: string;
   companion: string;
@@ -222,7 +221,7 @@ export function GuestBookForm(p: GuestBookFormProps) {
   const setExtra = (id: string, n: number) => setExtras((x) => ({ ...x, [id]: Math.max(0, Math.min(MAX_EXTRA, n)) }));
 
   const basket = (
-    <section aria-labelledby="book-summary" className="grid gap-4 rounded-[2rem] bg-card p-6 shadow-[0_1px_2px_rgb(33_40_66/0.04),0_24px_48px_-28px_rgb(33_40_66/0.35)]" data-testid="book-summary">
+    <section aria-labelledby="book-summary" className="grid gap-5 rounded-[2rem] border border-border bg-card p-6 shadow-[0_1px_2px_rgb(33_40_66/0.04),0_24px_48px_-28px_rgb(33_40_66/0.35)]" data-testid="book-summary">
       <h2 id="book-summary" className="font-display text-2xl">
         {p.labels.summaryTitle}
       </h2>
@@ -234,14 +233,12 @@ export function GuestBookForm(p: GuestBookFormProps) {
           </li>
         ) : null}
         {chosen.map((s, i) => (
-          <li key={s.sessionId} className="grid gap-0.5 border-b border-dashed border-border pb-3">
+          <li key={s.sessionId} className="grid gap-0.5 border-b border-border pb-3 last:border-0 last:pb-0">
             <span className="flex items-baseline justify-between gap-3">
-              <span className="font-semibold first-letter:uppercase">
-                {kindLabel(s.kind) ? `${kindLabel(s.kind)} · ` : ""}
-                {s.day}
-              </span>
-              <span className="shrink-0 tabular-nums">{fmt(lineCents(s))}</span>
+              <span className="block text-base font-semibold first-letter:uppercase">{kindLabel(s.kind) || s.day}</span>
+              <span className="shrink-0 text-base font-medium tabular-nums">{fmt(lineCents(s))}</span>
             </span>
+            {kindLabel(s.kind) ? <span className="block text-muted-foreground first-letter:uppercase">{s.day}</span> : null}
             <span className="flex items-center justify-between gap-3 text-muted-foreground">
               <span className="tabular-nums">
                 {s.time} · {p.labels.seats.replace("{n}", String(seatsPer(s)))}
@@ -272,26 +269,22 @@ export function GuestBookForm(p: GuestBookFormProps) {
             </li>
           ))}
       </ul>
-      <p className="flex items-baseline justify-between gap-3">
+      <p className="flex items-baseline justify-between gap-3 border-t border-border pt-4">
         <span className="font-semibold">{p.labels.total}</span>
         <span className="text-2xl font-semibold tabular-nums" data-testid="book-total" suppressHydrationWarning>
           {fmt(total)}
         </span>
       </p>
-      <p className="-mt-2 text-xs text-muted-foreground">{p.labels.totalHint}</p>
       <button
         type="submit"
         form={FORM_ID}
         disabled={pending}
         data-testid="guest-book-submit"
-        className="site-gold site-fill inline-flex h-14 w-full items-center justify-between gap-3 rounded-full pr-2 pl-6 text-base font-semibold text-[#212842] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+        className="site-gold site-fill inline-flex min-h-14 w-full items-center justify-center text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
       >
         {p.labels.submit}
-        <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-[#212842] text-[#fffaef]">
-          →
-        </span>
       </button>
-      <p className="-mt-2 text-center text-xs text-muted-foreground">{p.labels.next}</p>
+      <small className="-mt-2 block text-center text-xs leading-relaxed text-muted-foreground">{p.labels.totalHint}</small>
     </section>
   );
 

@@ -33,6 +33,8 @@ export type NavItem = {
   icon?: string | ReactNode;
   /** A count shown muted on the right of the entry (and read as "(n)"). */
   badge?: number;
+  /** Greyed out and not clickable; the text is its tooltip ("Coming soon"). */
+  disabled?: string;
 };
 
 /** A labelled group of navigation entries (the app filters them by permission). */
@@ -205,6 +207,15 @@ function NavGroup({
       {children.length && open ? (
         <ul className="mt-0.5 mb-1.5 ml-[1.1875rem] grid gap-px border-l border-[#dcdad5] pl-2">
           {children.map((item) => {
+            if (item.disabled)
+              return (
+                <li key={item.key}>
+                  <span aria-disabled="true" title={item.disabled} data-nav-key={item.key} className="flex h-8 cursor-not-allowed items-center rounded-md px-2.5 text-[0.8125rem] text-sidebar-foreground/45 select-none">
+                    <span className="truncate">{item.label}</span>
+                    <span className="sr-only"> ({item.disabled})</span>
+                  </span>
+                </li>
+              );
             const active = item.key === activeChild;
             return (
               <li key={item.key} className="relative">

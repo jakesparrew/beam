@@ -242,7 +242,7 @@ export const iconCards = (i: number, c: BuildCtx, key: string, heading: L3 | nul
 
 
 /** Title, path and description of a seeded page per locale (nl-BE, fr-BE, en); a page module exports one for a page it adds. */
-export type PageMeta = { slug: string; kind: PageKind; title: L3; path: L3; description: L3 };
+export type PageMeta = { slug: string; kind: PageKind; title: L3; path: L3; description: L3; oldPaths?: { from: string; locale: Locale }[] };
 
 /** What a page module in `site-pages/` exports. */
 export type PageModule = { build: Builder; media?: Record<string, MediaSeed>; meta?: PageMeta };

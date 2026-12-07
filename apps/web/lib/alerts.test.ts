@@ -60,15 +60,15 @@ describe("platform.check_alerts (PL-75)", () => {
     expect(await fingerprints()).toContain("webhook-signature-resend");
   });
 
-  it("Mollie silence for 24 hours with a portal order is High; without orders nothing", async () => {
-    expect(await fingerprints()).not.toContain("mollie-silence");
+  it("Payment webhook silence for 24 hours with a portal order is High; without orders nothing", async () => {
+    expect(await fingerprints()).not.toContain("payment-webhook-silence");
     // A valid portal order: a person and an accepted terms version (orders_person_chk, orders_terms_chk).
     const personId = (await makePerson(handle.db)).id;
     await handle.db.insert(orders).values({ channel: "portal", personId, termsVersionId: (await ensureTermsVersion(handle.db)).id, subtotalCents: 1000, vatCents: 174, totalCents: 1000, locale: "nl-BE", clientKey: randomUUID() });
     const raised = await check();
-    expect(raised.find((r) => r.fingerprint === "mollie-silence")?.severity).toBe("high");
-    await handle.db.insert(webhookEvents).values({ provider: "mollie", externalEventId: "tr_1:1", payload: {}, jobId: randomUUID() });
-    expect(await fingerprints()).not.toContain("mollie-silence");
+    expect(raised.find((r) => r.fingerprint === "payment-webhook-silence")?.severity).toBe("high");
+    await handle.db.insert(webhookEvents).values({ provider: "stripe", externalEventId: "evt_1", payload: {}, jobId: randomUUID() });
+    expect(await fingerprints()).not.toContain("payment-webhook-silence");
   });
 
   it("a provider with 10 failures and no success in 60 minutes is down", async () => {

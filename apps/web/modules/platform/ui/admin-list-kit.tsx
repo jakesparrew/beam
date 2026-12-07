@@ -221,11 +221,11 @@ export function ListToolbar({
 
 export type Kpi ={ key: string; label: string; value: ReactNode; sub?: ReactNode; href?: Href; tone?: Tone };
 
-/** A row of key figures in one hairline surface, no empty space (the stat-card type scale, compact). */
+/** Key figures in one slim hairline row (two by two on a phone): the label, then the figure with its note beside it. */
 export function KpiStrip({ items, ...rest }: { items: Kpi[] } & React.HTMLAttributes<HTMLElement>) {
   const tone: Partial<Record<Tone, string>> = { bad: "text-[var(--status-bad)]", warn: "text-[var(--status-warn)]", ok: "text-[var(--status-ok)]" };
   return (
-    <section className="grid divide-y divide-border rounded-xl border border-border bg-card shadow-[var(--bo-shadow)] sm:grid-flow-col sm:auto-cols-fr sm:divide-x sm:divide-y-0" {...rest}>
+    <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border shadow-[var(--bo-shadow)] lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none" {...rest}>
       {items.map((k) => {
         const body = (
           <>
@@ -233,16 +233,19 @@ export function KpiStrip({ items, ...rest }: { items: Kpi[] } & React.HTMLAttrib
               {k.tone ? <span aria-hidden="true" className={cn("size-1.5 rounded-full", TONE_SOLID[k.tone])} /> : null}
               {k.label}
             </span>
-            <span className={cn("text-[1.5rem] leading-tight font-medium tracking-[-0.025em] tabular-nums", k.tone && tone[k.tone])}>{k.value}</span>
-            {k.sub ? <span className="text-[0.75rem] text-muted-foreground">{k.sub}</span> : null}
+            <span className="flex flex-wrap items-baseline gap-x-2">
+              <span className={cn("text-[1.125rem] leading-6 font-semibold tracking-[-0.015em] tabular-nums", k.tone && tone[k.tone])}>{k.value}</span>
+              {k.sub ? <span className="text-[0.75rem] text-muted-foreground">{k.sub}</span> : null}
+            </span>
           </>
         );
+        const cell = "grid content-start gap-0.5 bg-card px-4 py-2.5 last:odd:col-span-2 lg:last:odd:col-span-1";
         return k.href ? (
-          <Link key={k.key} href={k.href} className="grid content-start gap-1 px-5 py-3.5 transition-colors hover:bg-[var(--bo-row-hover)]" data-kpi={k.key}>
+          <Link key={k.key} href={k.href} className={cn(cell, "transition-colors hover:bg-[var(--bo-row-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring")} data-kpi={k.key}>
             {body}
           </Link>
         ) : (
-          <div key={k.key} className="grid content-start gap-1 px-5 py-3.5" data-kpi={k.key}>
+          <div key={k.key} className={cell} data-kpi={k.key}>
             {body}
           </div>
         );

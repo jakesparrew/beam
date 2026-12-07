@@ -1,7 +1,8 @@
 /**
  * Site pages of the "visit" group: events, experiences, contact and FAQ, rebuilt from beam.be
  * (docs/research/beam-be/: events, ervaringen, contact, faq and their en- versions; the events page
- * also tells the concert series of the concert pages, the contact page the directions of horeca).
+ * also tells the concert series of the concert pages, the contact page the directions of horeca) and "Your visit" (horeca / hospitality): the practical
+ * information and house rules the booking confirmation of a day or night session links to.
  * Dutch and English are the old texts, French is translated from the Dutch.
  * `visit.coverage.test.ts` fails when a line of the old pages goes missing.
  */
@@ -9,7 +10,7 @@ import type { Block, RichBlockNode, RichTextNode } from "@beam/core/site";
 import {
   BOOK, DAY_NOTE, GIFT_NOTE, L_DAY, L_GIFT, L_NIGHT, NIGHT_NOTE,
   book, cards, chapter, cta, doc, hero, imageText, portal, reviews, rt, statement, videoStory,
-  type BuildCtx, type Builder, type L3, type PageModule,
+  type BuildCtx, type Builder, type L3, type PageModule, type Part,
 } from "../site-kit";
 
 // ---------------------------------------------------------------------------
@@ -273,6 +274,27 @@ const SOCIAL: [string, string][] = [
   ["WhatsApp", "https://wa.me/32469413111"],
 ];
 
+/** Address, entrance and parking: on the contact page and on "Your visit". */
+const DIRECTIONS: Part[] = [
+  {
+    h: ["Zo vind je **ons**", "Comment nous **trouver**", "How to **find us**"],
+    p: [
+      ["Ons centrum is gelegen in het Latem Business Park, op de **Xavier de Cocklaan 70, bus 7, 9831 Sint-Martens-Latem**.", "Notre centre se trouve dans le Latem Business Park, **Xavier de Cocklaan 70, boîte 7, 9831 Sint-Martens-Latem**.", "Our center is located in the Latem Business Park, at **70 Xavier de Cocklaan, bus 7, 9831 Sint-Martens-Latem**."],
+      ["Het park bestaat uit vier identieke gebouwen. Als je vanuit Gent komt, vind je ons in het tweede blok (het derde blok als je uit de richting van Deinze komt), helemaal achteraan op de eerste verdieping. Je herkent ons gebouw aan de stickers op de ramen.", "Le parc compte quatre bâtiments identiques. En venant de Gand, vous nous trouvez dans le deuxième bloc (le troisième si vous venez de Deinze), tout au fond, au premier étage. Vous reconnaîtrez notre bâtiment aux autocollants sur les fenêtres.", "The park consists of four identical buildings. If you are coming from Ghent, you will find us in the second block (the third block if you are coming from the direction of Deinze), at the very back on the first floor. You can recognize our building by the stickers on the windows."],
+      ["Bij aankomst loop je door een grote glazen deur (deze staat altijd open) naar de lift. Druk op de bel van **BEAM Vitality Center**. Na enkele seconden zal de lift openen. Stap in en ga naar de eerste verdieping. Onze ruimte bevindt zich aan de linkerkant, achter de bruine deur. Kom gerust naar binnen.", "À votre arrivée, passez la grande porte vitrée (toujours ouverte) jusqu'à l'ascenseur. Sonnez chez **BEAM Vitality Center**. L'ascenseur s'ouvre après quelques secondes. Montez au premier étage. Notre espace se trouve à gauche, derrière la porte brune. Entrez librement.", "When you arrive, walk through the large glass door (it is always open) to the elevator. Press the button for **BEAM Vitality Center**. The elevator will open in a few seconds. Step inside and go to the first floor. Our space is on the left, behind the brown door. Please feel free to come in."],
+      ["Indien je om een of andere reden de locatie niet kan vinden of niet binnen geraakt, geef ons ajb een belletje op **+32 9 39 12 422**.", "Si, pour une raison ou une autre, vous ne trouvez pas le lieu ou ne parvenez pas à entrer, appelez-nous au **+32 9 39 12 422**.", "If for any reason you can not find the location or can not get inside, please give us a call at **+32 9 39 12 422**."],
+    ],
+  },
+  {
+    h3: ["Parkeren", "Stationnement", "Parking"],
+    p: [[
+      "We hebben twee privéparkeerplaatsen die meestal gereserveerd zijn voor personen met speciale behoeften. Voor bezoekers overdag vragen wij vriendelijk om niet binnen het park te parkeren, maar op de openbare weg naast ons centrum. Dit is gratis. Voor avondsessies is parkeren binnen het terrein toegestaan, aangezien er dan veel meer beschikbare plekken zijn.",
+      "Nous disposons de deux places de parking privées, généralement réservées aux personnes ayant des besoins particuliers. En journée, nous demandons aux visiteurs de ne pas se garer dans le parc, mais sur la voie publique à côté de notre centre. C'est gratuit. Pour les séances du soir, le stationnement sur le site est autorisé, car beaucoup plus de places sont alors disponibles.",
+      "We have two private parking spaces that are usually reserved for people with special needs. We kindly ask daytime visitors not to park inside the park, but on the public road next to our center. This is free of charge. For evening sessions, parking on the premises is permitted, as there are many more spaces available at that time.",
+    ]],
+  },
+];
+
 const CONTACT: Builder = (i, c) => [
   append(chapter(i, c, "talk", [{
     h: ["**Neem contact** met ons op", "**Contactez**-nous", "**Let’s talk**"],
@@ -290,25 +312,7 @@ const CONTACT: Builder = (i, c) => [
   rt(i, c, "form-title", [{ h: ["Contact BEAM Vitality Center Sint-Martens-Latem", "Contacter BEAM Vitality Center à Sint-Martens-Latem", "Contact BEAM Vitality Center Sint-Martens-Latem"] }]),
   { id: c.id("form"), type: "form_embed", formSlug: "contact" },
   { id: c.id("contact"), type: "contact_details", showAddress: false, showPhone: false, showEmail: false, showOpeningHours: true },
-  imageText(i, c, "directions", "location", "right", [
-    {
-      h: ["Zo vind je **ons**", "Comment nous **trouver**", "How to **find us**"],
-      p: [
-        ["Ons centrum is gelegen in het Latem Business Park, op de **Xavier de Cocklaan 70, bus 7, 9831 Sint-Martens-Latem**.", "Notre centre se trouve dans le Latem Business Park, **Xavier de Cocklaan 70, boîte 7, 9831 Sint-Martens-Latem**.", "Our center is located in the Latem Business Park, at **70 Xavier de Cocklaan, bus 7, 9831 Sint-Martens-Latem**."],
-        ["Het park bestaat uit vier identieke gebouwen. Als je vanuit Gent komt, vind je ons in het tweede blok (het derde blok als je uit de richting van Deinze komt), helemaal achteraan op de eerste verdieping. Je herkent ons gebouw aan de stickers op de ramen.", "Le parc compte quatre bâtiments identiques. En venant de Gand, vous nous trouvez dans le deuxième bloc (le troisième si vous venez de Deinze), tout au fond, au premier étage. Vous reconnaîtrez notre bâtiment aux autocollants sur les fenêtres.", "The park consists of four identical buildings. If you are coming from Ghent, you will find us in the second block (the third block if you are coming from the direction of Deinze), at the very back on the first floor. You can recognize our building by the stickers on the windows."],
-        ["Bij aankomst loop je door een grote glazen deur (deze staat altijd open) naar de lift. Druk op de bel van **BEAM Vitality Center**. Na enkele seconden zal de lift openen. Stap in en ga naar de eerste verdieping. Onze ruimte bevindt zich aan de linkerkant, achter de bruine deur. Kom gerust naar binnen.", "À votre arrivée, passez la grande porte vitrée (toujours ouverte) jusqu'à l'ascenseur. Sonnez chez **BEAM Vitality Center**. L'ascenseur s'ouvre après quelques secondes. Montez au premier étage. Notre espace se trouve à gauche, derrière la porte brune. Entrez librement.", "When you arrive, walk through the large glass door (it is always open) to the elevator. Press the button for **BEAM Vitality Center**. The elevator will open in a few seconds. Step inside and go to the first floor. Our space is on the left, behind the brown door. Please feel free to come in."],
-        ["Indien je om een of andere reden de locatie niet kan vinden of niet binnen geraakt, geef ons ajb een belletje op **+32 9 39 12 422**.", "Si, pour une raison ou une autre, vous ne trouvez pas le lieu ou ne parvenez pas à entrer, appelez-nous au **+32 9 39 12 422**.", "If for any reason you can not find the location or can not get inside, please give us a call at **+32 9 39 12 422**."],
-      ],
-    },
-    {
-      h3: ["Parkeren", "Stationnement", "Parking"],
-      p: [[
-        "We hebben twee privéparkeerplaatsen die meestal gereserveerd zijn voor personen met speciale behoeften. Voor bezoekers overdag vragen wij vriendelijk om niet binnen het park te parkeren, maar op de openbare weg naast ons centrum. Dit is gratis. Voor avondsessies is parkeren binnen het terrein toegestaan, aangezien er dan veel meer beschikbare plekken zijn.",
-        "Nous disposons de deux places de parking privées, généralement réservées aux personnes ayant des besoins particuliers. En journée, nous demandons aux visiteurs de ne pas se garer dans le parc, mais sur la voie publique à côté de notre centre. C'est gratuit. Pour les séances du soir, le stationnement sur le site est autorisé, car beaucoup plus de places sont alors disponibles.",
-        "We have two private parking spaces that are usually reserved for people with special needs. We kindly ask daytime visitors not to park inside the park, but on the public road next to our center. This is free of charge. For evening sessions, parking on the premises is permitted, as there are many more spaces available at that time.",
-      ]],
-    },
-  ]),
+  imageText(i, c, "directions", "location", "right", DIRECTIONS),
   append(chapter(i, c, "connect", [{
     h: ["Verbind **met ons**", "Restons **en contact**", "Connect **with us**"],
     p: [["Abonneer je op onze nieuwsbrief voor updates en verbind met ons op sociale media:", "Abonnez-vous à notre newsletter pour suivre nos actualités et retrouvez-nous sur les réseaux sociaux :", "Subscribe to our newsletter for updates and follow us on social media:"]],
@@ -395,6 +399,108 @@ const FAQ_PAGE: Builder = (i, c) => [
   cta(i, c, "cta", ["Heb je niet gevonden wat je zocht?", "Vous n'avez pas trouvé ce que vous cherchiez ?", "Did not find what you were looking for?"], ["Neem gerust contact met ons op, we helpen je graag verder.", "N'hésitez pas à nous contacter, nous vous aiderons volontiers.", "Feel free to contact us — we are happy to assist you."], CONTACT_L, c.page("contact")),
 ];
 
+// ---------------------------------------------------------------------------
+// Your visit: location, space, house rules and preparation (old: /horeca/ and /en/hospitality/).
+// ---------------------------------------------------------------------------
+
+const YOUR_VISIT: Builder = (i, c) => [
+  hero(i, c, ["Bedankt voor je reservering!", "Merci pour votre réservation !", "Thank you for your reservation!"], [
+    "Alles wat je moet weten voor je bezoek: onze locatie, onze ruimte, de huisregels en je voorbereiding.",
+    "Tout ce qu'il faut savoir avant votre visite : le lieu, l'espace, le règlement intérieur et votre préparation.",
+    "Everything you need to know before your visit: our location, our space, the house rules and your preparation.",
+  ], undefined, "hero"),
+  imageText(i, c, "welcome", "reception", "right", [{
+    h: ["Beste **bezoeker**", "Cher **visiteur**, chère **visiteuse**", "Dear **visitor**"],
+    p: [
+      ["Bedankt voor je reservering en welkom bij **BEAM Vitality Center**.", "Merci pour votre réservation et bienvenue au **BEAM Vitality Center**.", "Thank you for your reservation, and welcome to **BEAM Vitality Center**."],
+      ["BEAM is een fundament voor menselijke energie. In een wereld vol constante prikkels hebben wij een omgeving gecreëerd die herstel, balans en diepe ontspanning ondersteunt.", "BEAM est une fondation pour l'énergie humaine. Dans un monde de sollicitations constantes, nous avons créé un environnement qui favorise la récupération, l'équilibre et une détente profonde.", "BEAM is an infrastructure for human energy. In a world full of constant distractions, we have created an environment that promotes restoration, balance, and deep relaxation."],
+      ["Hieronder vind je alle praktische informatie om jouw bezoek zo aangenaam mogelijk te laten verlopen. We vragen je vriendelijk om alles even rustig door te nemen zodat je goed voorbereid bent op jouw sessie.", "Vous trouverez ci-dessous toutes les informations pratiques pour que votre visite soit la plus agréable possible. Nous vous demandons de les lire tranquillement afin d'être bien préparé à votre séance.", "Below you will find all the practical information you need to make your visit as pleasant as possible. We kindly ask that you take a moment to review everything so that you are well prepared for your session."],
+      ["We kijken ernaar uit om je binnenkort in ons centrum te mogen verwelkomen.", "Nous nous réjouissons de vous accueillir bientôt dans notre centre.", "We look forward to welcoming you to our center soon."],
+      ["Warme en energetische groeten,", "Salutations chaleureuses et pleines d'énergie,", "Warm and energetic regards,"],
+      ["**Jonathan, Sanne en Christophe**", "**Jonathan, Sanne et Christophe**", "**Jonathan, Sanne and Christophe**"],
+    ],
+  }]),
+  cards(i, c, "rules", ["Huisregels", "Règlement intérieur", "House rules"], [
+    { h: ["Gelieve op tijd te komen", "Merci d'arriver à l'heure", "Please be on time"], t: ["We vragen je vriendelijk om 15 minuten voor je sessie aanwezig te zijn, zodat we je op tijd kunnen inchecken. In onze community-ruimte kun je genieten van een kopje thee voordat je sessie begint. Vroeg aankomen helpt ons ook om te zorgen dat andere gasten niet gestoord worden tijdens hun sessies.", "Nous vous demandons d'être présent 15 minutes avant votre séance, afin que nous puissions vous enregistrer à temps. Dans notre espace communautaire, vous pouvez savourer une tasse de thé avant le début de votre séance. Arriver tôt nous aide aussi à éviter que d'autres hôtes soient dérangés pendant leur séance.", "We kindly ask that you arrive 15 minutes before your session so we can check you in on time. You are welcome to enjoy a cup of tea in our community lounge before your session begins. Arriving early also helps us ensure that other guests are not disturbed during their sessions."] },
+    { h: ["No-shoe policy", "Sans chaussures", "No-shoe policy"], t: ["Bij BEAM hanteren we een no-shoe policy. We vragen aan elke bezoeker om de schoenen uit te doen. Je kunt onze ruimte betreden met sokken of blote voeten, of gebruik maken van onze slippers als je dat wenst.", "Chez BEAM, on enlève ses chaussures. Nous le demandons à chaque visiteur. Vous pouvez entrer dans notre espace en chaussettes ou pieds nus, ou utiliser nos pantoufles si vous le souhaitez.", "At BEAM, we have a no-shoes policy. We ask all visitors to take off their shoes. You may enter our space in socks or barefoot, or use our slippers if you prefer."] },
+    { h: ["Kledij", "Tenue", "Clothing"], t: ["Draag comfortabele kleding zodat je volledig kunt ontspannen. Voor nachtsessies kan je je omkleden in het mindervaliden toilet als dat nodig zou zijn.", "Portez des vêtements confortables afin de pouvoir vous détendre complètement. Pour les séances de nuit, vous pouvez si nécessaire vous changer dans les toilettes pour personnes à mobilité réduite.", "Wear comfortable clothing so you can fully relax. For evening sessions, you can change in the accessible restroom if necessary."] },
+    { h: ["GSM en andere technologieën", "GSM et autres appareils", "Mobile phones and other technologies"], t: ["We vragen je vriendelijk om je gsm en andere technologieën niet te gebruiken in de ruimte om afleiding te voorkomen en de rust voor andere bezoekers te waarborgen. We begrijpen echter dat sommige mensen graag naar een podcast of meditatiemuziek luisteren. Dit is toegestaan, mits het geen storend effect heeft op anderen.", "Nous vous demandons de ne pas utiliser votre GSM ni d'autres appareils dans l'espace, afin d'éviter les distractions et de préserver le calme des autres visiteurs. Nous comprenons toutefois que certains aiment écouter un podcast ou de la musique de méditation. C'est permis, tant que cela ne dérange pas les autres.", "We kindly ask that you refrain from using your cell phone and other electronic devices in the space to avoid distractions and ensure a peaceful environment for other visitors. However, we understand that some people enjoy listening to a podcast or meditation music. This is permitted, provided it does not disturb others."] },
+  ], "list"),
+  imageText(i, c, "rules-night", "beds", "left", [{
+    h: ["Nachtsessies", "Séances de nuit", "Night sessions"],
+    p: [
+      ["Tijdens de nachtsessies is het belangrijk om de rust te respecteren en een harmonieuze ervaring voor iedereen te waarborgen. We vragen je vriendelijk om zachtjes te zijn en rekening te houden met je medemens. Meditatie kan een waardevolle bijdrage leveren aan je ontspanning en helpen bij het in balans brengen van je energie.", "Pendant les séances de nuit, il est important de respecter le calme et de garantir une expérience harmonieuse pour tous. Nous vous demandons d'être discret et attentif aux autres. La méditation peut contribuer à votre détente et aider à équilibrer votre énergie.", "During the evening sessions, it is important to respect the tranquility and ensure a harmonious experience for everyone. We kindly ask you to be quiet and considerate of others. Meditation can be a valuable way to relax and help balance your energy."],
+      ["Zodra de lichten uitgaan, verzoeken we je om **stilte te bewaren**. Je persoonlijke zoutlampje kun je gerust aan laten tot je zelf gaat slapen. We waarderen je begrip en medewerking om de nachtsessie zo aangenaam mogelijk te maken voor iedereen.", "Dès que les lumières s'éteignent, nous vous prions de **garder le silence**. Vous pouvez laisser votre lampe de sel personnelle allumée jusqu'au moment de dormir. Merci de votre compréhension et de votre aide pour rendre la séance de nuit aussi agréable que possible pour tous.", "Once the lights go out, we ask that you **remain silent**. Feel free to leave your personal salt lamp on until you go to sleep. We appreciate your understanding and cooperation in making the night session as pleasant as possible for everyone."],
+    ],
+  }]),
+  cards(i, c, "preparation", ["Voorbereiding", "Préparation", "Preparation"], [
+    { h: ["Voor je sessie", "Avant votre séance", "Before your session"], t: ["Probeer jouw bezoek zonder verwachtingen of druk binnen te stappen. Hoe meer je kan vertragen, ontspannen en loskoppelen van de buitenwereld, hoe aangenamer de ervaring meestal wordt. We raden ook aan om voldoende water te drinken voor jouw sessie zodat je comfortabel en goed gehydrateerd bent.", "Essayez d'aborder votre visite sans attentes ni pression. Plus vous parvenez à ralentir, à vous détendre et à vous déconnecter du monde extérieur, plus l'expérience est généralement agréable. Nous vous conseillons aussi de boire suffisamment d'eau avant votre séance, pour être à l'aise et bien hydraté.", "Try to approach your visit without any expectations or pressure. The more you can slow down, relax, and disconnect from the outside world, the more enjoyable the experience usually becomes. We also recommend drinking plenty of water before your session so that you are comfortable and well-hydrated."] },
+    { h: ["Tijdens je sessie", "Pendant votre séance", "During your session"], t: ["Er is niets dat je moet doen tijdens jouw sessie. Sommige mensen slapen, anderen lezen, mediteren of sluiten gewoon even de ogen. Geef jezelf vooral toestemming om tot rust te komen op jouw eigen manier.", "Vous n'avez rien à faire pendant votre séance. Certains dorment, d'autres lisent, méditent ou ferment simplement les yeux un moment. Accordez-vous surtout la permission de vous apaiser à votre manière.", "There is nothing you need to do during your session. Some people sleep, others read, meditate, or simply close their eyes for a moment. Above all, give yourself permission to unwind in your own way."] },
+    { h: ["Na je sessie", "Après votre séance", "After your session"], t: ["Geef jezelf na jouw sessie voldoende rust, hydratatie en hoogwaardige voeding. Veel bezoekers ervaren het meeste effect wanneer ze momenten van rust en herstel regelmatig integreren in hun levensstijl. Luister vooral naar wat jouw lichaam nodig heeft in de uren en dagen na jouw bezoek.", "Après votre séance, accordez-vous suffisamment de repos, d'hydratation et une alimentation de qualité. Beaucoup de visiteurs ressentent le plus d'effet lorsqu'ils intègrent régulièrement des moments de repos et de récupération dans leur mode de vie. Écoutez surtout ce dont votre corps a besoin dans les heures et les jours qui suivent votre visite.", "After your session, make sure to get plenty of rest, stay hydrated, and eat nutritious food. Many visitors find that they benefit most when they regularly incorporate moments of rest and recovery into their daily lives. Be sure to listen to what your body needs in the hours and days following your visit."] },
+  ]),
+  imageText(i, c, "location", "location", "right", [{ ...DIRECTIONS[0]!, h: ["Onze **locatie**", "Notre **lieu**", "Our **location**"] }, ...DIRECTIONS.slice(1)]),
+  faqGroup(i, c, "transport", ["Openbaar vervoer", "Transports en commun", "Public transportation"], [
+    {
+      q: ["Vanaf station Gent-Sint-Pieters", "Depuis la gare de Gand-Saint-Pierre", "From Gent Sint-Pieters Station"],
+      a: [],
+      list: [
+        ["Bus 77/78 naar Deinze Kerkhof [De Lijn]", "Bus 77/78 vers Deinze Kerkhof [De Lijn]", "Bus 77/78 to Deinze Kerkhof [De Lijn]"],
+        ["Perron 4", "Quai 4", "Platform 4"],
+        ["Duurtijd 24 min", "Durée : 24 min", "Duration: 24 min"],
+        ["Elk uur 2 bussen", "Deux bus par heure", "Two buses every hour"],
+        ["Halte Deurle Broekstraat", "Arrêt Deurle Broekstraat", "Deurle Broekstraat bus stop"],
+      ],
+    },
+    {
+      q: ["Vanaf station Deinze", "Depuis la gare de Deinze", "From Deinze Station"],
+      a: [],
+      list: [
+        ["Bus 77 naar Beervelde Tollekenswegel [De Lijn]", "Bus 77 vers Beervelde Tollekenswegel [De Lijn]", "Bus 77 to Beervelde Tollekenswegel [De Lijn]"],
+        ["Perron 3", "Quai 3", "Platform 3"],
+        ["Duurtijd 18 min", "Durée : 18 min", "Duration: 18 min"],
+        ["Elk uur 2 bussen", "Deux bus par heure", "Two buses every hour"],
+        ["Halte Deurle Broekstraat", "Arrêt Deurle Broekstraat", "Deurle Broekstraat bus stop"],
+      ],
+    },
+  ]),
+  imageText(i, c, "space", "day", "left", [
+    {
+      h: ["Onze **ruimte**", "Notre **espace**", "Our **space**"],
+      p: [["BEAM is een omgeving ontworpen om rust, comfort en balans te ondersteunen. We hebben onze ruimte bewust ingericht zodat bezoekers tijdelijk kunnen loskomen van de drukte en constante prikkels van het dagelijkse leven. Alles binnen BEAM is afgestemd op coherentie, resonantie en een aangename ervaring.", "BEAM est un environnement conçu pour favoriser le calme, le confort et l'équilibre. Nous avons aménagé notre espace avec soin, pour que les visiteurs puissent se détacher un moment de l'agitation et des sollicitations constantes du quotidien. Chez BEAM, tout est pensé pour la cohérence, la résonance et une expérience agréable.", "BEAM is an environment designed to promote tranquility, comfort, and balance. We have carefully designed our space so that visitors can temporarily escape the hustle and bustle and constant stimuli of everyday life. Everything within BEAM is geared toward coherence, resonance, and a pleasant experience."]],
+    },
+    {
+      h3: ["Zetels en bedden", "Fauteuils et lits", "Seats and beds"],
+      p: [["Tijdens onze dagsessies kan je plaatsnemen in onze zeer aangename en elektrisch verstelbare stoelen die volledig horizontaal kunnen worden gelegd. Tijdens onze nachtsessies heb je je eigen bed en slaap je op een zeer comfortabele matras die je zal verzekeren van een verkwikkende nachtrust.", "Pendant nos séances de jour, vous prenez place dans nos fauteuils électriques très confortables, qui s'inclinent complètement à l'horizontale. Pendant nos séances de nuit, vous avez votre propre lit et dormez sur un matelas très confortable, pour une nuit vraiment réparatrice.", "During our daytime sessions, you can relax in our comfortable, electrically adjustable chairs that recline fully flat. During our overnight sessions, you will have your own bed and sleep on a very comfortable mattress that will ensure you get a restful night’s sleep."]],
+    },
+    {
+      h3: ["Toiletten", "Toilettes", "Washrooms"],
+      p: [["We hebben drie toiletten beschikbaar voor onze bezoekers, inclusief een mindervaliden toilet.", "Trois toilettes sont à la disposition de nos visiteurs, dont une pour personnes à mobilité réduite.", "We have three restrooms available for our visitors, including one accessible restroom."]],
+    },
+  ]),
+  imageText(i, c, "space-details", "night", "right", [
+    {
+      h3: ["Meditatie", "Méditation", "Meditation"],
+      p: [["In onze ruimte liggen zes meditatiekussens die je kan gebruiken. Deze kussens zijn ontworpen om jouw meditatie-ervaring te ondersteunen en te verdiepen. Of je nu ervaring hebt met mediteren of voor het eerst probeert te ontspannen, deze kussens helpen je bij het vinden van een comfortabele en stabiele zitpositie. Meditatie is een uitstekende manier om je innerlijke rust te bereiken en je voor te bereiden op je sessie. We moedigen je aan om de kussens te gebruiken om je energetische staat te optimaliseren en volledig aanwezig te zijn tijdens jouw bezoek.", "Six coussins de méditation sont à votre disposition dans notre espace. Ils sont conçus pour soutenir et approfondir votre méditation. Que vous ayez l'habitude de méditer ou que vous essayiez de vous détendre pour la première fois, ces coussins vous aident à trouver une assise confortable et stable. La méditation est un excellent moyen de trouver le calme intérieur et de vous préparer à votre séance. Nous vous encourageons à les utiliser pour optimiser votre énergie et être pleinement présent pendant votre visite.", "There are six meditation cushions in our space that you are welcome to use. These cushions are designed to support and enhance your meditation experience. Whether you are an experienced meditator or trying to relax for the first time, these cushions will help you find a comfortable and stable sitting position. Meditation is an excellent way to achieve inner peace and prepare for your session. We encourage you to use the cushions to optimize your energy and be fully present during your visit."]],
+    },
+    {
+      h3: ["Kristallen, mandala’s en natuurlijke materialen", "Cristaux, mandalas et matériaux naturels", "Crystals, mandalas & natural materials"],
+      p: [
+        ["Binnen onze ruimte vind je verschillende kristallen, natuurlijke materialen en mandala’s die bijdragen aan de sfeer en uitstraling van BEAM.", "Dans notre espace, vous trouverez des cristaux, des matériaux naturels et des mandalas qui contribuent à l'atmosphère de BEAM.", "Inside our space, you will find various crystals, natural materials, and mandalas that contribute to the atmosphere and ambiance of BEAM."],
+        ["Ze maken deel uit van de bewuste inrichting van onze omgeving en ondersteunen het gevoel van rust, zachtheid en harmonie binnen de ruimte.", "Ils font partie de l'aménagement réfléchi de notre environnement et renforcent le sentiment de calme, de douceur et d'harmonie.", "They are an integral part of the thoughtful design of our surroundings and help create a sense of calm, softness, and harmony within the space."],
+      ],
+    },
+    {
+      h3: ["Producten en de EES-technologie", "Les produits et la technologie EES", "Products and EES technology"],
+      p: [
+        ["Binnen BEAM werken we met de Energy Enhancement System™ technologie als onderdeel van de omgevingservaring die we creëren.", "Chez BEAM, nous utilisons la technologie Energy Enhancement System™ dans le cadre de l'expérience que nous créons.", "At BEAM, we use Energy Enhancement System™ technology as part of the environmental experience we create."],
+        ["Daarnaast bieden we een selectie aan producten aan die aansluiten bij de visie en sfeer van onze ruimte, waaronder detox zoutmixen, kristallen, medaillons, armbanden en andere wellnessproducten.", "Nous proposons aussi une sélection de produits en accord avec la vision et l'atmosphère de notre espace, dont des mélanges de sels détox, des cristaux, des médaillons, des bracelets et d'autres produits de bien-être.", "We also offer a selection of products that reflect the vision and atmosphere of our space, including detox salt blends, crystals, pendants, bracelets, and other wellness products."],
+        ["Indien je hierover meer informatie wenst, helpen we je uiteraard graag verder.", "Si vous souhaitez en savoir plus, nous vous aiderons bien sûr avec plaisir.", "If you would like more information on this, we would be happy to assist you."],
+      ],
+    },
+  ]),
+  statement(i, c, "statement", [["Your energy. **Your life.**", "Your energy. **Your life.**", "Your energy. **Your life.**"]]),
+];
+
 export const PAGES: Record<string, PageModule> = {
   events: {
     build: EVENTS,
@@ -408,4 +514,20 @@ export const PAGES: Record<string, PageModule> = {
   experiences: { build: EXPERIENCES },
   contact: { build: CONTACT },
   faq: { build: FAQ_PAGE },
+  "your-visit": {
+    build: YOUR_VISIT,
+    meta: {
+      slug: "your-visit",
+      kind: "standard",
+      title: ["Je bezoek aan BEAM", "Votre visite chez BEAM", "Your visit to BEAM"],
+      path: ["je-bezoek", "votre-visite", "your-visit"],
+      description: [
+        "Praktische info voor je sessie bij BEAM Vitality Center: huisregels, voorbereiding, parkeren en de weg naar onze ruimte.",
+        "Infos pratiques pour votre séance au BEAM Vitality Center : règlement intérieur, préparation, parking et accès.",
+        "Practical information for your session at BEAM Vitality Center: house rules, preparation, parking and how to find us.",
+      ],
+      // The links in confirmations the old booking system already sent.
+      oldPaths: [{ from: "/horeca", locale: "nl-BE" }, { from: "/en/hospitality", locale: "en" }],
+    },
+  },
 };

@@ -860,7 +860,7 @@
       "header": {
         "account": "Mon compte",
         "book": "Réservez votre séance",
-        "hello": "Bonjour {name}"
+        "login": "Se connecter"
       },
       "brand": {
         "tagline": "Votre énergie. Votre vie.",
@@ -1057,7 +1057,6 @@
         "ageChild": "Moins de 12 ans (gratuit)",
         "ageYouth": "12 à 17 ans ({price})",
         "submit": "Continuer vers le paiement",
-        "next": "Ensuite, vous vérifiez votre réservation et vous payez.",
         "booked": "Votre réservation est confirmée. Nous avons envoyé les détails à votre adresse e-mail.",
         "noPayOption": "Cette séance ne peut pas être réservée en ligne. Contactez-nous.",
         "companionsTitle": "Vous venez à plusieurs ?",

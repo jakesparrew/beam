@@ -74,7 +74,8 @@
       "more": "More",
       "website": "To the website",
       "search_label": "Search clients",
-      "search_placeholder": "Search clients…"
+      "search_placeholder": "Search clients…",
+      "soon": "Coming soon"
     },
     "permissions": {
       "settings_write": "Change platform and module settings",

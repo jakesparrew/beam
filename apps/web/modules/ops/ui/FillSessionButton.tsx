@@ -1,9 +1,9 @@
 "use client";
 /**
- * The small "⋯" menu next to a session to fill on the dashboard (owner requirements 6): open the
- * session, add a booking to it, or mail likely clients. Mailing first shows who a campaign could
- * reach (`previewFillSession`) in a dialog, then on confirmation makes the segment and the
- * campaign draft (`createFillSessionDraft`) and opens the draft. Nothing is sent from here.
+ * "Email clients to fill it" for a session with free places (owner requirements 6), on the
+ * dashboard and on the session page: first shows who a campaign could reach
+ * (`previewFillSession`) in a dialog, then on confirmation makes the segment and the campaign
+ * draft (`createFillSessionDraft`) and opens the draft. Nothing is sent from here.
  */
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
@@ -15,19 +15,11 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
 } from "@beam/ui";
 import { createFillSessionDraft, previewFillSession } from "../dashboard/actions";
 import type { FillAudience, FillReason } from "../dashboard/fill-session";
 
 export type FillSessionLabels = {
-  /** The menu trigger's accessible name. */
-  button: string;
-  openSession: string;
-  addBooking: string;
   mail: string;
   counting: string;
   total: string;
@@ -43,7 +35,7 @@ export type FillSessionLabels = {
 
 type State = { kind: "idle" } | { kind: "busy" } | { kind: "preview"; audience: FillAudience } | { kind: "error"; message: string };
 
-export function FillSessionButton({ sessionId, labels, canMail = true }: { sessionId: string; labels: FillSessionLabels; canMail?: boolean }) {
+export function FillSessionButton({ sessionId, labels, size = "sm" }: { sessionId: string; labels: FillSessionLabels; size?: "sm" | "default" }) {
   const router = useRouter();
   const [state, setState] = useState<State>({ kind: "idle" });
   const fail = (code: string) => setState({ kind: "error", message: labels.errors[code] ?? labels.error });
@@ -65,32 +57,9 @@ export function FillSessionButton({ sessionId, labels, canMail = true }: { sessi
   const dialogOpen = state.kind !== "idle";
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            aria-label={labels.button}
-            title={labels.button}
-            data-testid={canMail ? "fill-session" : "session-menu"}
-            className="grid size-7 shrink-0 place-items-center rounded-md border border-border bg-card text-[0.875rem] leading-none text-muted-foreground hover:border-[#c9973a] hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            ⋯
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuItem asChild>
-            <a href={`/admin/sessions/${sessionId}`}>{labels.openSession}</a>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <a href={`/admin/bookings/new?sessionId=${sessionId}`}>{labels.addBooking}</a>
-          </DropdownMenuItem>
-          {canMail ? (
-            <DropdownMenuItem onSelect={() => void preview()} data-testid="fill-session-mail">
-              {labels.mail}
-            </DropdownMenuItem>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <Button size={size} variant="outline" className="shrink-0" disabled={state.kind === "busy"} onClick={() => void preview()} data-testid="fill-session">
+        {labels.mail}
+      </Button>
       <Dialog open={dialogOpen} onOpenChange={(o) => (o ? null : setState({ kind: "idle" }))}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

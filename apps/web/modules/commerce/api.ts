@@ -294,6 +294,45 @@ export function listPromotionOptions(
   return import("./server/promotions").then((m) => m.listPromotionOptions(db, input));
 }
 
+export type CatalogueProduct = {
+  id: string;
+  kind: ProductKind;
+  sku: string;
+  name: LocalizedText;
+  description: LocalizedText;
+  isActive: boolean;
+  isShopVisible: boolean;
+  imageFileId: string | null;
+  vatRatePct: number;
+  /** The current price of each audience that has one. Never a price of one person. */
+  prices: { audience: Audience; cents: number }[];
+};
+
+/** For platform's Claude connector: the catalogue as the products screen lists it, without person prices. */
+export async function listCatalogueProducts(db: DbOrTx, input: { kind?: ProductKind | undefined; productId?: string | undefined } = {}): Promise<CatalogueProduct[]> {
+  const { listProducts } = await import("./queries");
+  const rows = await listProducts(db, input.kind ? { kind: input.kind } : {});
+  return rows
+    .filter((r) => !input.productId || r.id === input.productId)
+    .map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      sku: r.sku,
+      name: r.name,
+      description: r.description,
+      isActive: r.isActive,
+      isShopVisible: r.isShopVisible,
+      imageFileId: r.imageFileId,
+      vatRatePct: Number(r.vatRatePct),
+      prices: Object.entries(r.current).flatMap(([audience, cents]) => (cents === null ? [] : [{ audience: audience as Audience, cents }])),
+    }));
+}
+
+/** The description of a product, per language given (`pricing.write`); nothing else of it can be changed here. */
+export function setProductDescription(ctx: Ctx, input: { productId: string; description: LocalizedText }): Promise<{ productId: string; isActive: boolean }> {
+  return catalogueService().then((m) => m.setProductDescriptionRecord(ctx, { productId: input.productId, description: input.description }));
+}
+
 /**
  * Site insights (R3, cross-module D56): orders paid in `[from, to)` that came through a checkout,
  * grouped by `checkouts.landing_path` and `checkouts.utm->>'campaign'`. Only paid orders count

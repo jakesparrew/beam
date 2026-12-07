@@ -312,6 +312,11 @@ export type DraftReport = SaveDraftResult & { templateId: string; unknownTokens:
  */
 export async function patchTemplateDraftRecord(ctx: Ctx, input: { templateId: string } & DraftPatch): Promise<DraftReport> {
   const tx = ctx.tx;
+  // The editor only offers images it stored; a connector may send an id it made up.
+  const imageIds = documentImageIds(input.document);
+  const known = imageIds.length ? await tx.select({ id: files.id }).from(files).where(and(inArray(files.id, imageIds), eq(files.kind, "image"), eq(files.isPublic, true))) : [];
+  const unknown = imageIds.filter((id) => !known.some((f) => f.id === id));
+  if (unknown.length) throw new ValidationError("unknown_image", issuesToFields(unknown, "unknown_image"));
   const template = await lockTemplate(tx, input.templateId);
   const editing = (await draftVersionOf(tx, template.id)) ?? (await versionById(tx, template.currentVersionId));
   if (!editing) throw new NotFoundError("version_not_found");

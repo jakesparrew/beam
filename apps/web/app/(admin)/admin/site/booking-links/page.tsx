@@ -1,17 +1,10 @@
-import { appUrl, requireStaff } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
 import { adminLocale, translator } from "@/lib/i18n";
 import { CopyButton } from "@/modules/platform/ui/copy-button";
 import { PageHeader, Surface } from "@/modules/platform/ui/admin-kit";
+import { BOOKING_LINK_CHANNELS, bookingLink } from "@/modules/site/server/booking-links";
 
 const K = "site.admin.booking_links";
-
-/** One channel: its UTM source and medium (campaign is always `book_button`). */
-const CHANNELS = [
-  { key: "google", source: "google", medium: "business_profile" },
-  { key: "instagram", source: "instagram", medium: "social" },
-  { key: "facebook", source: "facebook", medium: "social" },
-  { key: "newsletter", source: "newsletter", medium: "email" },
-] as const;
 
 /**
  * `/admin/site/booking-links` (`site.edit`): ready-made "Book" links for Google Business Profile,
@@ -22,13 +15,12 @@ const CHANNELS = [
 export default async function BookingLinksPage() {
   await requireStaff({ permission: "site.edit" });
   const tr = translator(await adminLocale());
-  const link = (source: string, medium: string) => appUrl(`/nl/book?utm_source=${source}&utm_medium=${medium}&utm_campaign=book_button`);
   return (
     <div className="grid max-w-4xl gap-5">
       <PageHeader title={tr(`${K}.title`)} description={tr(`${K}.intro`)} />
       <div className="grid gap-3">
-        {CHANNELS.map((c) => {
-          const url = link(c.source, c.medium);
+        {BOOKING_LINK_CHANNELS.map((c) => {
+          const url = bookingLink(c);
           return (
             <Surface key={c.key} className="grid gap-3" data-channel={c.key}>
               <h2 className="text-[0.9375rem] font-semibold">{tr(`${K}.${c.key}_name`)}</h2>

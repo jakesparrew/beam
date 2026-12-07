@@ -32,7 +32,7 @@ import {
   type GrantSharing,
 } from "@beam/core/credits";
 import { action } from "@/lib/action";
-import { and, ConflictError, eq, NotFoundError, sql, ValidationError, type Ctx } from "@/lib/ctx";
+import { ConflictError, eq, NotFoundError, ValidationError, type Ctx } from "@/lib/ctx";
 import { getActiveMandate, getOrderStatus, startPayment } from "@/modules/commerce/api";
 import { searchPersons } from "@/modules/crm/api";
 import { translator } from "@/lib/i18n";

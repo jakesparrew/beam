@@ -23,7 +23,7 @@ export default async function PlansPage() {
   const db = await getAppDb();
   const plans = await listPlans(db);
   const productName = productNames(await listDiscountableProducts(db), locale);
-  const newPlan = hasPermission(actor, "pricing.write") ? <PrimaryAction href={"/admin/memberships/plans/new" as Route}>{p("new")}</PrimaryAction> : null;
+  const newPlan = hasPermission(actor, "pricing.write") ? <PrimaryAction href="/admin/memberships/plans/new">{p("new")}</PrimaryAction> : null;
   return (
     <div className="grid gap-4">
       <BackLink href="/admin/memberships">{tr("credits.admin.memberships.title")}</BackLink>

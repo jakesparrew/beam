@@ -56,7 +56,7 @@ export function UnitsProgress({ label, remaining, total, valueText }: { label: s
         aria-valuetext={valueText}
         className="h-2 w-full overflow-hidden rounded-full bg-muted"
       >
-        <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+        <div className="bar-fill h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
       </div>
       <p className="text-sm text-muted-foreground">{valueText}</p>
     </div>

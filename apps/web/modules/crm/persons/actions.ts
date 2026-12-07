@@ -9,10 +9,11 @@ import { persons } from "@beam/db/schema";
 import { ACQUISITION_SOURCES, emailHash, formatCustomerNumber, hasAcquisitionSource, normaliseEmail, normalisePhone, PERSON_STATUSES, scorePair } from "@beam/core/crm";
 import { LOCALES } from "@beam/core/i18n";
 import { action } from "@/lib/action";
-import { AppError, ConflictError, eq, sql, ValidationError, type Ctx, type Tx } from "@/lib/ctx";
+import { actorHasPermission, and, AppError, ConflictError, eq, sql, ValidationError, type Ctx, type Tx, isNull } from "@/lib/ctx";
 import { rowsOf } from "@/lib/sensitive";
 import { syncCustomerAccountEmail } from "@/modules/platform/api";
 import { addCompanyContact } from "../companies/api";
+import { listCompanies } from "../companies/queries";
 import {
   assertBirthOn,
   bumpVersion,
@@ -27,7 +28,7 @@ import {
   normaliseEmergencyContact,
   setStatusOverride as applyStatusOverride,
 } from "./api";
-import { displayName } from "./queries";
+import { displayName, searchPersons } from "./queries";
 
 const Address = z
   .object({
@@ -315,3 +316,29 @@ async function duplicateCandidates(
     .filter((c) => c.score >= 50)
     .sort((a, b) => b.score - a.score);
 }
+
+/** The top bar's search, from the first letter: clients, and companies with `crm.b2b`. */
+export const searchBackOffice = action(
+  { name: "crm.search_back_office", audience: "staff", permission: "persons.read", input: z.object({ q: z.string().trim().min(1).max(100) }), audit: false },
+  async (ctx, input) => {
+    const found = await searchPersons(ctx.tx, input.q, 6);
+    const companies = actorHasPermission(ctx.actor, "crm.b2b") ? await listCompanies(ctx.tx, { q: input.q, limit: 3 }) : [];
+    return {
+      persons: found.map((p) => ({ id: p.id, href: `/admin/persons/${p.id}`, title: p.name, sub: [p.email, p.customerNumber].filter(Boolean).join(" · ") })),
+      companies: companies.map((c) => ({ id: c.id, href: `/admin/companies/${c.id}`, title: c.name, ...(c.vatNumber ? { sub: c.vatNumber } : {}) })),
+    };
+  },
+);
+
+/** The recipient picker of the "Send an email" pop-up: one known client, or the matches of a search. */
+export const findMailRecipients = action(
+  { name: "crm.find_mail_recipients", audience: "staff", permission: "persons.write", input: z.union([z.object({ personId: z.uuid() }), z.object({ q: z.string().trim().min(1).max(100) })]), audit: false },
+  async (ctx, input): Promise<{ id: string; name: string; email: string | null }[]> => {
+    if ("q" in input) return (await searchPersons(ctx.tx, input.q, 8)).map((p) => ({ id: p.id, name: p.name, email: p.email }));
+    const rows = await ctx.tx
+      .select({ id: persons.id, firstName: persons.firstName, lastName: persons.lastName, email: persons.email })
+      .from(persons)
+      .where(and(eq(persons.id, input.personId), isNull(persons.mergedIntoPersonId), isNull(persons.erasedAt)));
+    return rows.map((r) => ({ id: r.id, name: [r.firstName, r.lastName].filter(Boolean).join(" ") || (r.email ?? "–"), email: r.email }));
+  },
+);

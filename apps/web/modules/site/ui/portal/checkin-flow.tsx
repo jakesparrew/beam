@@ -94,7 +94,7 @@ export function CheckinFlow({
           </span>
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-          <div className="h-full rounded-full bg-[linear-gradient(90deg,#b57627,#f7cc78)] transition-all duration-300" style={{ width: `${((step + 1) / total) * 100}%` }} />
+          <div className="bar-fill h-full rounded-full bg-[linear-gradient(90deg,#b57627,#f7cc78)]" style={{ width: `${((step + 1) / total) * 100}%` }} />
         </div>
       </div>
 

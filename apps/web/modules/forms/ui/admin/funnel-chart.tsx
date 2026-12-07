@@ -26,7 +26,7 @@ export function FunnelChart({ steps, locale, labels }: FunnelChartProps) {
             <li key={s} className="grid grid-cols-[8rem_minmax(0,1fr)_6rem] items-center gap-3 text-sm" data-step={s}>
               <span>{lbl(labels, `report.${s}`)}</span>
               <span className="h-5 rounded bg-muted" aria-hidden="true">
-                <span className={`block h-5 rounded ${s === "abandoned" ? "bg-destructive/60" : "bg-primary"}`} style={{ width: `${Math.round((value / max) * 100)}%` }} />
+                <span className={`bar-fill block h-5 rounded ${s === "abandoned" ? "bg-destructive/60" : "bg-primary"}`} style={{ width: `${Math.round((value / max) * 100)}%` }} />
               </span>
               <span className="text-right tabular-nums">
                 {formatNumber(value, locale)}

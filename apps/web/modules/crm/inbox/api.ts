@@ -35,6 +35,8 @@ export const META_WINDOW_MS = 24 * 3_600_000;
 /** Replies to email threads come from this address (crm spec section 6). */
 export const INBOX_REPLY_TO = "hello@beam.be";
 export const INBOX_REPLY_TEMPLATE = "crm.inbox_reply";
+/** The first message of a conversation staff start themselves: the same mail without `Re:`. */
+export const STAFF_MAIL_TEMPLATE = "crm.staff_mail";
 /** The reply subject of a thread without one (web forms, empty subjects). */
 export const DEFAULT_REPLY_SUBJECT: Readonly<Record<Locale, string>> = { "nl-BE": "Je bericht aan BEAM", "fr-BE": "Votre message à BEAM", en: "Your message to BEAM" };
 
@@ -332,7 +334,7 @@ async function threadLocale(tx: DbOrTx, personId: string | null): Promise<Locale
  * `crm.send_meta_reply` while the 24-hour window is open, else `conflict` `meta_window_closed`.
  * The first reply sets `first_response_at`; `open` becomes `pending`; `escalated_at` stays.
  */
-export async function replyStaffThread(ctx: Ctx, input: { threadId: string; body: string; templateKey?: string; usedAiDraftMessageId?: string }): Promise<{ messageId: string }> {
+export async function replyStaffThread(ctx: Ctx, input: { threadId: string; body: string; templateKey?: string; usedAiDraftMessageId?: string; isFirst?: boolean }): Promise<{ messageId: string }> {
   const tx = ctx.tx;
   const body = input.body.trim();
   if (!body) throw new ValidationError("validation", { body: "required" });
@@ -356,7 +358,7 @@ export async function replyStaffThread(ctx: Ctx, input: { threadId: string; body
     const locale = await threadLocale(tx, t.personId);
     const { sendTransactional } = await import("@/modules/email/api");
     const sent = await sendTransactional(ctx, {
-      template: INBOX_REPLY_TEMPLATE,
+      template: input.isFirst ? STAFF_MAIL_TEMPLATE : INBOX_REPLY_TEMPLATE,
       ...(t.personId ? { personId: t.personId } : {}),
       ...(t.fromAddress ? { to: t.fromAddress } : {}),
       locale,
@@ -389,6 +391,31 @@ export async function replyStaffThread(ctx: Ctx, input: { threadId: string; body
   }
   await ctx.audit({ action: "inbox.reply", entityType: "inbox_thread", entityId: t.id, personId: t.personId, newValue: { message_id: messageId, channel: t.channel, template_key: input.templateKey ?? null } });
   return { messageId };
+}
+
+/**
+ * `sendClientMail` (`crm.send_client_mail`, owner December 2026): staff write to a client first. It
+ * starts an email thread with the mail as its first `out` message, so the client's answer (matched
+ * on sender and subject) lands in the same conversation.
+ */
+export async function startStaffThread(ctx: Ctx, input: { personId: string; subject: string; body: string }): Promise<{ threadId: string; messageId: string }> {
+  const [p] = await ctx.tx
+    .select({ email: persons.email, firstName: persons.firstName, lastName: persons.lastName })
+    .from(persons)
+    .where(and(eq(persons.id, input.personId), isNull(persons.mergedIntoPersonId), isNull(persons.erasedAt)));
+  if (!p) throw new NotFoundError("person_not_found");
+  if (!p.email) throw new ValidationError("no_recipient", { personId: "no_recipient" });
+  const thread = await upsertThread(ctx.tx as Tx, {
+    channel: "email",
+    externalThreadId: null,
+    personId: input.personId,
+    fromAddress: p.email.toLowerCase(),
+    fromName: [p.firstName, p.lastName].filter(Boolean).join(" ") || null,
+    subject: input.subject.trim(),
+    at: ctx.now,
+  });
+  const { messageId } = await replyStaffThread(ctx, { threadId: thread.id, body: input.body, isFirst: true });
+  return { threadId: thread.id, messageId };
 }
 
 /** `addThreadNote` (`crm.note_thread`): an internal note, never sent (the audit row has no body). */

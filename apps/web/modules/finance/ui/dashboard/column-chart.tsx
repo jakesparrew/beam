@@ -73,7 +73,7 @@ export function ColumnChart({ id, title, summary, showTableLabel, bucketHeader, 
             const v = s.values[i] ?? 0;
             const top = Math.min(y(v), zeroY);
             const height = Math.abs(zeroY - y(v));
-            return <rect key={`${b.key}-${s.key}`} x={i * slot + gap / 2 + j * colW} y={top} width={colW} height={Math.max(height, v === 0 ? 0 : 1)} className={s.className} />;
+            return <rect key={`${b.key}-${s.key}`} x={i * slot + gap / 2 + j * colW} y={top} width={colW} height={Math.max(height, v === 0 ? 0 : 1)} className={`bar-rise ${s.className}`} />;
           }),
         )}
         {line ? <polyline points={linePoints} fill="none" strokeWidth="2" strokeDasharray="6 3" className={line.className} vectorEffect="non-scaling-stroke" /> : null}

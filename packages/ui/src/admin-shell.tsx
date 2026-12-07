@@ -1,7 +1,7 @@
 "use client";
 
-import { ChevronRightIcon, ChevronsUpDownIcon, LifeBuoyIcon, LogOutIcon, MenuIcon, SearchIcon } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ChevronRightIcon, ChevronsUpDownIcon, LifeBuoyIcon, LogOutIcon, MenuIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { StatusPill } from "./back-office";
 import { cn } from "./cn";
 import { Avatar, AvatarFallback } from "./components/avatar";
@@ -86,9 +86,6 @@ export type AdminShellLabels = {
   help?: string;
 };
 
-/** The search field of the top bar: a GET form to `action` (`?q=`); Ctrl+K or âŒ˜K focuses it. */
-export type AdminShellSearch = { action: string; name?: string; label: string; placeholder: string };
-
 export type AdminShellProps = {
   nav: NavSection[];
   user: AdminShellUser;
@@ -102,7 +99,8 @@ export type AdminShellProps = {
   headerSlot?: ReactNode;
   /** Logo image for the sidebar (dark artwork on the light canvas); the brand text otherwise. */
   logoSrc?: string;
-  search?: AdminShellSearch;
+  /** The search of the top bar (the app's own component). */
+  search?: ReactNode;
   /** Where "Help" in the sidebar leads (`labels.help`). */
   helpHref?: string;
   children: ReactNode;
@@ -176,6 +174,12 @@ function NavGroup({
   const activeChild = children.find((i) => i.href === activeHref)?.key;
   const holdsActive = section.href === activeHref || !!activeChild;
   const [open, setOpen] = useState(holdsActive);
+  // The menu stays mounted while pages change: the group of the new page opens, the old one folds.
+  const [held, setHeld] = useState(holdsActive);
+  if (held !== holdsActive) {
+    setHeld(holdsActive);
+    setOpen(holdsActive);
+  }
   const selfActive = section.href === activeHref && !activeChild;
   return (
     <li data-nav-section={section.key}>
@@ -394,46 +398,6 @@ function UserCard({ user, labels, userMenu }: Pick<AdminShellProps, "user" | "la
   );
 }
 
-const noSubscribe = () => () => {};
-const onMac = () => /Mac|iPhone|iPad/.test(navigator.userAgent);
-
-/** The top bar's search: a plain GET form; Ctrl+K (âŒ˜K on a Mac) focuses it from anywhere. */
-function TopSearch({ search }: { search: AdminShellSearch }) {
-  const input = useRef<HTMLInputElement>(null);
-  const mac = useSyncExternalStore(noSubscribe, onMac, () => false);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== "k") return;
-      e.preventDefault();
-      input.current?.focus();
-      input.current?.select();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
-  return (
-    <form role="search" action={search.action} method="get" className="hidden w-full max-w-[26rem] shrink md:block">
-      <label className="group relative flex items-center">
-        <span className="sr-only">{search.label}</span>
-        <SearchIcon aria-hidden className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
-        <input
-          ref={input}
-          type="search"
-          name={search.name ?? "q"}
-          placeholder={search.placeholder}
-          autoComplete="off"
-          maxLength={100}
-          aria-keyshortcuts="Control+K Meta+K"
-          className="h-9 w-full rounded-lg border border-border bg-[var(--bo-canvas)]/60 pr-16 pl-9 text-[0.8125rem] text-foreground transition-colors placeholder:text-muted-foreground hover:border-input focus:border-[#b5852f] focus:bg-card focus:ring-[3px] focus:ring-[#c9973a]/20 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
-        />
-        <kbd aria-hidden="true" className="pointer-events-none absolute right-2 rounded-md border border-border bg-card px-1.5 py-0.5 font-sans text-[0.6875rem] font-medium text-muted-foreground group-focus-within:invisible">
-          {mac ? "âŒ˜K" : "Ctrl K"}
-        </kbd>
-      </label>
-    </form>
-  );
-}
-
 /**
  * The staff back-office chrome: a light canvas with the sidebar (logo, grouped navigation, Help
  * and Settings at the bottom, the user card with "Report a problem" and "Sign out", PL-86) and
@@ -485,7 +449,7 @@ export function AdminShell({
       <aside className="hidden w-[15.5rem] shrink-0 flex-col text-sidebar-foreground lg:flex">{sidebar()}</aside>
       <div data-slot="admin-frame" className="flex min-w-0 flex-1 flex-col bg-background lg:overflow-hidden lg:rounded-2xl lg:border lg:border-[var(--bo-frame-border)] lg:shadow-[var(--bo-shadow)]">
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur-md sm:px-6 lg:static lg:bg-background">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 max-md:flex-1 lg:min-w-0 lg:flex-1 lg:shrink">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
                 <Button variant="ghost" size="icon" className="-ml-2 lg:hidden" aria-label={labels.openNavigation}>
@@ -500,7 +464,7 @@ export function AdminShell({
                 {sidebar(() => setMobileOpen(false))}
               </SheetContent>
             </Sheet>
-            <a href="/admin" className="lg:hidden">
+            <a href="/admin" className="shrink-0 lg:hidden">
               {logoSrc ? <img src={logoSrc} alt={labels.brand} className="h-6 w-auto" /> : <span className="font-semibold">{labels.brand}</span>}
             </a>
             <p className="hidden min-w-0 items-center gap-1.5 text-[0.8125rem] lg:flex" data-slot="admin-breadcrumb">
@@ -520,9 +484,13 @@ export function AdminShell({
               )}
             </p>
           </div>
-          {search ? <TopSearch search={search} /> : null}
-          <div className="flex min-w-max flex-1 items-center justify-end gap-2.5">
-            {user.isTester && labels.tester ? <StatusPill tone="warn">{labels.tester}</StatusPill> : null}
+          {search}
+          <div className="ml-auto flex min-w-max items-center justify-end gap-2.5 lg:flex-1">
+            {user.isTester && labels.tester ? (
+              <StatusPill tone="warn" className="max-xl:hidden">
+                {labels.tester}
+              </StatusPill>
+            ) : null}
             {headerSlot}
           </div>
         </header>
@@ -531,7 +499,7 @@ export function AdminShell({
             {banner}
           </div>
         ) : null}
-        <main id={MAIN_ID} tabIndex={-1} className="min-w-0 flex-1 px-4 pt-6 pb-12 outline-none sm:px-6 lg:overflow-y-auto lg:px-8 lg:pt-7 lg:[scrollbar-width:thin]">
+        <main id={MAIN_ID} tabIndex={-1} className="page-rise relative min-w-0 flex-1 px-4 pt-6 pb-12 outline-none sm:px-6 lg:overflow-y-auto lg:px-8 lg:pt-7 lg:[scrollbar-width:thin]">
           {children}
         </main>
       </div>

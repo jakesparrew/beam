@@ -9,7 +9,7 @@ import { hasPermission, requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
 import { adminLocale, translator } from "@/lib/i18n";
 import { getAttentionFeed, listOrders, type OrderListRow } from "@/modules/commerce/queries";
-import { PageHeader, PrimaryAction, SecondaryAction, StatusPill, Surface, td, th, type Tone } from "@/modules/platform/ui/admin-kit";
+import { PrimaryAction, SecondaryAction, StatusPill, Surface, td, th, type Tone } from "@/modules/platform/ui/admin-kit";
 import { Field, fieldClass, Initials, ListToolbar, listToolbarLabels, rowClass, rowLink, type AppliedFilter } from "@/modules/platform/ui/admin-list-kit";
 import { AttentionTable } from "./attention-table";
 
@@ -113,8 +113,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="grid gap-4">
-      <PageHeader title={tr("platform.nav.orders")} actions={canSell ? <PrimaryAction href="/admin/orders/new">+ {c("new")}</PrimaryAction> : null} />
       <ListToolbar
+        title={tr("platform.nav.orders")}
+        actions={canSell ? <PrimaryAction href="/admin/orders/new">+ {c("new")}</PrimaryAction> : null}
         labels={listToolbarLabels(tr)}
         search={{ placeholder: c("search_placeholder"), defaultValue: q, label: c("search") }}
         filters={{

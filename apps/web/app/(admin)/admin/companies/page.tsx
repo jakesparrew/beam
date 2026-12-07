@@ -51,9 +51,9 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="grid gap-4">
-      <PageHeader title={c("title")} description={c("subtitle")} actions={create} />
-
       <ListToolbar
+        title={c("title")}
+        actions={create}
         labels={listToolbarLabels(tr)}
         search={{ placeholder: c("search_placeholder"), defaultValue: q, label: tr("crm.common.search") }}
         hidden={{ status }}

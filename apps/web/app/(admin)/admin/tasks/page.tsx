@@ -5,7 +5,6 @@ import { listStaffForAssignment } from "@/modules/platform/api";
 import { getTaskCounts, listTasks } from "@/modules/crm/queries";
 import { taskListLabels, toTaskView } from "@/modules/crm/tasks/queries";
 import { TaskList } from "@/modules/crm/ui/task-list";
-import { PageHeader } from "@/modules/platform/ui/admin-kit";
 import { ListToolbar, listToolbarLabels } from "@/modules/platform/ui/admin-list-kit";
 
 const TABS = ["mine", "all", "overdue", "today"] as const;
@@ -45,8 +44,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="grid gap-4">
-      <PageHeader title={tr("crm.tasks.title")} />
       <ListToolbar
+        title={tr("crm.tasks.title")}
         labels={listToolbarLabels(tr)}
         search={{ placeholder: tr("crm.tasks.search_placeholder"), defaultValue: q }}
         hidden={{ tab: sp.tab ? tab : undefined }}

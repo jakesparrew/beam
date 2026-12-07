@@ -1,13 +1,13 @@
 import type { ComponentProps } from "react";
 import { cn } from "../cn";
 
-/** Loading placeholder; `motion-safe` keeps it still under `prefers-reduced-motion`. */
+/** Loading placeholder: a light sweeps over it; still under `prefers-reduced-motion`. */
 export function Skeleton({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="skeleton"
       aria-hidden
-      className={cn("rounded-md bg-muted motion-safe:animate-pulse", className)}
+      className={cn("shimmer rounded-md bg-muted", className)}
       {...props}
     />
   );

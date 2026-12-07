@@ -54,7 +54,7 @@ export default async function AiSettingsPage() {
         </h2>
         <p className="text-sm">{t("spend_of_budget", { spend: money.format(usage.totalCents / 100), budget: money.format(value.monthly_budget_cents / 100) })}</p>
         <div className="h-3 w-full overflow-hidden rounded bg-muted" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={t("month_spend")}>
-          <div className={pct >= 80 ? "h-full bg-destructive" : "h-full bg-primary"} style={{ width: `${pct}%` }} />
+          <div className={pct >= 80 ? "bar-fill h-full bg-destructive" : "bar-fill h-full bg-primary"} style={{ width: `${pct}%` }} />
         </div>
         <p className="text-xs text-muted-foreground">{t("daily_cap", { calls: value.daily_cap_calls })}</p>
       </section>

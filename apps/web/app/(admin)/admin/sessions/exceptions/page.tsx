@@ -147,7 +147,7 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
           </ul>
         </Surface>
       )}
-      <div className="grid items-start gap-4 lg:grid-cols-[2fr_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
         <Surface aria-labelledby="add-exception" className="grid content-start gap-4">
           <h2 id="add-exception" className="text-[0.9375rem] font-semibold">
             {tr("booking.exceptions.add")}

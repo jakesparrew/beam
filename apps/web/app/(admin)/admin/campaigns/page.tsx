@@ -7,7 +7,9 @@ import { hasPermission, requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
 import { adminLocale, softTranslator, translator } from "@/lib/i18n";
 import { duplicateCampaign } from "@/modules/email/actions";
-import { listCampaigns } from "@/modules/email/queries";
+import { catalogueSection, listCampaigns, loadSendProgress } from "@/modules/email/queries";
+import { SendDialog } from "@/modules/email/ui/campaign/SendDialog";
+import { SendProgress } from "@/modules/email/ui/campaign/SendProgress";
 import { SecondaryAction, StatusPill, Surface, td, th } from "@/modules/platform/ui/admin-kit";
 import { aboveRow, Field, fieldClass, ListToolbar, listToolbarLabels, Notice, rowClass, rowLink } from "@/modules/platform/ui/admin-list-kit";
 import { CAMPAIGN_TONE, EmailHeader } from "./email-header";
@@ -35,7 +37,8 @@ const TABS = ["draft", "scheduled", "sent"] as const;
  * back-office kit (owner review, November 2026): the email area's header with the tabs
  * Nieuwsbrieven | Statistieken | Verzonden berichten, a search with the status tabs (the rarer
  * statuses behind "Filters"), and a table whose rows open the campaign: name with category and
- * segment, status pill, scheduled or sent date, audience, open and click rate; duplicate per row.
+ * audience, status pill, scheduled or sent date, the sending progress (live while it sends), open
+ * and click rate; duplicate per row, and Send on a draft (`campaigns.send`).
  */
 export default async function CampaignsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const actor = await requireStaff();
@@ -49,7 +52,12 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   const tr = translator(locale);
   const t = (k: string, p?: Record<string, string | number>) => tr(`email.campaigns.${k}`, p);
   const soft = softTranslator(locale);
-  const list = await listCampaigns(await getAppDb(), { ...(status ? { status } : {}), ...(q ? { q } : {}), page });
+  const db = await getAppDb();
+  const now = new Date();
+  const canSend = hasPermission(actor, "campaigns.send");
+  const labels = catalogueSection(locale, "email.campaigns");
+  const list = await listCampaigns(db, { ...(status ? { status } : {}), ...(q ? { q } : {}), page });
+  const progress = new Map((await loadSendProgress(db, list.items.filter((c) => c.status !== "draft" && c.status !== "cancelled").map((c) => c.id), now)).map((p) => [p.id, p]));
   const dateFmt = new Intl.DateTimeFormat(locale, { timeZone: "Europe/Brussels", dateStyle: "medium", timeStyle: "short" });
   const pages = Math.max(1, Math.ceil(list.total / list.pageSize));
   const errorKey = sp.error ? `email.campaigns.errors.${sp.error.replace(/[^a-z_]/g, "")}` : null;
@@ -100,18 +108,18 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
       ) : (
         <Surface flush data-testid="campaigns-list">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[52rem] text-[0.8125rem]">
+            <table className="w-full text-[0.8125rem]">
               <caption className="sr-only">{tr("email.nav.campaigns")}</caption>
               <thead className="bg-[#faf9f6]">
                 <tr className="border-b border-border">
                   <th scope="col" className={th}>{t("col_name")}</th>
-                  <th scope="col" className={cn(th, "w-40")}>{t("col_status")}</th>
-                  <th scope="col" className={cn(th, "w-44")}>{t("col_date")}</th>
-                  <th scope="col" className={cn(th, "w-28 text-right")}>{t("col_recipients")}</th>
-                  <th scope="col" className={cn(th, "w-28 text-right")}>{t("col_open_rate")}</th>
-                  <th scope="col" className={cn(th, "w-24 text-right")}>{t("col_click_rate")}</th>
+                  <th scope="col" className={cn(th, "md:w-40")}>{t("col_status")}</th>
+                  <th scope="col" className={cn(th, "hidden w-44 lg:table-cell")}>{t("col_date")}</th>
+                  <th scope="col" className={cn(th, "hidden w-60 sm:table-cell")}>{t("col_progress")}</th>
+                  <th scope="col" className={cn(th, "hidden w-28 text-right xl:table-cell")}>{t("col_open_rate")}</th>
+                  <th scope="col" className={cn(th, "hidden w-24 text-right xl:table-cell")}>{t("col_click_rate")}</th>
                   {canWrite ? (
-                    <th scope="col" className={cn(th, "w-28")}>
+                    <th scope="col" className={cn(th, "md:w-44")}>
                       <span className="sr-only">{t("col_actions")}</span>
                     </th>
                   ) : null}
@@ -120,6 +128,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
               <tbody>
                 {list.items.map((c) => {
                   const at = c.finishedAt ?? c.startedAt ?? c.scheduledAt;
+                  const sending = progress.get(c.id);
                   return (
                     <tr key={c.id} data-campaign-id={c.id} className={rowClass}>
                       <td className={td}>
@@ -134,20 +143,23 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                         </span>
                       </td>
                       <td className={td}>
-                        <StatusPill tone={CAMPAIGN_TONE[c.status]}>{t(`status_${c.status}`)}</StatusPill>
+                        <StatusPill tone={CAMPAIGN_TONE[c.status]} live={c.status === "sending" || c.status === "planning"}>{t(`status_${c.status}`)}</StatusPill>
                       </td>
-                      <td className={cn(td, "whitespace-nowrap")}>{at ? dateFmt.format(at) : <span className="text-muted-foreground">–</span>}</td>
-                      <td className={cn(td, "text-right font-semibold tabular-nums")}>{c.recipients}</td>
-                      <td className={cn(td, "text-right tabular-nums")}>{pct(c.openRate)}</td>
-                      <td className={cn(td, "text-right tabular-nums")}>{pct(c.clickRate)}</td>
+                      <td className={cn(td, "hidden whitespace-nowrap lg:table-cell")}>{at ? dateFmt.format(at) : <span className="text-muted-foreground">–</span>}</td>
+                      <td className={cn(td, "hidden sm:table-cell")}>{sending ? <SendProgress initial={sending} due={!!c.scheduledAt && c.scheduledAt <= now} locale={locale} labels={labels} /> : <span className="text-muted-foreground">–</span>}</td>
+                      <td className={cn(td, "hidden text-right tabular-nums xl:table-cell")}>{pct(c.openRate)}</td>
+                      <td className={cn(td, "hidden text-right tabular-nums xl:table-cell")}>{pct(c.clickRate)}</td>
                       {canWrite ? (
                         <td className={cn(td, "text-right")}>
-                          <form action={duplicate} className={aboveRow}>
-                            <input type="hidden" name="campaignId" value={c.id} />
-                            <button type="submit" className="text-[0.75rem] font-semibold text-muted-foreground hover:text-foreground">
-                              {t("duplicate")}
-                            </button>
-                          </form>
+                          <span className={cn(aboveRow, "inline-flex items-center justify-end gap-3")}>
+                            <form action={duplicate} className="hidden md:block">
+                              <input type="hidden" name="campaignId" value={c.id} />
+                              <button type="submit" className="text-[0.75rem] font-semibold text-muted-foreground hover:text-foreground">
+                                {t("duplicate")}
+                              </button>
+                            </form>
+                            {canSend && c.status === "draft" ? <SendDialog campaignId={c.id} name={c.name} locale={locale} labels={labels} /> : null}
+                          </span>
                         </td>
                       ) : null}
                     </tr>

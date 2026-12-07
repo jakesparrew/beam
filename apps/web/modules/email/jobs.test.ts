@@ -6,7 +6,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDb } from "@beam/db/testing";
 import type { DbHandle } from "@beam/db";
-import { emailMessages, emailTemplates, webhookEvents } from "@beam/db/schema";
+import { campaigns, emailMessages, emailTemplates, webhookEvents } from "@beam/db/schema";
 import { eq, sql } from "@/lib/ctx";
 import { createFakeIntegrations, makeCtx, resetRuntime, runJobTwice, type FakeIntegrations } from "@/lib/testing";
 import { rowsOf } from "@/lib/sensitive";
@@ -127,12 +127,13 @@ describe("campaign jobs twice -> same state (email-P6)", () => {
     const [t] = await h.db.select().from(emailTemplates).where(eq(emailTemplates.id, templateId));
     const people = await bulkPersons(h.db, 5);
     const segmentId = await staticSegment(h.db, "P6 jobs segment", people);
-    const c = await campaignRow(h.db, { templateId, createdByUserId: userId, status: "planning", segmentId, templateVersionId: t!.currentVersionId, scheduledAt: new Date(Date.now() - 60_000), version: 2 });
+    const c = await campaignRow(h.db, { templateId, createdByUserId: userId, status: "planning", segmentId, templateVersionId: t!.currentVersionId, scheduledAt: new Date(Date.now() + 3600_000), version: 2 });
 
     let afterFirst: unknown;
     await runJobTwice(h.db, "campaign.plan", { campaignId: c.id, version: 2 }, { integrations: fakes, between: async () => void (afterFirst = await campaignState(c.id)) });
     expect(await campaignState(c.id)).toEqual(afterFirst);
     expect(await campaignOf(h.db, c.id)).toMatchObject({ status: "scheduled", recipientsCount: 5, chunkCount: 1 });
+    await h.db.update(campaigns).set({ scheduledAt: new Date(Date.now() - 60_000) }).where(eq(campaigns.id, c.id));
 
     await runJobTwice(h.db, "email.dispatch_due_campaigns", {}, { integrations: fakes, between: async () => void (afterFirst = await campaignState(c.id)) });
     expect(await campaignState(c.id)).toEqual(afterFirst);

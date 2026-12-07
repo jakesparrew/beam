@@ -101,3 +101,14 @@ export function sendWindowWarnings(at: Date): SendWindowWarning[] {
   if (belgianPublicHolidays(p.year).includes(p.date)) warnings.push("public_holiday");
   return warnings;
 }
+
+/**
+ * The first good moment from now as a datetime-local value in Brussels: in an hour (on the quarter),
+ * or 10:00 on the next day that is not a Sunday or a public holiday.
+ */
+export function firstGoodMoment(now = new Date()): string {
+  let at = new Date(Math.ceil((now.getTime() + 3600_000) / 900_000) * 900_000);
+  for (let day = 1; day < 14 && sendWindowWarnings(at).length; day++) at = brusselsInstant(brusselsParts(new Date(now.getTime() + day * 86_400_000)).date, 10, 0);
+  const p = brusselsParts(at);
+  return `${p.date}T${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`;
+}

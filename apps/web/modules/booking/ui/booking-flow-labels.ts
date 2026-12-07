@@ -1,0 +1,65 @@
+/** The texts of the new-booking pop-up, made on the server by the admin layout and `/admin/bookings/new`. */
+import { BOOKING_CONFLICT_REASONS } from "@beam/core/booking";
+
+type Tr = (key: string, params?: Record<string, string | number>) => string;
+
+export function bookingFlowLabels(tr: Tr) {
+  return {
+    title: tr("booking.manual.title"),
+    close: tr("booking.manual.close"),
+    stepWho: tr("booking.manual.step_who"),
+    stepWhen: tr("booking.manual.step_when"),
+    stepPay: tr("booking.manual.payment"),
+    search: tr("booking.manual.person_search"),
+    searchPlaceholder: tr("booking.manual.search_placeholder"),
+    searchHint: tr("booking.manual.search_hint"),
+    noMatch: tr("booking.manual.no_match"),
+    newClient: tr("booking.manual.new_person"),
+    addClient: tr("booking.manual.add_person"),
+    firstName: tr("booking.manual.first_name"),
+    lastName: tr("booking.manual.last_name"),
+    email: tr("booking.manual.email"),
+    phone: tr("booking.manual.phone"),
+    language: tr("booking.manual.language"),
+    previousWeek: tr("booking.calendar.previous_week"),
+    nextWeek: tr("booking.calendar.next_week"),
+    noSessions: tr("booking.manual.no_sessions"),
+    change: tr("booking.manual.change"),
+    back: tr("booking.manual.back"),
+    ticketType: tr("booking.manual.ticket_type"),
+    payment: tr("booking.manual.payment"),
+    payCredit: tr("booking.manual.pay_credit"),
+    payOrderNow: tr("booking.manual.pay_order_now"),
+    payAtDesk: tr("booking.manual.pay_at_desk"),
+    payFree: tr("booking.manual.pay_free"),
+    guest: tr("booking.manual.guest"),
+    addGuest: tr("booking.manual.add_guest"),
+    remove: tr("booking.common.delete"),
+    sharesBed: tr("booking.portalSession.guest_shares_bed"),
+    emergencyContact: tr("booking.manual.emergency_contact"),
+    emergencyName: tr("booking.manual.emergency_name"),
+    overCapacity: tr("booking.manual.over_capacity_warning"),
+    reason: tr("booking.manual.reason"),
+    sendEmail: tr("booking.manual.send_email"),
+    create: tr("booking.manual.create"),
+    createAndPay: tr("booking.manual.create_and_pay"),
+    working: tr("booking.manual.working"),
+    doneTitle: tr("booking.manual.done_title"),
+    openBooking: tr("booking.manual.open_booking"),
+    another: tr("booking.manual.another"),
+    errors: {
+      ...Object.fromEntries(BOOKING_CONFLICT_REASONS.map((r) => [r, tr(`booking.errors.${r}`)])),
+      validation: tr("platform.errors.validation"),
+      ticket_type_required: tr("booking.errors.ticket_type_required"),
+      too_many_tickets: tr("booking.errors.too_many_tickets"),
+      guest_details_required: tr("booking.errors.guest_details_required"),
+      too_many_guests: tr("booking.errors.too_many_guests"),
+      reason_required: tr("booking.manual.reason"),
+      forbidden: tr("platform.errors.forbidden"),
+      not_found: tr("platform.errors.not_found"),
+      internal: tr("platform.errors.internal", { requestId: "-" }),
+    } as Record<string, string>,
+  };
+}
+
+export type BookingFlowLabels = ReturnType<typeof bookingFlowLabels>;

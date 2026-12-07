@@ -97,8 +97,11 @@ primitives (their own `ui/kit.tsx` delegates to them).
   sales, Growth); 18px line icons; the active page a grey pill; sub-pages fold out along a thin
   guide line with counts muted on the right; Help and Settings at the bottom; the user card
   (name, role) opens the account menu.
-- Top bar inside the white container: breadcrumb (section / page), the client search in the
-  middle (Ctrl+K or ⌘K), the tester badge and the language switch on the right.
+- Top bar inside the white container: breadcrumb (section / page), the one search field in the
+  middle (Ctrl+K or ⌘K), the "+" with quick actions, the tester badge and the language switch.
+- One search field per screen: the top bar suggests clients, companies and pages from the first
+  letter and, on a list, also filters that list (`ListSearch` registers it). A list has no own field.
+- Every click on a link shows the gold bar at the top at once (`NavProgress`).
 - Below `lg` the sidebar moves into the menu sheet and the container goes edge to edge.
 
 ## Do
@@ -113,6 +116,7 @@ primitives (their own `ui/kit.tsx` delegates to them).
 ## Don't
 
 - No large figure cards, no empty sections, no button that repeats the menu.
+- No visible scroll bars in tabs or pop-ups, no columns of unequal height, no rows of unequal height.
 - No new colours: pick a tone or a chart series. No hex values in pages when a token exists.
 - No heavy borders, no strong shadows, no gradients.
 - No chart library: charts are HTML and CSS.

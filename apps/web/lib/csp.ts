@@ -35,7 +35,7 @@ export function buildCsp(input: { nonce: string; pathname: string }): string {
       ["'self'", "https://*.ingest.de.sentry.io", ...GA_CONNECT, ...AD_TAGS, "https://va.vercel-scripts.com", "https://api.pwnedpasswords.com"],
     ],
     ["frame-ancestors", [isEmbeddablePath(input.pathname) ? "*" : "'none'"]],
-    ["form-action", ["'self'", "https://www.mollie.com"]],
+    ["form-action", ["'self'", "https://www.mollie.com", "https://accounts.google.com"]],
     ["base-uri", ["'self'"]],
     ["object-src", ["'none'"]],
   ];

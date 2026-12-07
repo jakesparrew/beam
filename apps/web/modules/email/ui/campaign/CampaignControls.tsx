@@ -7,6 +7,7 @@
  * `campaigns.send` (duplicate: `email.write`); the server refuses them otherwise too.
  */
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert, AlertDescription, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Input, Label } from "@beam/ui";
 import type { CampaignStatus } from "@beam/core/email";
@@ -24,8 +25,13 @@ export type CampaignControlsProps = {
   version: number;
   canSend: boolean;
   canWrite: boolean;
+  /** The mail as it goes out. */
+  previewHref?: string;
   labels: CampaignLabels;
 };
+
+/** The states with something to stop or cancel in the menu. */
+const STOPPABLE = new Set<CampaignStatus>(["draft", "scheduled", "sending", "paused"]);
 
 export function CampaignControls(props: CampaignControlsProps) {
   const { labels, campaignId, version, status } = props;
@@ -55,30 +61,12 @@ export function CampaignControls(props: CampaignControlsProps) {
   const send = props.canSend;
 
   return (
-    <div className="grid gap-2" data-testid="campaign-controls">
-      <div className="flex flex-wrap gap-2">
+    <div className="grid justify-items-end gap-2" data-testid="campaign-controls">
+      <div className="flex items-center gap-2">
         {send && status === "scheduled" ? (
-          <>
-            <Button variant="outline" disabled={busy} onClick={() => void run(() => unscheduleCampaign(base))} data-testid="campaign-unschedule">
-              {clab(labels, "unschedule")}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={busy}
-              data-testid="campaign-refresh"
-              onClick={() =>
-                void run(
-                  () => refreshAudience(base),
-                  (d) => {
-                    const { added, skipped } = d as { added: number; skipped: number };
-                    setNotice({ kind: "ok", text: clab(labels, "refreshed", { added, skipped }) });
-                  },
-                )
-              }
-            >
-              {clab(labels, "refresh")}
-            </Button>
-          </>
+          <Button variant="outline" disabled={busy} onClick={() => void run(() => unscheduleCampaign(base))} data-testid="campaign-unschedule">
+            {clab(labels, "unschedule")}
+          </Button>
         ) : null}
         {send && status === "sending" ? (
           <Button variant="outline" disabled={busy} onClick={() => void run(() => pauseCampaign(base))} data-testid="campaign-pause">
@@ -90,25 +78,46 @@ export function CampaignControls(props: CampaignControlsProps) {
             {clab(labels, "resume")}
           </Button>
         ) : null}
-        {send && (status === "sending" || status === "paused") ? (
-          <Button variant="destructive" disabled={busy} onClick={() => setConfirm("stop")} data-testid="campaign-stop">
-            {clab(labels, "stop")}
-          </Button>
-        ) : null}
-        {props.canWrite || (send && (status === "draft" || status === "scheduled")) ? (
+        {props.canWrite || (send && STOPPABLE.has(status)) ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="icon" disabled={busy} aria-label={clab(labels, "more_actions")} title={clab(labels, "more_actions")} data-testid="campaign-more">
                 ⋯
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="admin-theme w-48">
+            <DropdownMenuContent align="end" className="admin-theme w-52">
+              {props.previewHref ? (
+                <DropdownMenuItem asChild>
+                  <Link href={props.previewHref as never}>{clab(labels, "open_preview")}</Link>
+                </DropdownMenuItem>
+              ) : null}
+              {send && status === "scheduled" ? (
+                <DropdownMenuItem
+                  data-testid="campaign-refresh"
+                  onSelect={() =>
+                    void run(
+                      () => refreshAudience(base),
+                      (d) => {
+                        const { added, skipped } = d as { added: number; skipped: number };
+                        setNotice({ kind: "ok", text: clab(labels, "refreshed", { added, skipped }) });
+                      },
+                    )
+                  }
+                >
+                  {clab(labels, "refresh")}
+                </DropdownMenuItem>
+              ) : null}
               {props.canWrite ? (
                 <DropdownMenuItem
                   data-testid="campaign-duplicate"
                   onSelect={() => void run(() => duplicateCampaign({ campaignId }), (d) => router.push(`/admin/campaigns/${(d as { campaignId: string }).campaignId}`))}
                 >
                   {clab(labels, "duplicate")}
+                </DropdownMenuItem>
+              ) : null}
+              {send && (status === "sending" || status === "paused") ? (
+                <DropdownMenuItem className="text-destructive" data-testid="campaign-stop" onSelect={() => setConfirm("stop")}>
+                  {clab(labels, "stop")}
                 </DropdownMenuItem>
               ) : null}
               {send && (status === "draft" || status === "scheduled") ? (
@@ -127,7 +136,7 @@ export function CampaignControls(props: CampaignControlsProps) {
       ) : null}
 
       <Dialog open={confirm !== null} onOpenChange={(open) => (open ? null : setConfirm(null))}>
-        <DialogContent>
+        <DialogContent className="admin-theme">
           <DialogHeader>
             <DialogTitle>{confirm ? clab(labels, confirm === "resume" ? "resume" : confirm) : ""}</DialogTitle>
             <DialogDescription>

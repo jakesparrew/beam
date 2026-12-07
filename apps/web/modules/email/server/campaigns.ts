@@ -12,7 +12,7 @@
  * status (`email.campaign_*`, `email.recipient_remove|restore`); the action wrapper's own row is off.
  */
 import type { DbOrTx } from "@beam/db";
-import { campaignRecipients, campaigns, emailTemplates, type emailTemplateVersions, vCampaignStats } from "@beam/db/schema";
+import { campaignRecipients, campaigns, emailTemplates, jobs, type emailTemplateVersions, vCampaignStats } from "@beam/db/schema";
 import {
   assertTransition,
   RECIPIENT_EDIT_STATUSES,
@@ -29,7 +29,7 @@ import {
 import { ListCampaignRecipientsInput as RecipientsArgs, ListCampaignsInput as ListArgs } from "@beam/core/email";
 import { LOCALES, type Locale } from "@beam/core/i18n";
 import { footerProblems } from "@beam/email";
-import { and, ConflictError, desc, eq, inArray, NotFoundError, sql, ValidationError, type Ctx } from "@/lib/ctx";
+import { and, ConflictError, desc, eq, inArray, NotFoundError, sql, ValidationError, type Ctx, type SQL } from "@/lib/ctx";
 import { rowsOf } from "@/lib/sensitive";
 import { getSegmentRef } from "@/modules/crm/api";
 import { loadSendSettings } from "./context";
@@ -494,6 +494,47 @@ export async function listCampaignRows(db: DbOrTx, input: ListCampaignsInput = {
       };
     }),
   };
+}
+
+/** How far a campaign is (`ui/campaign/SendProgress.tsx`): `total` leaves out recipients staff removed. */
+export type SendProgressData = { id: string; status: CampaignStatus; total: number; sent: number; skipped: number; failed: number; minutesLeft: number | null };
+
+/** The minutes left at the pace so far; null before the first batch and while nothing is being sent. */
+export function minutesLeft(p: { status: CampaignStatus; startedAt: Date | null; total: number; done: number }, now: Date): number | null {
+  if (p.status !== "sending" || !p.startedAt || p.done <= 0 || p.done >= p.total) return null;
+  return Math.max(1, Math.ceil((((now.getTime() - p.startedAt.getTime()) / p.done) * (p.total - p.done)) / 60_000));
+}
+
+export async function loadSendProgress(db: DbOrTx, campaignIds: readonly string[], now: Date): Promise<SendProgressData[]> {
+  if (!campaignIds.length) return [];
+  const n = (where: SQL) => sql<number>`(count(*) filter (where ${where}))::int`;
+  const rows = await db
+    .select({
+      id: campaigns.id,
+      status: campaigns.status,
+      startedAt: campaigns.startedAt,
+      total: n(sql`${campaignRecipients.status} <> 'removed'`),
+      sent: n(sql`${campaignRecipients.status} = 'sent'`),
+      skipped: n(sql`${campaignRecipients.status}::text like 'skipped%'`),
+      failed: n(sql`${campaignRecipients.status} = 'failed'`),
+    })
+    .from(campaigns)
+    .leftJoin(campaignRecipients, eq(campaignRecipients.campaignId, campaigns.id))
+    .where(inArray(campaigns.id, [...campaignIds]))
+    .groupBy(campaigns.id);
+  return rows.map(({ startedAt, ...r }) => ({ ...r, minutesLeft: minutesLeft({ status: r.status, startedAt, total: r.total, done: r.sent + r.skipped + r.failed }, now) }));
+}
+
+/** The due jobs of campaigns being prepared or sent, oldest first (at most `limit`). */
+export async function dueCampaignJobs(db: DbOrTx, campaignIds: readonly string[], limit = 5): Promise<string[]> {
+  if (!campaignIds.length) return [];
+  const rows = await db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(and(inArray(jobs.kind, ["campaign.plan", "campaign.send_chunk"]), eq(jobs.status, "pending"), sql`${jobs.runAt} <= now()`, inArray(sql`${jobs.payload}->>'campaignId'`, [...campaignIds])))
+    .orderBy(jobs.runAt, jobs.id)
+    .limit(limit);
+  return rows.map((r) => r.id);
 }
 
 export type CampaignDetail = {

@@ -177,7 +177,7 @@ function DayBars({ title, days, values, format }: { title: string; days: string[
             <li key={day} className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-2 text-xs">
               <span className="font-mono text-muted-foreground">{day.slice(5)}</span>
               <span className="h-3 rounded-sm bg-muted" aria-hidden="true">
-                <span className="block h-3 rounded-sm bg-primary" style={{ width: `${pct}%` }} />
+                <span className="bar-fill block h-3 rounded-sm bg-primary" style={{ width: `${pct}%` }} />
               </span>
               <span className="tabular-nums">{format(value, i)}</span>
             </li>

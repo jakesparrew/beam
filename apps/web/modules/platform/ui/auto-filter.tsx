@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
+import { startProgress } from "./nav-progress";
 
 /** Pause after the last keystroke before a typed filter (search text, a date) applies. */
 const TYPING_DELAY_MS = 500;
@@ -20,8 +21,6 @@ export function filterHref(form: HTMLFormElement): string {
 
 const isTyped = (el: EventTarget | null): boolean => el instanceof HTMLInputElement && TYPED.has(el.type);
 const formOf = (el: EventTarget | null) => (el instanceof Element ? el.closest<HTMLFormElement>("form[data-auto-filter]") : null);
-/** A field the user types in, where `/` is a character and not the search shortcut. */
-const isEditable = (el: EventTarget | null): boolean => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el instanceof HTMLElement && el.isContentEditable);
 /** Closes the open toolbar popovers (`<details data-popover>`) that do not contain `keep`. */
 function closePopovers(keep?: Node | null) {
   for (const d of document.querySelectorAll<HTMLDetailsElement>("details[data-popover][open]")) if (!keep || !d.contains(keep)) d.open = false;
@@ -31,10 +30,8 @@ function closePopovers(keep?: Node | null) {
  * Owner review section 10: list filters apply as soon as staff pick a value, with no "Apply"
  * button. Mounted once in the admin shell, it serves every `<form method="get" data-auto-filter>`:
  * a select, checkbox or radio applies on change, a typed field on Enter or after a short pause.
- * The navigation is a client transition, so the field being typed in keeps its focus. It also
- * gives the list toolbar its keyboard: `/` focuses the page's super search
- * (`input[data-super-search]`), and Escape or a click outside closes the open "Filters" and "⋯"
- * popovers.
+ * The navigation is a client transition, so the field being typed in keeps its focus. Escape or a
+ * click outside closes the open "Filters" and "⋯" popovers.
  */
 export function AutoFilter() {
   const router = useRouter();
@@ -43,7 +40,9 @@ export function AutoFilter() {
     const apply = (form: HTMLFormElement) => {
       clearTimeout(timer);
       if (!form.checkValidity()) return;
-      router.push(filterHref(form) as Route, { scroll: false });
+      const href = filterHref(form);
+      startProgress(href);
+      router.push(href as Route, { scroll: false });
     };
     const onChange = (e: Event) => {
       const form = formOf(e.target);
@@ -56,14 +55,6 @@ export function AutoFilter() {
       timer = setTimeout(() => apply(form), TYPING_DELAY_MS);
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !isEditable(e.target)) {
-        const search = document.querySelector<HTMLInputElement>("input[data-super-search]");
-        if (!search) return;
-        e.preventDefault();
-        search.focus();
-        search.select();
-        return;
-      }
       if (e.key === "Escape") {
         const open = document.activeElement?.closest<HTMLDetailsElement>("details[data-popover][open]");
         closePopovers();

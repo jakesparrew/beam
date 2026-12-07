@@ -49,7 +49,8 @@ export const AI_DRAFT_STATUSES = ["queued", "ready", "failed", "accepted", "disc
 export type AiDraftStatus = (typeof AI_DRAFT_STATUSES)[number];
 
 /** Campaign chunk size (rule 27) and Resend batch size (rule 33). */
-export const CHUNK_SIZE = 500;
+/** One batch per job: the sending progress is saved, and a pause takes effect, every 100 messages. */
+export const CHUNK_SIZE = 100;
 export const BATCH_SIZE = 100;
 
 /** Transactional slug `<module>.<name>` and marketing slug (kebab-case), as the `email_templates_slug_ck` check. */

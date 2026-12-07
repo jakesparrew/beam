@@ -971,7 +971,7 @@
       },
       "watch_time_profiling": {
         "title": "Profilage du temps de visionnage",
-        "description": "Temps de visionnage des webinaires dans les segments et parcours comportementaux"
+        "description": "Temps de visionnage des webinaires dans les audiences et parcours comportementaux"
       },
       "b2b_prospecting": {
         "title": "Prospection B2B avancée",
@@ -1007,7 +1007,7 @@
       "privacy": "Demandes de confidentialité proches de l’échéance : {due}, à suivre manuellement : {manual}",
       "imports": "Importations : {done} terminées, {failed} échouées",
       "no_handler": "Durées de conservation sans gestionnaire : {keys}",
-      "segments": "Erreurs d’actualisation des segments : {count}",
+      "segments": "Erreurs d’actualisation des audiences : {count}",
       "forms": "Formulaires : {completions} complétés, {starts} commencés, {import_failures} importations échouées, {broken_ctas} appels à l’action cassés",
       "check_form": "Vérifier le formulaire {slug} : {views} vues, 0 complété",
       "booking": "Réservations : générées jusqu’au {date}, {offers} offres en retard, {reservations} réservations en retard, {unsent} confirmations non envoyées",
@@ -1342,9 +1342,9 @@
         "kpi": "KPI",
         "period": "Période",
         "compare": "Comparer avec la période précédente",
-        "segment": "Segment (facultatif)",
+        "segment": "Audience (facultatif)",
         "segment_none": "Tout le monde",
-        "segment_unavailable": "Ce KPI ne peut pas être limité à un segment.",
+        "segment_unavailable": "Ce KPI ne peut pas être limité à une audience.",
         "viz": "Affichage",
         "error": "Ce chiffre n'est pas disponible.",
         "forbidden": "Vous n'avez pas accès à ce chiffre."

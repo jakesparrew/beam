@@ -31,7 +31,7 @@ export default async function ImportsPage({ searchParams }: { searchParams: Prom
       <Link href="/admin/imports/cutover" className="grid max-w-xl gap-2 rounded-md border p-4 hover:bg-muted/40">
         <span className="font-medium">{tr("ops.cutover.title")}</span>
         <div className="h-2 w-full overflow-hidden rounded bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-          <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
+          <div className="bar-fill h-full bg-primary" style={{ width: `${pct}%` }} />
         </div>
         <span className="text-sm text-muted-foreground">{tr("ops.cutover.progress", { done: cutover.done, total: cutover.total })}</span>
       </Link>

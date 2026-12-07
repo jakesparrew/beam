@@ -9,7 +9,7 @@ import { adminLocale, messageTemplate, translator } from "@/lib/i18n";
 import { getPersonListFacts, getPersonListKpis, listPersons, listSegments, listTags } from "@/modules/crm/queries";
 import { PersonsTable } from "@/modules/crm/ui/person-search";
 import { localeOptions, sourceOptions } from "@/modules/crm/ui/status-badge";
-import { MoreMenu, PageHeader, PrimaryAction, SecondaryAction } from "@/modules/platform/ui/admin-kit";
+import { MoreMenu, PrimaryAction, SecondaryAction } from "@/modules/platform/ui/admin-kit";
 import { Field, fieldClass, ListToolbar, listToolbarLabels, type AppliedFilter } from "@/modules/platform/ui/admin-list-kit";
 
 type Search = { q?: string; view?: string; status?: string; tag?: string; segment?: string; locale?: string; source?: string; tester?: string; corporate?: string; page?: string; sort?: string };
@@ -127,7 +127,7 @@ export default async function PersonsPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="grid gap-4">
-      <PageHeader
+      <ListToolbar
         title={l("title")}
         actions={
           <>
@@ -141,9 +141,6 @@ export default async function PersonsPage({ searchParams }: { searchParams: Prom
             {canWrite ? <PrimaryAction href="/admin/persons/new">+ {l("create")}</PrimaryAction> : null}
           </>
         }
-      />
-
-      <ListToolbar
         labels={listToolbarLabels(tr)}
         search={{ placeholder: l("search_placeholder"), defaultValue: q, label: tr("crm.common.search") }}
         hidden={{ view: view === "corporate" ? undefined : view, sort: sp.sort ? sort : undefined }}
@@ -208,6 +205,8 @@ export default async function PersonsPage({ searchParams }: { searchParams: Prom
           })}
           tags={tags.map((t) => ({ id: t.id, key: t.key, label: tagLabel(t), color: t.color }))}
           canWrite={canWrite}
+          canBook={hasPermission(actor, "bookings.write")}
+          canSell={hasPermission(actor, "commerce.sell")}
           locale={locale}
           labels={{
             caption: l("caption"),
@@ -229,6 +228,7 @@ export default async function PersonsPage({ searchParams }: { searchParams: Prom
             selectedOne: tr("crm.persons.list.selected", { count: 1 }),
             selectedOther: selectedTemplate.includes("{count") ? tr("crm.persons.list.selected", { count: 7 }) : selectedTemplate,
             selectAll: tr("crm.common.all"),
+            menu: { open: messageTemplate(locale, "crm.persons.list.row_menu"), profile: l("row_open"), book: l("row_book"), mail: l("row_mail"), sell: l("row_sell"), call: l("row_call") },
             picker: {
               tag: l("filter_tag"),
               add: l("bulk_tag"),

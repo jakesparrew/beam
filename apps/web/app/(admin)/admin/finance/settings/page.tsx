@@ -94,9 +94,9 @@ export default async function FinanceSettingsPage() {
         <Notice tone="ok">{l("settings.complete")}</Notice>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Block title={l("settings.seller")} rows={seller} />
-        <div className="grid gap-4">
+        <div className="stack-fill gap-4">
           <Block title={l("settings.current")} rows={current} />
           <Surface flush>
             <h2 className="border-b border-border px-5 py-3 text-[0.8125rem] font-semibold">{l("settings.vat_notes")}</h2>

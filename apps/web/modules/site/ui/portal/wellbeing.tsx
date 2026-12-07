@@ -159,7 +159,7 @@ export function JourneyCard({ journey, tr }: { journey: WellbeingJourney; tr: Tr
             </span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-[#fffaef]/10">
-            <div className="h-full rounded-full bg-[linear-gradient(90deg,#b57627,#f7cc78)]" style={{ width: `${Math.max(pct, 4)}%` }} />
+            <div className="bar-fill h-full rounded-full bg-[linear-gradient(90deg,#b57627,#f7cc78)]" style={{ width: `${Math.max(pct, 4)}%` }} />
           </div>
         </div>
       ) : null}

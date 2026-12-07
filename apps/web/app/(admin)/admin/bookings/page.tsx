@@ -9,7 +9,7 @@ import { adminLocale, softTranslator, translator } from "@/lib/i18n";
 import { listBookings } from "@/modules/booking/queries";
 import { Initials } from "@/modules/booking/ui/kit";
 import { searchPersons } from "@/modules/crm/api";
-import { PageHeader, PrimaryAction, SecondaryAction, StatusPill, Surface, td, th, type Tone } from "@/modules/platform/ui/admin-kit";
+import { PrimaryAction, SecondaryAction, StatusPill, Surface, td, th, type Tone } from "@/modules/platform/ui/admin-kit";
 import { Field, fieldClass, ListToolbar, listToolbarLabels, type AppliedFilter } from "@/modules/platform/ui/admin-list-kit";
 
 const show = (text: LocalizedText | null | undefined, locale: Locale) => text?.[locale] || text?.["nl-BE"] || text?.en || text?.["fr-BE"] || "";
@@ -88,9 +88,9 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="grid gap-5">
-      <PageHeader title={tr("booking.bookings.title")} actions={canWrite ? <PrimaryAction href="/admin/bookings/new">+ {tr("booking.bookings.new")}</PrimaryAction> : null} />
-
       <ListToolbar
+        title={tr("booking.bookings.title")}
+        actions={canWrite ? <PrimaryAction href="/admin/bookings/new">+ {tr("booking.bookings.new")}</PrimaryAction> : null}
         labels={listToolbarLabels(tr)}
         search={{ placeholder: tr("booking.bookings.search_placeholder"), defaultValue: q, label: tr("booking.bookings.person") }}
         hidden={{ personId, sessionId }}

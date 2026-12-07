@@ -5,7 +5,7 @@ import { adminLocale, translator } from "@/lib/i18n";
 import { listWaitlist } from "@/modules/booking/queries";
 import { WaitlistTable } from "@/modules/booking/ui/waitlist-table";
 import { toTableRows, waitlistTableLabels } from "@/modules/booking/ui/session-waitlist-tab";
-import { PageHeader, SecondaryAction } from "@/modules/platform/ui/admin-kit";
+import { SecondaryAction } from "@/modules/platform/ui/admin-kit";
 import { ListToolbar, listToolbarLabels } from "@/modules/platform/ui/admin-list-kit";
 
 /**
@@ -28,8 +28,8 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="grid gap-5">
-      <PageHeader title={tr("booking.waitlist.title")} />
       <ListToolbar
+        title={tr("booking.waitlist.title")}
         labels={listToolbarLabels(tr)}
         search={{ placeholder: tr("booking.waitlist.search_placeholder"), defaultValue: q }}
         hidden={{ flagged: flaggedOnly ? "1" : undefined }}
@@ -41,7 +41,7 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
           ],
         }}
       />
-      <WaitlistTable rows={toTableRows(rows, locale)} labels={waitlistTableLabels(tr)} />
+      <WaitlistTable rows={toTableRows(rows, locale)} labels={waitlistTableLabels(tr)} locale={locale} />
       {hasMore || page > 0 ? (
         <nav className="flex justify-end gap-2">
           {page > 0 ? <SecondaryAction href={href(flaggedOnly, page - 1)}>← {tr("platform.table.previous")}</SecondaryAction> : null}

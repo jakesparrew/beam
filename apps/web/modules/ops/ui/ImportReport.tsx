@@ -145,7 +145,7 @@ export function ImportReport({ importId, kind, status, dryRunFinished, counts, r
         {inProgress ? (
           <div className="flex min-w-48 items-center gap-2" role="status">
             <div className="h-2 w-48 overflow-hidden rounded bg-muted">
-              <div className="h-full bg-primary" style={{ width: `${rowCount ? Math.round((processed / rowCount) * 100) : 0}%` }} />
+              <div className="bar-fill h-full bg-primary" style={{ width: `${rowCount ? Math.round((processed / rowCount) * 100) : 0}%` }} />
             </div>
             <span className="text-xs text-muted-foreground">
               {processed} / {rowCount}

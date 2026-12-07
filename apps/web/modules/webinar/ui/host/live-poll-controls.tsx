@@ -79,7 +79,7 @@ export function LivePollControls(props: { polls: HostPollItem[]; ctas: HostCtaIt
                   <li key={o.key} className="grid grid-cols-[8rem_1fr_auto] items-center gap-2">
                     <span>{o.label}</span>
                     <span className="h-2 rounded bg-muted" aria-hidden="true">
-                      <span className="block h-2 rounded bg-primary" style={{ width: `${Math.round((o.counts.live / max) * 100)}%` }} />
+                      <span className="bar-fill block h-2 rounded bg-primary" style={{ width: `${Math.round((o.counts.live / max) * 100)}%` }} />
                     </span>
                     <span className="tabular-nums">{o.counts.live}</span>
                   </li>

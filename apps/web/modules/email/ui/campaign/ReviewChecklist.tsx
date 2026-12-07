@@ -1,13 +1,15 @@
 /**
- * The Review step's checklist (email spec rule 26, section 5 "Review lists every blocking check
- * with a link to fix it"): segment, content, completeness for every audience locale, a test send
- * after the last edit, and the legal footer data. Presentational; the page passes the checklist
- * computed by `getCampaign`.
+ * What still has to be right before a newsletter leaves (email spec rule 26, section 5 "every
+ * blocking check with a link to fix it"): audience, content, every language of the audience, a
+ * test mail after the last edit, the legal footer. Shared by the Send step and the Send pop-up of
+ * the list. `action` replaces the link of one check (the test mail is sent on the spot).
  */
 import Link from "next/link";
-import { Badge } from "@beam/ui";
+import type { ReactNode } from "react";
+import { cn } from "@beam/ui";
 import type { Locale } from "@beam/core/i18n";
 import { clab, type CampaignLabels } from "./CampaignStepper";
+import { fixHref } from "./fix-href";
 
 export type ReviewChecklistData = {
   checks: readonly { key: "segment" | "content" | "locales" | "test_send" | "footer"; ok: boolean; detail?: string }[];
@@ -15,49 +17,50 @@ export type ReviewChecklistData = {
   missing: readonly { locale: Locale; missing: readonly string[] }[];
 };
 
-function fixHref(campaignId: string, key: ReviewChecklistData["checks"][number]["key"]) {
-  switch (key) {
-    case "segment":
-      return `/admin/campaigns/${campaignId}?step=audience` as const;
-    case "content":
-    case "locales":
-      return `/admin/campaigns/${campaignId}?step=content` as const;
-    case "test_send":
-      return `/admin/campaigns/${campaignId}?step=review#test-send` as const;
-    case "footer":
-      return "/admin/settings" as const;
-  }
-}
-
-export function ReviewChecklist(props: { campaignId: string; review: ReviewChecklistData; localeNames: Record<Locale, string>; labels: CampaignLabels }) {
-  const { labels, review } = props;
+export function ReviewChecklist(props: {
+  campaignId: string;
+  checks: ReviewChecklistData["checks"];
+  missing?: ReviewChecklistData["missing"];
+  localeNames?: Record<Locale, string>;
+  action?: Partial<Record<ReviewChecklistData["checks"][number]["key"], ReactNode>>;
+  labels: CampaignLabels;
+}) {
+  const { labels } = props;
   return (
-    <section className="grid gap-3" data-testid="review-checklist">
-      <h2 className="text-lg font-semibold">{clab(labels, "review_title")}</h2>
-      {review.audienceLocales.length ? (
-        <p className="text-sm text-muted-foreground">{clab(labels, "audience_locales", { locales: review.audienceLocales.map((l) => props.localeNames[l]).join(", ") })}</p>
-      ) : null}
-      <ul className="grid gap-2">
-        {review.checks.map((c) => (
-          <li key={c.key} className="flex flex-wrap items-center gap-3 rounded-md border p-3 text-sm" data-check={c.key} data-ok={c.ok ? "true" : "false"}>
-            <Badge variant={c.ok ? "default" : "destructive"}>{clab(labels, c.ok ? "check_ok" : "check_missing")}</Badge>
-            <span className="font-medium">{clab(labels, `check_${c.key}`)}</span>
-            {!c.ok ? (
-              <Link className="underline underline-offset-2" href={fixHref(props.campaignId, c.key)}>
-                {clab(labels, "fix")}
-              </Link>
-            ) : null}
-            {c.key === "locales" && !c.ok
-              ? review.missing.map((m) => (
-                  <span key={m.locale} className="w-full text-muted-foreground">
-                    {clab(labels, "missing_in", { locale: props.localeNames[m.locale], items: m.missing.slice(0, 8).join(", ") + (m.missing.length > 8 ? ", ..." : "") })}
-                  </span>
-                ))
-              : null}
-            {c.key === "footer" && !c.ok && c.detail ? <span className="w-full text-muted-foreground">{c.detail}</span> : null}
+    <ul className="grid animate-in gap-2.5 duration-300 fade-in-0 slide-in-from-bottom-2" data-testid="review-checklist">
+      {props.checks.map((c) => {
+        const notes = c.ok
+          ? []
+          : c.key === "locales" && props.missing && props.localeNames
+            ? props.missing.map((m) => clab(labels, "missing_in", { locale: props.localeNames![m.locale], items: m.missing.slice(0, 8).join(", ") + (m.missing.length > 8 ? ", ..." : "") }))
+            : c.key === "footer" && c.detail
+              ? [c.detail]
+              : [];
+        return (
+          <li key={c.key} data-check={c.key} data-ok={c.ok} className="flex min-h-6 items-start gap-2.5 text-[0.8125rem] leading-5">
+            <span aria-hidden className={cn("grid size-5 shrink-0 place-items-center rounded-full text-[0.6875rem] font-bold text-white", c.ok ? "bg-[var(--status-ok-solid)]" : "bg-[var(--status-bad-solid)]")}>
+              {c.ok ? "✓" : "!"}
+            </span>
+            <span className={cn("grid min-w-0 flex-1", c.ok ? "text-muted-foreground" : "font-medium")}>
+              <span>
+                {clab(labels, `check_${c.key}`)}
+                <span className="sr-only">: {clab(labels, c.ok ? "check_ok" : "check_missing")}</span>
+              </span>
+              {notes.map((n) => (
+                <span key={n} className="text-[0.75rem] font-normal text-muted-foreground">
+                  {n}
+                </span>
+              ))}
+            </span>
+            {props.action?.[c.key] ??
+              (c.ok ? null : (
+                <Link href={fixHref(props.campaignId, c.key)} className="shrink-0 font-semibold underline underline-offset-2">
+                  {clab(labels, "fix")}
+                </Link>
+              ))}
           </li>
-        ))}
-      </ul>
-    </section>
+        );
+      })}
+    </ul>
   );
 }

@@ -43,15 +43,32 @@ const SHADOW = "shadow-[0_1px_2px_rgb(16_16_20/0.04)]";
 // -------------------------------------------------------------------------------------------
 
 /** A status as a rounded pill with a coloured dot ("● Paid"); always pair the colour with a word. */
-export function StatusPill({ tone, children, dot = true, className, ...rest }: { tone: StatusTone; children: ReactNode; dot?: boolean } & HTMLAttributes<HTMLSpanElement>) {
+export function StatusPill({ tone, children, dot = true, live = false, className, ...rest }: { tone: StatusTone; children: ReactNode; dot?: boolean; /** Happening right now: the dot pulses. */ live?: boolean } & HTMLAttributes<HTMLSpanElement>) {
   return (
     <span
       data-slot="status-pill"
       className={cn("inline-flex h-5 items-center gap-1.5 rounded-full px-2 text-[0.6875rem] leading-none font-semibold whitespace-nowrap", SOFT[tone], className)}
       {...rest}
     >
-      {dot ? <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", tone === "full" ? "bg-white" : TONE_SOLID[tone])} /> : null}
+      {dot ? <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", tone === "full" ? "bg-white" : TONE_SOLID[tone], live && "live-dot")} /> : null}
       {children}
+    </span>
+  );
+}
+
+/**
+ * A day as a small calendar page: the weekday on the coloured strip, the day number, the month.
+ * Gold for today, grey for a day that is over or empty. Decorative: the full date belongs in the
+ * text beside it or in the label of the link around it. `date` is `YYYY-MM-DD`.
+ */
+export function DayTile({ date, locale, tone = "default", className }: { date: string; locale: string; tone?: "default" | "today" | "muted"; className?: string }) {
+  const at = new Date(`${date}T12:00:00Z`);
+  const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(at).replace(".", "");
+  return (
+    <span aria-hidden="true" data-slot="day-tile" className={cn("grid w-12 shrink-0 overflow-hidden rounded-lg border bg-card text-center leading-none", SHADOW, tone === "today" ? "border-[var(--bo-gold)]" : "border-border", className)}>
+      <span className={cn("py-1 text-[0.625rem] font-semibold tracking-[0.06em] uppercase", tone === "today" ? "bg-[var(--bo-gold)] text-[var(--bo-navy)]" : tone === "muted" ? "bg-[var(--bo-track)] text-muted-foreground" : "bg-[var(--bo-navy)] text-white")}>{part({ weekday: "short" })}</span>
+      <span className={cn("pt-1.5 text-[1.125rem] font-semibold tabular-nums", tone === "muted" ? "text-muted-foreground" : "text-foreground")}>{part({ day: "numeric" })}</span>
+      <span className="pt-0.5 pb-1.5 text-[0.625rem] text-muted-foreground">{part({ month: "short" })}</span>
     </span>
   );
 }
@@ -323,13 +340,13 @@ export function HatchedBar({ value, max, tone = "gold", orientation = "horizonta
   if (orientation === "vertical") {
     return (
       <span aria-hidden="true" data-slot="hatched-bar" className={cn("texture-hatch relative block h-full w-full overflow-hidden rounded-t-lg rounded-b-[3px]", className)} style={style}>
-        <span className={cn("absolute inset-x-0 bottom-0 rounded-t-lg rounded-b-[3px]", TONE_SOLID[tone])} style={{ height: `${shown}%` }} />
+        <span className={cn("bar-rise absolute inset-x-0 bottom-0 rounded-t-lg rounded-b-[3px]", TONE_SOLID[tone])} style={{ height: `${shown}%` }} />
       </span>
     );
   }
   return (
     <span aria-hidden="true" data-slot="hatched-bar" className={cn("texture-hatch relative block h-1.5 w-full overflow-hidden rounded-full", className)} style={style}>
-      <span className={cn("absolute inset-y-0 left-0 rounded-full", TONE_SOLID[tone])} style={{ width: `${shown}%` }} />
+      <span className={cn("bar-fill absolute inset-y-0 left-0 rounded-full", TONE_SOLID[tone])} style={{ width: `${shown}%` }} />
     </span>
   );
 }
@@ -348,7 +365,7 @@ export function StackedBar({ segments, total, legend = true, className }: { segm
     <div data-slot="stacked-bar" className={cn("grid gap-3", className)}>
       <div aria-hidden="true" className="flex h-2 w-full gap-1">
         {shown.map((s) => (
-          <span key={s.key} className="h-full min-w-1.5 rounded-full" style={{ flexGrow: s.value, flexBasis: 0, background: s.color }} />
+          <span key={s.key} className="bar-fill h-full min-w-1.5 rounded-full" style={{ flexGrow: s.value, flexBasis: 0, background: s.color }} />
         ))}
         {whole > sum || !shown.length ? <span className="texture-hatch h-full rounded-full" style={{ flexGrow: whole > sum ? whole - sum : 1, flexBasis: 0 }} /> : null}
       </div>

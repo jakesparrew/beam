@@ -165,13 +165,12 @@ describe("AdminShell", () => {
     expect(onReportProblem).toHaveBeenCalledTimes(1);
   });
 
-  it("groups entries under headings, keeps Settings and Help at the bottom, shows badges, the breadcrumb and the search", async () => {
-    const user = userEvent.setup();
+  it("groups entries under headings, keeps Settings and Help at the bottom, shows badges, the breadcrumb and the search", () => {
     renderShell({
       currentPath: "/admin/tasks",
       helpHref: "/admin/support",
       labels: { ...labels, help: "Help" },
-      search: { action: "/admin/persons", label: "Search clients", placeholder: "Search…" },
+      search: <div role="search">Search</div>,
       nav: [
         { key: "dash", label: "Dashboard", href: "/admin/dashboard", icon: "home", group: "Daily", items: [] },
         {
@@ -196,12 +195,7 @@ describe("AdminShell", () => {
       .map((l) => l.getAttribute("data-nav-key"));
     expect(keys.slice(-2)).toEqual(["help", "settings"]);
     expect(document.querySelector('[data-slot="admin-breadcrumb"]')).toHaveTextContent("Customers/Tasks");
-    const form = screen.getByRole("search");
-    expect(form).toHaveAttribute("action", "/admin/persons");
-    const box = within(form).getByRole("searchbox", { name: "Search clients" });
-    expect(box).toHaveAttribute("name", "q");
-    await user.keyboard("{Control>}k{/Control}");
-    expect(box).toHaveFocus();
+    expect(screen.getByRole("search")).toHaveTextContent("Search");
   });
 
   it("opens the mobile navigation in a sheet", async () => {

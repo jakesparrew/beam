@@ -95,7 +95,7 @@ export function ChunkedUpload({ labels, defaultKind = "suppressions" }: { labels
       {progress ? (
         <div className="grid gap-1" role="status">
           <div className="h-2 w-full overflow-hidden rounded bg-muted">
-            <div className="h-full bg-primary transition-all" style={{ width: `${Math.round((progress.done / progress.total) * 100)}%` }} />
+            <div className="bar-fill h-full bg-primary" style={{ width: `${Math.round((progress.done / progress.total) * 100)}%` }} />
           </div>
           <span className="text-xs text-muted-foreground" data-testid="upload-progress">
             {progress.done} / {progress.total}

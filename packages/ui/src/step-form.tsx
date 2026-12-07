@@ -259,7 +259,7 @@ export function StepForm({ labels, footer, children, className, onKeyDown, onSub
       {ui ? (
         <div data-slot="step-form-progress" className="grid gap-3">
           <div aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-ring transition-[width] duration-300" style={{ width: `${Math.round(((index + 1) / total) * 100)}%` }} />
+            <div className="bar-fill h-full rounded-full bg-ring" style={{ width: `${Math.round(((index + 1) / total) * 100)}%` }} />
           </div>
           <div className="grid gap-1">
             <p aria-live="polite" className="text-xs font-medium text-muted-foreground">

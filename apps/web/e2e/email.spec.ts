@@ -225,8 +225,9 @@ test("a campaign to a 3-person segment: remove one recipient, test send, send, t
   await expect(page.locator('[data-check="test_send"]')).toHaveAttribute("data-ok", "true");
 
   // Schedule for tomorrow 10:00 (confirming the send window when that day needs it).
-  await page.goto(`/admin/campaigns/${campaignId}?step=schedule`);
-  await page.locator("#campaign-scheduled-at").fill(tomorrowTen());
+  await page.goto(`/admin/campaigns/${campaignId}?step=review`);
+  await page.getByTestId("schedule-later").check({ force: true });
+  await page.locator(`#scheduled-at-${campaignId}`).fill(tomorrowTen());
   const confirm = page.getByTestId("schedule-confirm-outside");
   if (await confirm.isVisible()) await confirm.click();
   await clickAndWait(page, () => page.getByTestId("schedule-submit").click());
@@ -276,8 +277,8 @@ test("the report shows the sent campaign; a fake hard bounce shows on the person
   test.setTimeout(120_000);
   expect(sentCampaignId, "part 2 sends the campaign this report shows").not.toBe("");
 
-  await signInStaff(page, "marketing", { returnTo: `/admin/campaigns/${sentCampaignId}/report` });
-  await page.goto(`/admin/campaigns/${sentCampaignId}/report`);
+  await signInStaff(page, "marketing", { returnTo: `/admin/campaigns/${sentCampaignId}` });
+  await page.goto(`/admin/campaigns/${sentCampaignId}`);
   await expect(page.getByTestId("campaign-report")).toBeVisible();
   await expect(page.locator('[data-kpi="sent"] [data-kpi-value]')).toHaveText("2");
   await expect(page.locator('[data-kpi="recipients"] [data-kpi-value]')).toHaveText("3");
@@ -295,6 +296,6 @@ test("the report shows the sent campaign; a fake hard bounce shows on the person
   expect(reach?.is_reachable).toBe(false);
 
   // The report counts the hard bounce.
-  await page.goto(`/admin/campaigns/${sentCampaignId}/report`);
+  await page.goto(`/admin/campaigns/${sentCampaignId}`);
   await expect(page.locator('[data-kpi="hard_bounced"] [data-kpi-value]')).toHaveText("1");
 });

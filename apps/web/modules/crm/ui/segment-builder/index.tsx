@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { EMPTY_SEGMENT_RULE, type SegmentRule } from "@beam/core/crm";
-import { Alert, AlertDescription, Button, Card, CardContent, CardHeader, CardTitle, FormField, Input, Textarea } from "@beam/ui";
+import { Alert, AlertDescription, Button, Card, CardContent, CardHeader, CardTitle, cn, FormField, Input, Textarea } from "@beam/ui";
 import { archiveSegment, findSegmentPersons, previewSegmentRule, refreshSegmentNow, saveSegment, setStaticMembers } from "../../segments/actions";
 import { plural, selectClass, type Option, type SegmentBuilderLabels } from "./field-picker";
 import { GroupEditor } from "./rule-row";
@@ -90,9 +90,10 @@ export function SegmentBuilder({
     setDraft((d) => ({ ...d, excludeSegmentIds: on ? [...new Set([...d.excludeSegmentIds, id])] : d.excludeSegmentIds.filter((x) => x !== id) }));
 
   return (
-    <form onSubmit={(e) => void onSubmit(e)} className="grid gap-6">
+    <form onSubmit={(e) => void onSubmit(e)} className={cn("grid gap-4", draft.kind === "dynamic" && "lg:grid-cols-[minmax(0,1fr)_20rem]")}>
+      <div className="stack-fill gap-4">
       <Card>
-        <CardContent className="grid gap-4 pt-6 md:grid-cols-2">
+        <CardContent className="grid gap-4 md:grid-cols-2">
           <FormField label={b.name}>
             <Input id="segment-name" required maxLength={200} disabled={!canEdit} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
           </FormField>
@@ -107,7 +108,7 @@ export function SegmentBuilder({
           </FormField>
           <div className="md:col-span-2">
             <FormField label={b.description}>
-              <Textarea id="segment-description" maxLength={1000} disabled={!canEdit} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
+              <Textarea id="segment-description" rows={2} className="min-h-0" maxLength={1000} disabled={!canEdit} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
             </FormField>
           </div>
         </CardContent>
@@ -140,15 +141,16 @@ export function SegmentBuilder({
         </Card>
       ) : null}
 
+      </div>
       {draft.kind === "dynamic" ? <PreviewPanel preview={preview} labels={labels} /> : null}
 
       {error ? (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="col-span-full">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
       {canEdit ? (
-        <div className="flex gap-2">
+        <div className="col-span-full flex gap-2">
           <Button type="submit" disabled={saving}>
             {saving ? labels.common.saving : labels.common.save}
           </Button>

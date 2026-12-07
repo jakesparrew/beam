@@ -1,13 +1,13 @@
 import Link from "next/link";
 import type { Route } from "next";
-import { cn, EmptyState } from "@beam/ui";
-import { brusselsTime } from "@beam/core/booking";
+import { cn, DayTile, EmptyState } from "@beam/ui";
+import { brusselsDate, brusselsTime } from "@beam/core/booking";
 import { type Locale, type LocalizedText } from "@beam/core/i18n";
 import { hasPermission, requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
 import { adminLocale, translator } from "@/lib/i18n";
 import { listSessionsInRange, type SessionBlock } from "@/modules/booking/queries";
-import { MoreMenu, OccupancyBar, PageHeader, PrimaryAction, StatusPill, Surface, td, th, type Tone } from "@/modules/platform/ui/admin-kit";
+import { MoreMenu, OccupancyBar, PrimaryAction, StatusPill, Surface, td, th, type Tone } from "@/modules/platform/ui/admin-kit";
 import { ListToolbar, listToolbarLabels } from "@/modules/platform/ui/admin-list-kit";
 
 const show = (text: LocalizedText | null | undefined, locale: Locale) => text?.[locale] || text?.["nl-BE"] || text?.en || text?.["fr-BE"] || "";
@@ -50,13 +50,11 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
     if (s.capacity && s.availableTotal <= 0) return { tone: "full", label: tr(`${L}.status_full`) };
     return { tone: "ok", label: tr(`${L}.status_open`) };
   };
-  const day = new Intl.DateTimeFormat(locale, { timeZone: "Europe/Brussels", day: "numeric" });
-  const month = new Intl.DateTimeFormat(locale, { timeZone: "Europe/Brussels", month: "short" });
   const weekday = new Intl.DateTimeFormat(locale, { timeZone: "Europe/Brussels", weekday: "long" });
 
   return (
     <div className="grid gap-5">
-      <PageHeader
+      <ListToolbar
         title={tr("booking.event.list_title")}
         actions={
           canCreate ? (
@@ -66,8 +64,6 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
             </>
           ) : null
         }
-      />
-      <ListToolbar
         labels={listToolbarLabels(tr)}
         search={{ placeholder: tr("booking.event.search_placeholder"), defaultValue: q }}
         hidden={{ show: filter === "all" ? undefined : filter }}
@@ -96,10 +92,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
                     <tr key={s.id} className={cn("border-b border-border last:border-b-0 hover:bg-[#faf9f6]", past && "text-muted-foreground")}>
                       <td className={td}>
                         <Link href={link} className="flex items-center gap-3">
-                          <span className="grid w-11 shrink-0 justify-items-center rounded-lg border border-border bg-card py-1 leading-tight">
-                            <span className="text-[0.625rem] font-semibold text-[#8a5a14] uppercase">{month.format(s.startsAt)}</span>
-                            <span className="text-[1rem] font-semibold text-foreground">{day.format(s.startsAt)}</span>
-                          </span>
+                          <DayTile date={brusselsDate(s.startsAt)} locale={locale} tone={past ? "muted" : brusselsDate(s.startsAt) === brusselsDate(new Date(now)) ? "today" : "default"} />
                           <span className="grid leading-tight">
                             <span className="font-medium text-foreground first-letter:uppercase">{weekday.format(s.startsAt)}</span>
                             <span className="text-[0.75rem] whitespace-nowrap text-muted-foreground">

@@ -1,19 +1,24 @@
 "use client";
 /**
  * The recipients of `/admin/campaigns/[id]/recipients` (email spec rule 28, section 5): name,
- * masked email (unmasked with `persons.read`), locale, status, chunk and message status; remove a
+ * masked email (unmasked with `persons.read`), locale and what happened to the mail (delivered,
+ * opened, bounced) or why there is none; remove a
  * `planned` recipient and restore a removed one while the campaign is `scheduled` or `paused`
  * (`campaigns.send`).
  */
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Alert, AlertDescription, Badge, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@beam/ui";
+import { Alert, AlertDescription, Button, StatusPill, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@beam/ui";
 import { removeRecipient, restoreRecipient } from "../../actions";
 import { clab, type CampaignLabels } from "./CampaignStepper";
 
 export type RecipientRow = { id: string; personId: string; name: string; email: string | null; locale: string; status: string; chunkNo: number; messageStatus: string | null };
 
-export function RecipientsTable(props: { campaignId: string; rows: readonly RecipientRow[]; canEdit: boolean; localeNames: Readonly<Record<string, string>>; labels: CampaignLabels }) {
+/** A mail that went out and did not arrive, or was not wanted. */
+const BAD = new Set(["bounced", "complained", "failed"]);
+
+export function RecipientsTable(props: { campaignId: string; rows: readonly RecipientRow[]; canEdit: boolean; localeNames: Readonly<Record<string, string>>; labels: CampaignLabels; messageLabels: CampaignLabels; canOpen: boolean }) {
   const { labels } = props;
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -43,22 +48,26 @@ export function RecipientsTable(props: { campaignId: string; rows: readonly Reci
             <TableHead>{clab(labels, "col_email")}</TableHead>
             <TableHead>{clab(labels, "col_locale")}</TableHead>
             <TableHead>{clab(labels, "col_status")}</TableHead>
-            <TableHead>{clab(labels, "col_chunk")}</TableHead>
-            <TableHead>{clab(labels, "col_message")}</TableHead>
             {props.canEdit ? <TableHead>{clab(labels, "col_actions")}</TableHead> : null}
           </TableRow>
         </TableHeader>
         <TableBody>
           {props.rows.map((r) => (
             <TableRow key={r.id} data-person-id={r.personId} data-status={r.status}>
-              <TableCell>{r.name || "—"}</TableCell>
-              <TableCell className="font-mono text-xs">{r.email ?? "—"}</TableCell>
+              <TableCell className="font-semibold">
+                {props.canOpen && r.name ? (
+                  <Link href={`/admin/persons/${r.personId}`} className="hover:underline">
+                    {r.name}
+                  </Link>
+                ) : (
+                  r.name || "–"
+                )}
+              </TableCell>
+              <TableCell>{r.email ?? "–"}</TableCell>
               <TableCell>{props.localeNames[r.locale] ?? r.locale}</TableCell>
               <TableCell>
-                <Badge variant={r.status === "sent" ? "default" : r.status === "planned" ? "secondary" : "outline"}>{clab(labels, `recipient_${r.status}`)}</Badge>
+                <StatusPill tone={r.messageStatus && BAD.has(r.messageStatus) ? "bad" : r.status === "sent" ? "ok" : r.status === "planned" ? "info" : "muted"}>{r.messageStatus ? (props.messageLabels[`status_${r.messageStatus}`] ?? clab(labels, `recipient_${r.status}`)) : clab(labels, `recipient_${r.status}`)}</StatusPill>
               </TableCell>
-              <TableCell className="tabular-nums">{r.chunkNo + 1}</TableCell>
-              <TableCell>{r.messageStatus ?? "—"}</TableCell>
               {props.canEdit ? (
                 <TableCell>
                   {r.status === "planned" ? (

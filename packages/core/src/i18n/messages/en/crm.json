@@ -2,7 +2,7 @@
   "crm": {
     "nav": {
       "persons": "Customers",
-      "segments": "Segments",
+      "segments": "Audience",
       "tasks": "Tasks",
       "companies": "Companies",
       "pipeline": "Pipeline",
@@ -311,7 +311,7 @@
         "search_placeholder": "Search by name, email, phone or customer number…",
         "filter_status": "Status",
         "filter_tag": "Tag",
-        "filter_segment": "Segment",
+        "filter_segment": "Audience",
         "filter_locale": "Language",
         "filter_source": "Acquisition source",
         "filter_tester": "Testers",
@@ -350,7 +350,13 @@
         "col_last_visit": "Last visit",
         "col_next_booking": "Next booking",
         "credits_day": "{count} day",
-        "credits_night": "{count} night"
+        "credits_night": "{count} night",
+        "row_menu": "Actions for {name}",
+        "row_open": "Open profile",
+        "row_book": "Book",
+        "row_mail": "Send an email",
+        "row_sell": "Sell something",
+        "row_call": "Call"
       },
       "new": {
         "title": "New person",
@@ -453,7 +459,7 @@
         "consents": "Consents",
         "consent_history": "History",
         "suppressions": "Unsubscribes and blocks",
-        "segments": "Segments",
+        "segments": "Audiences",
         "sensitive": "Sensitive data",
         "declarations": "Guardian consent",
         "not_available": "Not available yet",
@@ -530,7 +536,7 @@
         "credit_note": "Credit note",
         "automation": "Automation",
         "next_step": "Next step",
-        "segment": "Segment"
+        "segment": "Audience"
       },
       "kpi": {
         "credits": "Credits left",
@@ -632,8 +638,8 @@
       "suppression_added": "No more {scope} ({reason})",
       "tag_added": "Tag {tag} added",
       "tag_removed": "Tag {tag} removed",
-      "segment_entered": "Entered segment {segment}",
-      "segment_left": "Left segment {segment}",
+      "segment_entered": "Entered audience {segment}",
+      "segment_left": "Left audience {segment}",
       "task_created": "Task created: {title}",
       "task_completed": "Task done: {title}",
       "task_cancelled": "Task cancelled: {title}",
@@ -792,9 +798,9 @@
     },
     "segments": {
       "list": {
-        "title": "Segments",
-        "empty": "No segments. Create one to target campaigns.",
-        "create": "New segment",
+        "title": "Audience",
+        "empty": "No groups of your own yet. Start from one above or make your own.",
+        "create": "New audience",
         "archive": "Archive",
         "show_archived": "Show archived",
         "col_name": "Name",
@@ -805,13 +811,16 @@
         "used_by_campaigns": "Campaigns",
         "used_by_automations": "Automations",
         "archived": "Archived",
-        "subtitle": "Groups of people for campaigns and automations.",
+        "subtitle": "The groups of people you send newsletters to. They keep themselves up to date.",
         "active": "Active",
-        "with_archived": "Including archived"
+        "with_archived": "Including archived",
+        "starters": "Start from a ready-made group",
+        "use": "Use",
+        "people": "{count, plural, one {# person} other {# people}}"
       },
       "builder": {
-        "title_new": "New segment",
-        "title_edit": "Edit segment",
+        "title_new": "New audience",
+        "title_edit": "Edit audience",
         "name": "Name",
         "description": "Description",
         "kind": "Kind",
@@ -825,14 +834,14 @@
         "rule_field": "Profile field",
         "rule_tag": "Tag",
         "rule_consent": "Consent",
-        "rule_in_segment": "Other segment",
+        "rule_in_segment": "Other audience",
         "rule_event": "Activity",
         "tag_has": "has tag",
         "tag_has_not": "does not have tag",
         "consent_granted": "has given consent for",
         "consent_not_granted": "has not given consent for",
-        "in_segment": "is in segment",
-        "not_in_segment": "is not in segment",
+        "in_segment": "is in audience",
+        "not_in_segment": "is not in audience",
         "event_kind": "Activity",
         "event_mode": "Mode",
         "event_any_mode": "Any mode",
@@ -856,9 +865,9 @@
         "static_members": "Members",
         "add_member": "Add person",
         "add_csv": "Add from CSV of customer numbers",
-        "remove_member": "Remove from segment",
-        "in_use": "This segment is used by {name}.",
-        "cycle": "A segment cannot include itself through another segment.",
+        "remove_member": "Remove from audience",
+        "in_use": "This audience is used by {name}.",
+        "cycle": "An audience cannot include itself through another audience.",
         "too_many_rules": "Use at most 50 rules.",
         "too_deep": "Nest groups at most 4 levels deep.",
         "sql": "Generated SQL",
@@ -1006,6 +1015,32 @@
         "source": "Registration source",
         "person_status": "Status at registration",
         "replay_available": "Replay available"
+      },
+      "starters": {
+        "newsletter": {
+          "name": "Newsletter readers",
+          "help": "Everyone who signed up for the newsletter"
+        },
+        "members": {
+          "name": "Members",
+          "help": "People with an active membership"
+        },
+        "lapsed": {
+          "name": "Not seen for 60 days",
+          "help": "Visited before, nothing planned"
+        },
+        "leads": {
+          "name": "Never visited",
+          "help": "Known to you, but no visit or booking yet"
+        },
+        "credits": {
+          "name": "Sessions left",
+          "help": "Still have sessions in a package"
+        },
+        "events": {
+          "name": "Event visitors",
+          "help": "Came to at least one event"
+        }
       }
     },
     "tasks": {
@@ -1242,6 +1277,11 @@
         "subject": "Re: {subject}",
         "preheader": "A reply from BEAM to your message.",
         "footer": "Reply to this email to continue the conversation."
+      },
+      "staff_mail": {
+        "subject": "{subject}",
+        "preheader": "A message from BEAM.",
+        "footer": "Feel free to reply to this email."
       }
     },
     "consentPanel": {
@@ -1507,6 +1547,22 @@
         "error_too_long": "A title or text is too long.",
         "error_forbidden": "You cannot edit the knowledge base."
       }
+    },
+    "mail": {
+      "title": "Send an email",
+      "to": "To",
+      "search": "Search a client by name or email",
+      "no_results": "No client with an email address found.",
+      "change": "Change",
+      "no_email": "This client has no email address.",
+      "subject": "Subject",
+      "body": "Message",
+      "hint": "The client receives this in the BEAM style. The message stays with the profile.",
+      "send": "Send",
+      "sending": "Sending…",
+      "sent": "Email sent to {name}",
+      "error": "Sending failed. Please try again.",
+      "close": "Close"
     }
   }
 }

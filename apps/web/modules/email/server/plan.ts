@@ -198,12 +198,14 @@ export async function planCampaign(ctx: JobCtx, input: { campaignId: string; ver
       await refreshSegment(sp, ctx, c.segmentId, "campaign");
       return snapshotRecipients(sp, ctx, c);
     });
-    await transitionCampaign(ctx, c, "scheduled", {
+    const scheduled = await transitionCampaign(ctx, c, "scheduled", {
       recipientsCount: counts.recipients,
       chunkCount: counts.chunks,
       audienceSnapshotAt: ctx.now,
       lastError: null,
     });
+    // "Send now" does not wait for the next `email.dispatch_due_campaigns`.
+    if (scheduled.scheduledAt && scheduled.scheduledAt.getTime() <= ctx.now.getTime()) await startCampaign(ctx, scheduled);
     return { status: "scheduled", recipients: counts.recipients, chunks: counts.chunks };
   } catch (error) {
     if (ctx.job.attempt < PLAN_MAX_ATTEMPTS) throw error;
@@ -233,6 +235,13 @@ export async function enqueueChunks(ctx: Ctx, campaignId: string, runNo: number)
   return chunks;
 }
 
+/** `scheduled` to `sending` with one job per chunk; a campaign without recipients is `sent` at once. */
+async function startCampaign(ctx: JobCtx, c: CampaignRow): Promise<void> {
+  const sending = await transitionCampaign(ctx, c, "sending", { startedAt: ctx.now });
+  const chunks = await enqueueChunks(ctx, c.id, sending.runNo);
+  if (!chunks.length) await transitionCampaign(ctx, sending, "sent", { finishedAt: ctx.now });
+}
+
 /** Rule 31: claims due campaigns (`for update skip locked`), sets `sending` and enqueues their chunks. */
 export async function dispatchDueCampaigns(ctx: JobCtx): Promise<{ dispatched: string[] }> {
   const due = await ctx.tx
@@ -243,9 +252,7 @@ export async function dispatchDueCampaigns(ctx: JobCtx): Promise<{ dispatched: s
     .for("no key update", { skipLocked: true });
   const dispatched: string[] = [];
   for (const c of due) {
-    const sending = await transitionCampaign(ctx, c, "sending", { startedAt: ctx.now });
-    const chunks = await enqueueChunks(ctx, c.id, sending.runNo);
-    if (!chunks.length) await transitionCampaign(ctx, sending, "sent", { finishedAt: ctx.now });
+    await startCampaign(ctx, c);
     dispatched.push(c.id);
   }
   return { dispatched };

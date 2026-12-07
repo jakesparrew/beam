@@ -24,7 +24,7 @@ export function OnboardingCard({ data, tr }: { data: OnboardingCardData; tr: Tr 
           aria-valuenow={data.answered}
           className="h-2 max-w-xs overflow-hidden rounded-full bg-[#212842]/10"
         >
-          <div className="h-full rounded-full bg-[#d1a64a]" style={{ width: `${(data.answered / data.total) * 100}%` }} />
+          <div className="bar-fill h-full rounded-full bg-[#d1a64a]" style={{ width: `${(data.answered / data.total) * 100}%` }} />
         </div>
         <p className="text-sm leading-relaxed text-[#212842]/80">{tr("site.portal.onboarding.body")}</p>
       </div>

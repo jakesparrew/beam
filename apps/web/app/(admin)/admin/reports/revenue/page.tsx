@@ -88,7 +88,7 @@ export default async function RevenueReportPage({ searchParams }: { searchParams
         <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} className="h-40 w-full rounded-md border" role="img" aria-label={`${tr("ops.reports.revenue.daily")}: ${money(total90)}`}>
           {report.daily.map((d, i) => {
             const h = (Math.abs(d.netCents) / max) * (CHART_H - 8);
-            return <rect key={d.day} x={i * barW + 1} y={CHART_H - h} width={Math.max(1, barW - 2)} height={h} className={d.netCents < 0 ? "fill-destructive" : "fill-primary"} />;
+            return <rect key={d.day} x={i * barW + 1} y={CHART_H - h} width={Math.max(1, barW - 2)} height={h} className={d.netCents < 0 ? "bar-rise fill-destructive" : "bar-rise fill-primary"} />;
           })}
         </svg>
         <details>

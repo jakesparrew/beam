@@ -63,7 +63,7 @@ async function sending(input: { n?: number; persons?: string[]; locales?: ("nl-B
   return { campaignId, people, campaign: await campaignOf(h.db, campaignId) };
 }
 
-/** Moves these persons' rows to `chunkNo` (two small chunks without 500 recipients). */
+/** Moves these persons' rows to `chunkNo` (two small chunks, or one that takes several batches). */
 async function moveToChunk(campaignId: string, personIds: string[], chunkNo: number) {
   await h.db
     .update(campaignRecipients)
@@ -83,18 +83,18 @@ function afterBatch(n: number, after: () => Promise<void>) {
 }
 
 describe("campaign.send_chunk", () => {
-  it("sends 1,050 recipients as 3 chunks and 11 batches through the fake, then sets sent", async () => {
-    const { campaignId, campaign } = await sending({ n: 1050 });
+  it("sends 250 recipients as 3 chunks of one batch through the fake, then sets sent", async () => {
+    const { campaignId, campaign } = await sending({ n: 250 });
     expect(campaign).toMatchObject({ status: "sending", chunkCount: 3 });
-    for (const chunkNo of [0, 1, 2]) {
+    for (let chunkNo = 0; chunkNo < 3; chunkNo++) {
       expect(await jobOfKey(h.db, chunkJobKey(campaignId, chunkNo, 1))).toBeDefined();
       await sendChunk(chunkCtx(), { campaignId, chunkNo, runNo: 1 });
     }
-    expect(fakes.resend.batches).toHaveLength(11);
+    expect(fakes.resend.batches).toHaveLength(3);
     expect(fakes.resend.batches.map((b) => b.idempotencyKey)).toContain(`campaign:${campaignId}:chunk:2:r1:batch:0`);
-    expect(fakes.resend.sent).toHaveLength(1050);
-    expect(await recipientStatusCounts(h.db, campaignId)).toEqual({ sent: 1050 });
-    expect(await campaignOf(h.db, campaignId)).toMatchObject({ status: "sent", sentCount: 1050, finishedAt: NOW });
+    expect(fakes.resend.sent).toHaveLength(250);
+    expect(await recipientStatusCounts(h.db, campaignId)).toEqual({ sent: 250 });
+    expect(await campaignOf(h.db, campaignId)).toMatchObject({ status: "sent", sentCount: 250, finishedAt: NOW });
 
     const [m] = await h.db.select().from(emailMessages).where(eq(emailMessages.campaignId, campaignId)).limit(1);
     expect(m).toMatchObject({ kind: "campaign", purpose: "newsletter", fromDomain: "news.beam.be", status: "sent", idempotencyKey: campaignMessageKey(campaignId, m!.personId!) });
@@ -124,7 +124,8 @@ describe("campaign.send_chunk", () => {
   });
 
   it("pause between batches leaves the rest planned; resume uses r2 keys and finishes", async () => {
-    const { campaignId } = await sending({ n: 250 });
+    const { campaignId, people } = await sending({ n: 250 });
+    await moveToChunk(campaignId, people, 0);
     afterBatch(1, async () => {
       const c = await campaignOf(h.db, campaignId);
       await pauseCampaignRecord(staffCtx(), { campaignId, expectedVersion: c.version });
@@ -149,7 +150,8 @@ describe("campaign.send_chunk", () => {
   });
 
   it("stop leaves the planned rows planned and reports them as not sent", async () => {
-    const { campaignId } = await sending({ n: 150 });
+    const { campaignId, people } = await sending({ n: 150 });
+    await moveToChunk(campaignId, people, 0);
     let notSent = -1;
     afterBatch(1, async () => {
       const c = await campaignOf(h.db, campaignId);
@@ -166,7 +168,8 @@ describe("campaign.send_chunk", () => {
     // Days on which no other test of this file sent from news.beam.be.
     await setWarmup([150, 150, 150, 150, 150]);
     const day1 = new Date("2027-03-30T14:00:00Z");
-    const { campaignId } = await sending({ n: 250 });
+    const { campaignId, people } = await sending({ n: 250 });
+    await moveToChunk(campaignId, people, 0);
     expect(await sendChunk(chunkCtx(day1), { campaignId, chunkNo: 0, runNo: 1 })).toMatchObject({ sent: 150, batches: 2, exited: "warmup" });
     expect(await recipientStatusCounts(h.db, campaignId)).toEqual({ sent: 150, planned: 100 });
     expect((await campaignOf(h.db, campaignId)).status).toBe("sending");
@@ -209,7 +212,8 @@ describe("campaign.send_chunk", () => {
   });
 
   it("a batch retried with the same idempotency key does not send twice", async () => {
-    const { campaignId } = await sending({ n: 120 });
+    const { campaignId, people } = await sending({ n: 120 });
+    await moveToChunk(campaignId, people, 0);
     // The first attempt reaches Resend, then the job transaction rolls back (crash before commit).
     await expect(
       h.db.transaction(async (tx) => {

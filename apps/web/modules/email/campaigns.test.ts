@@ -219,9 +219,9 @@ describe("campaign.plan (rule 27)", () => {
     expect(await planCampaign(jobCtx(), { campaignId: r.campaignId, version: c1.version })).toEqual({ status: "skipped" });
   });
 
-  it("numbers the chunks of 1,234 recipients 0 to 2", async () => {
-    const { campaign } = await scheduled({ n: 1234 });
-    expect(campaign).toMatchObject({ status: "scheduled", recipientsCount: 1234, chunkCount: 3 });
+  it("numbers the chunks of 234 recipients 0 to 2", async () => {
+    const { campaign } = await scheduled({ n: 234 });
+    expect(campaign).toMatchObject({ status: "scheduled", recipientsCount: 234, chunkCount: 3 });
     const rows = await h.db
       .select({ chunk: campaignRecipients.chunkNo, n: sql<number>`count(*)::int` })
       .from(campaignRecipients)
@@ -229,14 +229,14 @@ describe("campaign.plan (rule 27)", () => {
       .groupBy(campaignRecipients.chunkNo)
       .orderBy(campaignRecipients.chunkNo);
     expect(rows.map((x) => [x.chunk, Number(x.n)])).toEqual([
-      [0, 500],
-      [1, 500],
-      [2, 234],
+      [0, 100],
+      [1, 100],
+      [2, 34],
     ]);
   });
 
   it("puts the most engaged recipients first during warm-up, and orders by person_id outside it", async () => {
-    const people = await bulkPersons(h.db, 502);
+    const people = await bulkPersons(h.db, 102);
     const last = [...people].sort().slice(-2);
     for (const [i, personId] of last.entries()) {
       await h.db.insert(emailMessages).values({ personId, kind: "transactional", locale: "nl-BE", idempotencyKey: `p6-open-${personId}`, status: "sent", sentAt: NOW, openedAt: new Date(NOW.getTime() - i * 3600_000) });
@@ -307,7 +307,7 @@ describe("recipients, refresh and unschedule (rules 28, 29)", () => {
 
 describe("email.dispatch_due_campaigns (rule 31)", () => {
   it("two parallel runs set sending once and enqueue each chunk once", async () => {
-    const r = await scheduled({ n: 1234 });
+    const r = await scheduled({ n: 234 });
     const later = new Date(IN_WINDOW.getTime() + 60_000);
     const run = () =>
       h.db.transaction(async (tx) => dispatchDueCampaigns(makeJobCtx(h.db, "email.dispatch_due_campaigns", { tx: tx, now: later })));

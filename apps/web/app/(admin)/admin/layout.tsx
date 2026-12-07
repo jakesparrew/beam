@@ -1,6 +1,5 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
-import { headers } from "next/headers";
 import { Alert, AlertDescription, type NavSection } from "@beam/ui";
 import { RECOVERY_CODES_LOW } from "@beam/core/platform";
 import { LOCALES, URL_SEGMENT } from "@beam/core/i18n";
@@ -8,16 +7,23 @@ import { getSession, hasPermission, readMfaSecrets, requireStaff, unusedCodeCoun
 import { devSkipMfa } from "@/lib/auth-config";
 import { getAppDb, type Actor, type DbOrTx } from "@/lib/ctx";
 import { flag } from "@/lib/flags";
-import { reportProblemLabels, softTranslator, translator } from "@/lib/i18n";
+import { messageTemplate, reportProblemLabels, softTranslator, translator } from "@/lib/i18n";
 import { appEnv } from "@/lib/integrations";
 import { getSetting } from "@/lib/settings";
+import { BookingDialogHost } from "@/modules/booking/ui/booking-dialog";
+import { bookingFlowLabels } from "@/modules/booking/ui/booking-flow-labels";
+import { searchBackOffice } from "@/modules/crm/persons/actions";
+import { MailDialogHost, type MailDialogLabels } from "@/modules/crm/ui/mail-dialog";
 import { isGoLiveGateComplete } from "@/modules/platform/api";
 import { getRoleLabel } from "@/modules/platform/queries";
 import { AutoFilter } from "@/modules/platform/ui/auto-filter";
 import { AdminLocaleSwitch } from "@/modules/platform/ui/locale-switch";
+import { NavProgress } from "@/modules/platform/ui/nav-progress";
 import { AdminFrame } from "@/modules/platform/ui/support-form";
+import { TopSearch } from "@/modules/platform/ui/top-search";
 import { NAV } from "@/registry/nav.generated";
 import type { FlagKey, Permission } from "@/registry/types.generated";
+import { QuickActions, type QuickAction } from "./quick-actions";
 
 type StaffActor = Extract<Actor, { kind: "staff" }>;
 
@@ -92,7 +98,7 @@ const GROUPS: ReadonlyArray<{ key: string; label: string; icon: string; keys: st
     label: "platform.nav.section_marketing",
     icon: "megaphone",
     heading: "platform.nav.group_growth",
-    keys: ["email.campaigns", "automation.automations", "forms.forms", "crm.segments", "email.templates", "site.website", "site.booking_links", "assistant.overview", "crm.inbox"],
+    keys: ["email.campaigns", "crm.segments", "automation.automations", "forms.forms", "email.templates", "site.website", "site.booking_links", "assistant.overview", "crm.inbox"],
     labels: { "email.templates": "platform.nav.email_templates", "assistant.overview": "platform.nav.assistant" },
   },
   {
@@ -169,7 +175,6 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const secrets = await readMfaSecrets(db, actor.userId).catch(() => null);
   const codesLeft = secrets ? unusedCodeCount(secrets.codes) : null;
   const support = (await getSetting(db, "support")) as { emergency_phone: string };
-  const pathname = ((await headers()).get("x-pathname") ?? "/admin").split("?")[0]!;
   const roleLabel = await getRoleLabel(db, actor.roleKey, locale).catch(() => soft(`platform.roles.${actor.roleKey}`));
   const gateOpen = appEnv() === "production" && !(await isGoLiveGateComplete(db).catch(() => false));
 
@@ -194,24 +199,62 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     );
   }
 
+  const can = (p: Permission) => hasPermission(actor, p);
+  const quick: QuickAction[] = [
+    ...(can("bookings.write") ? [{ key: "booking", href: "/admin/bookings/new", label: tr("platform.shell.quick_booking"), icon: "calendar-check" }] : []),
+    ...(can("persons.write")
+      ? [
+          { key: "client", href: "/admin/persons/new", label: tr("platform.shell.quick_client"), icon: "contact" },
+          { key: "mail", href: "/admin/inbox?mail=new", label: tr("platform.shell.quick_mail"), icon: "mail" },
+        ]
+      : []),
+    ...(can("commerce.sell") ? [{ key: "sale", href: "/admin/pos", label: tr("platform.shell.quick_sale"), icon: "shopping-cart" }] : []),
+    ...(can("bookings.override") ? [{ key: "session", href: "/admin/sessions/new", label: tr("platform.shell.quick_session"), icon: "calendar-days" }] : []),
+    ...(can("email.write") ? [{ key: "newsletter", href: "/admin/campaigns/new", label: tr("platform.shell.quick_newsletter"), icon: "send" }] : []),
+  ];
+  const mailKeys = ["title", "to", "search", "no_results", "change", "no_email", "subject", "body", "hint", "send", "sending", "sent", "error", "close"] as const;
+  const mailLabels = Object.fromEntries(mailKeys.map((k) => [k, messageTemplate(locale, `crm.mail.${k}`)])) as MailDialogLabels;
+
   return (
     <AdminFrame
       nav={nav}
       user={{ name: session.user.name ?? session.user.email, email: session.user.email, isTester: session.user.isTester, ...(roleLabel.startsWith("platform.") ? {} : { roleLabel }) }}
       banner={banners.length ? <div className="grid gap-2">{banners}</div> : undefined}
-      currentPath={pathname}
       headerSlot={
-        <AdminLocaleSwitch
-          name={session.user.name ?? session.user.email}
-          locale={locale}
-          label={tr("platform.shell.language")}
-          locales={LOCALES.map((l) => ({ value: l, short: URL_SEGMENT[l].toUpperCase(), label: tr(`platform.shell.locale_${URL_SEGMENT[l]}`) }))}
-        />
+        <Fragment key="actions">
+          <QuickActions label={tr("platform.shell.quick")} items={quick} />
+          <AdminLocaleSwitch
+            name={session.user.name ?? session.user.email}
+            locale={locale}
+            label={tr("platform.shell.language")}
+            locales={LOCALES.map((l) => ({ value: l, short: URL_SEGMENT[l].toUpperCase(), label: tr(`platform.shell.locale_${URL_SEGMENT[l]}`) }))}
+          />
+        </Fragment>
       }
       logoSrc="/brand/beam-logo-dark.png"
-      // No global staff search exists yet: the top bar searches clients on /admin/persons?q=.
-      {...(hasPermission(actor, "persons.read")
-        ? { search: { action: "/admin/persons", label: tr("platform.shell.search_label"), placeholder: tr("platform.shell.search_placeholder") } }
+      {...(can("persons.read")
+        ? {
+            search: (
+              <TopSearch
+                key="search"
+                search={searchBackOffice}
+                pages={nav.flatMap((s) => (s.items.length ? s.items.filter((i) => !i.disabled).map((i) => ({ href: i.href, label: i.label, section: s.label })) : [{ href: s.href!, label: s.label }]))}
+                labels={{
+                  label: tr("platform.shell.search_label"),
+                  placeholder: tr("platform.shell.search_placeholder"),
+                  open: tr("platform.shell.search_open"),
+                  close: tr("platform.shell.search_close"),
+                  persons: tr("platform.shell.search_persons"),
+                  companies: tr("platform.shell.search_companies"),
+                  pages: tr("platform.shell.search_pages"),
+                  inList: messageTemplate(locale, "platform.shell.search_in_list"),
+                  allClients: messageTemplate(locale, "platform.shell.search_all"),
+                  none: messageTemplate(locale, "platform.shell.search_none"),
+                  searching: tr("platform.shell.search_busy"),
+                }}
+              />
+            ),
+          }
         : {})}
       helpHref="/admin/support"
       labels={{
@@ -230,6 +273,11 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       emergencyPhone={support.emergency_phone}
     >
       <AutoFilter />
+      <NavProgress />
+      {can("persons.write") ? <MailDialogHost labels={mailLabels} /> : null}
+      {hasPermission(actor, "bookings.write") ? (
+        <BookingDialogHost canOverride={hasPermission(actor, "bookings.override")} canAddClient={hasPermission(actor, "persons.write")} locale={locale} labels={bookingFlowLabels(tr)} />
+      ) : null}
       {children}
     </AdminFrame>
   );

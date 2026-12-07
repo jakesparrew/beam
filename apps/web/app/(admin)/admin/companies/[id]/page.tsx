@@ -120,7 +120,7 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
         actions={canEdit ? <SecondaryAction href={`/admin/companies/${id}/edit` as Route}>{tr("crm.common.edit")}</SecondaryAction> : null}
       />
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]">
         <ContactList
           companyId={id}
           contacts={company.contactList.map(({ endedOn, ...c }) => ({ ...c, endedLabel: endedOn ? d("ended", { date: formatDate(endedOn, locale) }) : null }))}

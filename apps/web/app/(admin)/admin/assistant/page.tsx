@@ -26,7 +26,7 @@ export default async function AssistantOverviewPage() {
   const pct = (v: number | null) => (v == null ? "–" : `${Math.round(v * 100)}%`);
   const bar = (value: number, cap: number) => (
     <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-      <div className={`h-full rounded-full ${value >= cap ? "bg-[#b42318]" : "bg-[linear-gradient(90deg,#b57627,#f7cc78)]"}`} style={{ width: `${Math.min(100, cap ? (value / cap) * 100 : 0)}%` }} />
+      <div className={`bar-fill h-full rounded-full ${value >= cap ? "bg-[#b42318]" : "bg-[linear-gradient(90deg,#b57627,#f7cc78)]"}`} style={{ width: `${Math.min(100, cap ? (value / cap) * 100 : 0)}%` }} />
     </div>
   );
 

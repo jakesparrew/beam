@@ -512,7 +512,7 @@ export function BlockEditor(props: BlockEditorProps) {
             </span>
           )}
           {props.header?.status ? (
-            <Badge variant="secondary" className="shrink-0">
+            <Badge variant="secondary" className="shrink-0 max-[899px]:hidden">
               {props.header.status}
             </Badge>
           ) : null}
@@ -547,12 +547,12 @@ export function BlockEditor(props: BlockEditorProps) {
         </div>
         {/* No min-w-0 here: the actions keep their width and the name on the left gives way, so the language switch never slides over them. */}
         <div className="flex flex-1 items-center justify-end gap-1">
-          <div className="flex items-center" role="group" aria-label={lab(labels, "width")}>
+          <div className="flex items-center max-sm:hidden" role="group" aria-label={lab(labels, "width")}>
             <IconButton icon="desktop" label={lab(labels, "desktop")} pressed={canvasWidth === 600} onClick={() => setCanvasWidth(600)} data-testid="canvas-width-600" />
             <IconButton icon="mobile" label={lab(labels, "mobile")} pressed={canvasWidth === 375} onClick={() => setCanvasWidth(375)} data-testid="canvas-width-375" />
           </div>
-          <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden="true" />
-          <div className="flex items-center" role="group" aria-label={lab(labels, "undo_redo")}>
+          <span className="mx-1 h-5 w-px shrink-0 bg-border max-sm:hidden" aria-hidden="true" />
+          <div className="flex items-center max-sm:hidden" role="group" aria-label={lab(labels, "undo_redo")}>
             <IconButton icon="undo" label={lab(labels, "undo")} aria-keyshortcuts="Control+Z Meta+Z" disabled={disabled || !history.past.length} onClick={undo} data-testid="undo" />
             <IconButton icon="redo" label={lab(labels, "redo")} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" disabled={disabled || !history.future.length} onClick={redo} data-testid="redo" />
           </div>
@@ -567,7 +567,7 @@ export function BlockEditor(props: BlockEditorProps) {
             {lab(labels, "preview")}
           </Button>
           <span className="max-[899px]:hidden">
-            <TestSendDialog compact templateId={templateId} defaultTo={props.defaultTo} hasDraft={hasDraft} hasCurrent={props.initial.hasCurrent} canReadPersons={props.canReadPersons} localeNames={props.localeNames} sendTestEmail={sendTestEmail} labels={labels} disabled={disabled} />
+            <TestSendDialog compact templateId={templateId} {...(props.header?.rename && "campaignId" in props.header.rename ? { campaignId: props.header.rename.campaignId } : {})} defaultTo={props.defaultTo} hasDraft={hasDraft} hasCurrent={props.initial.hasCurrent} canReadPersons={props.canReadPersons} localeNames={props.localeNames} sendTestEmail={sendTestEmail} labels={labels} disabled={disabled} />
           </span>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

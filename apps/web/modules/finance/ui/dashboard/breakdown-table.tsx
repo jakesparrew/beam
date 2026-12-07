@@ -54,7 +54,7 @@ export function BreakdownTable({ id, caption, labelHeader, headers, rows, emptyL
                   </span>
                   {r.badge ? null : (
                     <span aria-hidden="true" className="block h-1.5 rounded-full bg-muted">
-                      <span className="block h-1.5 rounded-full bg-primary" style={{ width: `${Math.max(0, (r.current / max) * 100)}%` }} />
+                      <span className="bar-fill block h-1.5 rounded-full bg-primary" style={{ width: `${Math.max(0, (r.current / max) * 100)}%` }} />
                     </span>
                   )}
                 </div>

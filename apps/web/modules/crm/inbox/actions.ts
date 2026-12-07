@@ -16,7 +16,7 @@ import { action } from "@/lib/action";
 import { actorHasPermission } from "@/lib/ctx";
 import { adminLocale, translator } from "@/lib/i18n";
 import { discardDraft, getAiDraftState, replyWithDraft, requestDraft } from "./ai-draft";
-import { addStaffThreadNote, linkStaffThreadPerson, markStaffThreadSensitive, saveStaffReplyTemplate, updateStaffThread } from "./api";
+import { addStaffThreadNote, linkStaffThreadPerson, markStaffThreadSensitive, saveStaffReplyTemplate, startStaffThread, updateStaffThread } from "./api";
 
 const UpdateThreadInput = z.object({ threadId: z.uuid(), assigneeUserId: z.uuid().nullable().optional(), status: z.enum(INBOX_THREAD_STATUSES).optional() });
 const updateThread = action(
@@ -43,6 +43,12 @@ export const replyToThread = action(
     audit: false,
   },
   (ctx, input) => replyWithDraft(ctx, input),
+);
+
+/** The "Send an email" pop-up: a new message to one client. */
+export const sendClientMail = action(
+  { name: "crm.send_client_mail", audience: "staff", permission: "persons.write", input: z.object({ personId: z.uuid(), subject: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(20_000) }), audit: false },
+  (ctx, input) => startStaffThread(ctx, input),
 );
 
 export const addThreadNote = action(

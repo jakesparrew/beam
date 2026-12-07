@@ -1,50 +1,6 @@
-import type { Route } from "next";
-import type { CampaignStatus } from "@beam/core/email";
-import { notFound } from "next/navigation";
-import { hasPermission, requireStaff } from "@/lib/auth";
-import { getAppDb } from "@/lib/ctx";
-import { adminLocale, translator } from "@/lib/i18n";
-import { catalogueSection, getCampaignReport } from "@/modules/email/queries";
-import { CampaignReport } from "@/modules/email/ui/CampaignReport";
-import { PageHeader, SecondaryAction, StatusPill } from "@/modules/platform/ui/admin-kit";
-import { BackLink } from "@/modules/platform/ui/admin-list-kit";
-import { CAMPAIGN_TONE } from "../../email-header";
+import { redirect } from "next/navigation";
 
-/**
- * `/admin/campaigns/[id]/report` (`email.write` or `reports.read`), email spec rule 61 and
- * section 5: `v_campaign_stats` tiles and rates (the frozen snapshot after 30 days, rule 62),
- * sends per 15 minutes, clicks per link, the per-locale table, bounces and complaints; Export CSV
- * (`reports.read`). "No data yet, sending starts at <time>" before the first send.
- */
+/** The results moved to the newsletter itself; links to the old report page still work. */
 export default async function CampaignReportPage({ params }: { params: Promise<{ id: string }> }) {
-  const actor = await requireStaff();
-  const canWrite = hasPermission(actor, "email.write");
-  const canReports = hasPermission(actor, "reports.read");
-  if (!canWrite && !canReports) notFound();
-  const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const db = await getAppDb();
-  const report = await getCampaignReport(db, id, { unmasked: hasPermission(actor, "persons.read") });
-  if (!report) notFound();
-  const locale = await adminLocale();
-  const tr = translator(locale);
-  const labels = catalogueSection(locale, "email.report");
-  const status = catalogueSection(locale, "email.campaigns")[`status_${report.campaign.status}`] ?? report.campaign.status;
-  const localeNames = { "nl-BE": tr("email.editor.locale_nl"), "fr-BE": tr("email.editor.locale_fr"), en: tr("email.editor.locale_en") };
-
-  return (
-    <div className="grid gap-4">
-      <BackLink href={`/admin/campaigns/${report.campaign.id}` as Route}>{report.campaign.name}</BackLink>
-      <PageHeader
-        title={(labels.title ?? "{name}").replace("{name}", report.campaign.name)}
-        description={
-          <span data-testid="report-campaign-status">
-            <StatusPill tone={CAMPAIGN_TONE[report.campaign.status as CampaignStatus]}>{status}</StatusPill>
-          </span>
-        }
-        actions={<SecondaryAction href={`/admin/campaigns/${report.campaign.id}/recipients` as Route}>{labels.recipients_link ?? "recipients_link"}</SecondaryAction>}
-      />
-      <CampaignReport report={report} locale={locale} labels={labels} localeNames={localeNames} canExport={canReports} />
-    </div>
-  );
+  redirect(`/admin/campaigns/${encodeURIComponent((await params).id)}` as never);
 }

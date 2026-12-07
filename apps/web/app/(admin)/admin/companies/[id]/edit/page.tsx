@@ -1,3 +1,4 @@
+import type { Route } from "next";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
@@ -25,7 +26,7 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ id
   if (company.ownerUserId && !owners.some((o) => o.value === company.ownerUserId)) owners.push({ value: company.ownerUserId, label: company.ownerName ?? "–" });
   return (
     <div className="mx-auto grid w-full max-w-2xl gap-4">
-      <BackLink href={`/admin/companies/${id}`}>{company.name}</BackLink>
+      <BackLink href={`/admin/companies/${id}` as Route}>{company.name}</BackLink>
       <PageHeader title={tr("crm.companies.edit")} />
       <CompanyForm initial={companyFormValues(company)} {...companyOptions(tr, locale, company.address?.country)} owners={owners} locale={locale} labels={companyFormLabels(tr)} />
     </div>

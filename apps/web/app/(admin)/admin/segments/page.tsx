@@ -7,6 +7,7 @@ import { adminLocale, translator } from "@/lib/i18n";
 import { isSegmentInUse as automationUses } from "@/modules/automation/api";
 import { isSegmentInUse as emailUses } from "@/modules/email/api";
 import { listSegments } from "@/modules/crm/queries";
+import { countStarters, STARTER_KEYS } from "@/modules/crm/segments/starters";
 import { ArchiveSegmentButton } from "@/modules/crm/ui/segment-builder";
 import { PageHeader, PrimaryAction, Segmented, StatusPill, Surface, td, th } from "@/modules/platform/ui/admin-kit";
 import { aboveRow, rowClass, rowLink } from "@/modules/platform/ui/admin-list-kit";
@@ -23,7 +24,8 @@ async function uses(check: (db: DbOrTx, id: string) => Promise<boolean>, db: DbO
 
 /**
  * `/admin/segments` (`persons.read`; edit `email.write`), crm spec 5.1, in the back-office kit
- * (owner review, November 2026): Active | Archived tabs, then name, kind, count, last refreshed
+ * (owner review, November and December 2026): ready-made audiences to start from with their
+ * size now, Active | Archived tabs, then name, kind, count, last refreshed
  * and used by (campaigns, automations); a row opens the segment, archive per unused row.
  */
 export default async function SegmentsPage({ searchParams }: { searchParams: Promise<{ archived?: string }> }) {
@@ -36,6 +38,7 @@ export default async function SegmentsPage({ searchParams }: { searchParams: Pro
   const db = await getAppDb();
   const canEdit = hasPermission(actor, "email.write");
   const rows = await listSegments(db, { includeArchived });
+  const starters = canEdit ? await countStarters(db, new Date()) : null;
   const usedBy = await Promise.all(
     rows.map(async (r) => [
       ...((await uses(emailUses, db, r.id)) ? [tr("crm.timeline.categories.email")] : []),
@@ -47,6 +50,32 @@ export default async function SegmentsPage({ searchParams }: { searchParams: Pro
   return (
     <div className="grid gap-4">
       <PageHeader title={t("title")} description={t("subtitle")} actions={canEdit ? <PrimaryAction href="/admin/segments/new">+ {t("create")}</PrimaryAction> : null} />
+      {starters ? (
+        <section aria-labelledby="starters" className="grid gap-2">
+          <h2 id="starters" className="text-[0.8125rem] font-semibold">
+            {t("starters")}
+          </h2>
+          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {STARTER_KEYS.map((key) => (
+              <li key={key}>
+                <Link
+                  href={{ pathname: "/admin/segments/new", query: { start: key } }}
+                  className="group flex h-full items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-[var(--bo-shadow)] transition duration-150 hover:-translate-y-0.5 hover:border-[var(--bo-navy)] hover:shadow-md"
+                >
+                  <span className="grid min-w-0 flex-1 gap-0.5 leading-snug">
+                    <span className="text-[0.8125rem] font-semibold">{tr(`crm.segments.starters.${key}.name`)}</span>
+                    <span className="text-[0.75rem] text-muted-foreground">{tr(`crm.segments.starters.${key}.help`)}</span>
+                  </span>
+                  <span className="shrink-0 text-right text-[0.75rem] tabular-nums">
+                    <span className="block font-semibold">{tr("crm.segments.list.people", { count: starters[key] })}</span>
+                    <span className="text-muted-foreground group-hover:text-foreground">{t("use")} →</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <Segmented
         label={t("title")}
         items={[

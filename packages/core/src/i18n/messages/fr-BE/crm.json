@@ -2,7 +2,7 @@
   "crm": {
     "nav": {
       "persons": "Clients",
-      "segments": "Segments",
+      "segments": "Audience",
       "tasks": "Tâches",
       "companies": "Entreprises",
       "pipeline": "Pipeline",
@@ -311,7 +311,7 @@
         "search_placeholder": "Rechercher par nom, e-mail, téléphone ou numéro client…",
         "filter_status": "Statut",
         "filter_tag": "Tag",
-        "filter_segment": "Segment",
+        "filter_segment": "Audience",
         "filter_locale": "Langue",
         "filter_source": "Origine",
         "filter_tester": "Testeurs",
@@ -350,7 +350,13 @@
         "col_last_visit": "Dernière visite",
         "col_next_booking": "Prochaine réservation",
         "credits_day": "{count} jour",
-        "credits_night": "{count} nuit"
+        "credits_night": "{count} nuit",
+        "row_menu": "Actions pour {name}",
+        "row_open": "Ouvrir le profil",
+        "row_book": "Réserver",
+        "row_mail": "Envoyer un e-mail",
+        "row_sell": "Vendre un produit",
+        "row_call": "Appeler"
       },
       "new": {
         "title": "Nouvelle personne",
@@ -453,7 +459,7 @@
         "consents": "Consentements",
         "consent_history": "Historique",
         "suppressions": "Désinscriptions et blocages",
-        "segments": "Segments",
+        "segments": "Audiences",
         "sensitive": "Données sensibles",
         "declarations": "Consentement parental",
         "not_available": "Pas encore disponible",
@@ -530,7 +536,7 @@
         "credit_note": "Note de crédit",
         "automation": "Automatisation",
         "next_step": "Étape suivante",
-        "segment": "Segment"
+        "segment": "Audience"
       },
       "kpi": {
         "credits": "Crédit restant",
@@ -632,8 +638,8 @@
       "suppression_added": "Plus de {scope} ({reason})",
       "tag_added": "Tag {tag} ajouté",
       "tag_removed": "Tag {tag} retiré",
-      "segment_entered": "Entré dans le segment {segment}",
-      "segment_left": "Sorti du segment {segment}",
+      "segment_entered": "Entré dans l’audience {segment}",
+      "segment_left": "Sorti de l’audience {segment}",
       "task_created": "Tâche créée : {title}",
       "task_completed": "Tâche terminée : {title}",
       "task_cancelled": "Tâche annulée : {title}",
@@ -792,9 +798,9 @@
     },
     "segments": {
       "list": {
-        "title": "Segments",
-        "empty": "Aucun segment. Créez-en un pour cibler vos campagnes.",
-        "create": "Nouveau segment",
+        "title": "Audience",
+        "empty": "Pas encore d’audience à vous. Partez d’une audience ci-dessus ou créez la vôtre.",
+        "create": "Nouvelle audience",
         "archive": "Archiver",
         "show_archived": "Afficher les archivés",
         "col_name": "Nom",
@@ -805,13 +811,16 @@
         "used_by_campaigns": "Campagnes",
         "used_by_automations": "Automatisations",
         "archived": "Archivé",
-        "subtitle": "Groupes de personnes pour les campagnes et les automatisations.",
+        "subtitle": "Les groupes de personnes à qui vous envoyez des newsletters. Ils se mettent à jour tout seuls.",
         "active": "Actifs",
-        "with_archived": "Avec les archivés"
+        "with_archived": "Avec les archivés",
+        "starters": "Partir d’une audience prête à l’emploi",
+        "use": "Utiliser",
+        "people": "{count, plural, one {# personne} other {# personnes}}"
       },
       "builder": {
-        "title_new": "Nouveau segment",
-        "title_edit": "Modifier le segment",
+        "title_new": "Nouvelle audience",
+        "title_edit": "Modifier l’audience",
         "name": "Nom",
         "description": "Description",
         "kind": "Type",
@@ -825,14 +834,14 @@
         "rule_field": "Champ du profil",
         "rule_tag": "Tag",
         "rule_consent": "Consentement",
-        "rule_in_segment": "Autre segment",
+        "rule_in_segment": "Autre audience",
         "rule_event": "Activité",
         "tag_has": "a le tag",
         "tag_has_not": "n’a pas le tag",
         "consent_granted": "a donné son consentement pour",
         "consent_not_granted": "n’a pas donné son consentement pour",
-        "in_segment": "est dans le segment",
-        "not_in_segment": "n’est pas dans le segment",
+        "in_segment": "est dans l’audience",
+        "not_in_segment": "n’est pas dans l’audience",
         "event_kind": "Activité",
         "event_mode": "Mode",
         "event_any_mode": "Tous les modes",
@@ -856,9 +865,9 @@
         "static_members": "Membres",
         "add_member": "Ajouter une personne",
         "add_csv": "Ajouter depuis un CSV de numéros de client",
-        "remove_member": "Retirer du segment",
-        "in_use": "Ce segment est utilisé par {name}.",
-        "cycle": "Un segment ne peut pas s’inclure lui-même via un autre segment.",
+        "remove_member": "Retirer de l’audience",
+        "in_use": "Cette audience est utilisée par {name}.",
+        "cycle": "Une audience ne peut pas s’inclure elle-même via une autre audience.",
         "too_many_rules": "Utilisez au maximum 50 règles.",
         "too_deep": "Imbriquez les groupes sur 4 niveaux au maximum.",
         "sql": "SQL généré",
@@ -1006,6 +1015,32 @@
         "source": "Source de l'inscription",
         "person_status": "Statut à l'inscription",
         "replay_available": "Rediffusion disponible"
+      },
+      "starters": {
+        "newsletter": {
+          "name": "Lecteurs de la newsletter",
+          "help": "Toutes les personnes inscrites à la newsletter"
+        },
+        "members": {
+          "name": "Membres",
+          "help": "Les personnes avec un abonnement actif"
+        },
+        "lapsed": {
+          "name": "Pas vus depuis 60 jours",
+          "help": "Déjà venus, rien de prévu"
+        },
+        "leads": {
+          "name": "Jamais venus",
+          "help": "Connus, mais sans visite ni réservation"
+        },
+        "credits": {
+          "name": "Séances restantes",
+          "help": "Ont encore des séances dans un forfait"
+        },
+        "events": {
+          "name": "Visiteurs d’événements",
+          "help": "Venus à au moins un événement"
+        }
       }
     },
     "tasks": {
@@ -1242,6 +1277,11 @@
         "subject": "Re: {subject}",
         "preheader": "Une réponse de BEAM à votre message.",
         "footer": "Répondez à cet e-mail pour poursuivre la conversation."
+      },
+      "staff_mail": {
+        "subject": "{subject}",
+        "preheader": "Un message de BEAM.",
+        "footer": "Vous pouvez répondre à cet e-mail."
       }
     },
     "consentPanel": {
@@ -1507,6 +1547,22 @@
         "error_too_long": "Un titre ou un texte est trop long.",
         "error_forbidden": "Vous ne pouvez pas modifier la base de connaissances."
       }
+    },
+    "mail": {
+      "title": "Envoyer un e-mail",
+      "to": "À",
+      "search": "Cherchez un client par nom ou e-mail",
+      "no_results": "Aucun client avec une adresse e-mail trouvé.",
+      "change": "Modifier",
+      "no_email": "Ce client n'a pas d'adresse e-mail.",
+      "subject": "Objet",
+      "body": "Message",
+      "hint": "Le client reçoit ce message dans le style de BEAM. Il reste conservé dans son profil.",
+      "send": "Envoyer",
+      "sending": "Envoi…",
+      "sent": "E-mail envoyé à {name}",
+      "error": "L'envoi a échoué. Réessayez.",
+      "close": "Fermer"
     }
   }
 }

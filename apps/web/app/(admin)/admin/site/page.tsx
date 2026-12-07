@@ -68,7 +68,7 @@ export default async function SiteAdminPage({ searchParams }: { searchParams: Pr
               label={t("pages.view")}
               items={[
                 { key: "sitemap", label: t("pages.viewSitemap"), href: "/admin/site", active: !isList },
-                { key: "list", label: t("pages.viewList"), href: "/admin/site?view=list" as Route, active: isList },
+                { key: "list", label: t("pages.viewList"), href: "/admin/site?view=list", active: isList },
               ]}
             />
           </div>

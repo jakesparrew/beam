@@ -25,6 +25,11 @@ export function isComplete(text: LocalizedText | null | undefined, locales: read
   return missingLocales(text, locales).length === 0;
 }
 
+/** Whether two texts read the same in every locale (an absent locale equals a blank one). */
+export function sameLocalizedText(a: LocalizedText | null | undefined, b: LocalizedText | null | undefined): boolean {
+  return LOCALES.every((l) => (a?.[l] ?? "").trim() === (b?.[l] ?? "").trim());
+}
+
 /** Throws `MissingTranslationError { missing }` unless every locale in `locales` has a non-blank value. */
 export function assertComplete(
   text: LocalizedText | null | undefined,

@@ -27,7 +27,8 @@ import {
   type QuoteWarning,
   priceVersionAt,
 } from "@beam/core/commerce";
-import { LocalizedTextSchema, missingLocales, pick, URL_SEGMENT, type Locale, type LocalizedText } from "@beam/core/i18n";
+import { LocalizedTextSchema, missingLocales, pick, sameLocalizedText, URL_SEGMENT, type Locale, type LocalizedText } from "@beam/core/i18n";
+import { slugifySegment } from "@beam/core/site";
 import { appUrl } from "@/lib/auth";
 import { and, asc, eq, inArray, isNull, sql, NotFoundError, ValidationError, type Ctx, type DbOrTx } from "@/lib/ctx";
 import { signFileUrl } from "@/lib/files";
@@ -295,6 +296,68 @@ export async function upsertEventTicketProductRecord(ctx: Ctx, input: { sku: str
   }
   const current = await getProductPrice(ctx.tx, productId, "public", ctx.now);
   if (current?.amountCents !== input.amountCents) await addPriceVersionRecord(ctx, { productId, audience: "public", amountCents: input.amountCents });
+  return { productId };
+}
+
+export type MembershipProductInput = {
+  /** null = a new plan. */
+  productId: string | null;
+  /** The free sessions per period kept on the product (credits keeps a second kind itself). */
+  included: { kind: "day" | "night"; units: number } | null;
+  /** Texts, price, period and sale; absent = unchanged. Required for a new plan. */
+  sale?: { name: LocalizedText; description: LocalizedText; amountCents: number; interval: "month" | "year"; isActive: boolean };
+};
+
+/** `PLAN-<NAME>`, numbered when taken: staff never type the SKU of a plan. */
+async function freePlanSku(tx: DbOrTx, name: LocalizedText): Promise<string> {
+  const stem = `PLAN-${slugifySegment(ALL_LOCALES.map((l) => name[l]?.trim()).find(Boolean) ?? "")}`.toUpperCase().slice(0, 28).replace(/-+$/, "");
+  let sku = stem;
+  for (let n = 2; await skuTaken(tx, sku); n += 1) sku = `${stem}-${n}`;
+  return sku;
+}
+
+/**
+ * The product of a membership plan, for credits' one-form plan editor. `sale` needs
+ * `pricing.write`, like the product form; the included sessions are plan content, which credits
+ * guards with `memberships.write`. A changed price is a new `public` version (rule 4), and what
+ * did not change is not written. SKU, VAT rate and visibility stay as they are; a new plan gets
+ * the kind's VAT rate and is visible in the shop and at the till once it is on sale.
+ */
+export async function saveMembershipProductRecord(ctx: Ctx, { productId: existingId, included, sale }: MembershipProductInput): Promise<{ productId: string }> {
+  if (sale || !existingId) ctx.require("pricing.write");
+  const units = { includedCreditKind: included?.kind ?? null, includedCreditUnits: included?.units ?? null };
+  let productId = existingId;
+  if (!productId) {
+    if (!sale) throw new ValidationError("validation", { sale: "required" });
+    const { name, description, interval } = sale;
+    ({ productId } = await createProductRecord(
+      ctx,
+      CreateProductInput.parse({ kind: "membership", sku: await freePlanSku(ctx.tx, name), name, description, recurringInterval: interval, ...units, isShopVisible: true }),
+    ));
+  } else {
+    const before = await lockProduct(ctx.tx, productId);
+    if (before.kind !== "membership") throw new NotFoundError("product_not_found");
+    // Off sale first: a plan that is no longer sold may have incomplete texts.
+    if (sale && !sale.isActive) await setProductActiveRecord(ctx, { productId, isActive: false });
+    if (sale?.isActive) assertProductComplete({ ...sale, isShopVisible: before.isShopVisible });
+    const isSame =
+      before.includedCreditKind === units.includedCreditKind &&
+      before.includedCreditUnits === units.includedCreditUnits &&
+      (!sale || (before.recurringInterval === sale.interval && sameLocalizedText(before.name, sale.name) && sameLocalizedText(before.description, sale.description)));
+    if (!isSame) {
+      const [after] = await ctx.tx
+        .update(products)
+        .set({ ...units, ...(sale ? { name: sale.name, description: sale.description, recurringInterval: sale.interval } : {}), updatedAt: sql`now()` })
+        .where(eq(products.id, productId))
+        .returning();
+      await ctx.audit({ action: "product.updated", entityType: "product", entityId: productId, oldValue: before, newValue: after });
+    }
+  }
+  if (sale) {
+    const current = await getProductPrice(ctx.tx, productId, "public", ctx.now);
+    if (current?.amountCents !== sale.amountCents) await addPriceVersionRecord(ctx, { productId, audience: "public", amountCents: sale.amountCents });
+    if (sale.isActive) await setProductActiveRecord(ctx, { productId, isActive: true });
+  }
   return { productId };
 }
 

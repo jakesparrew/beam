@@ -40,7 +40,7 @@ export function grantLabelKey(source: GrantSource): GrantLabelKey | null {
   }
 }
 
-export type CreditsEnumGroup = "kind" | "grant_status" | "source" | "entry_kind" | "membership_status" | "end_reason" | "benefit_kind";
+export type CreditsEnumGroup = "kind" | "grant_status" | "source" | "entry_kind" | "membership_status" | "end_reason";
 
 /** Catalogue key of an enum value, e.g. `credits.enum.grant_status.active` (section 8). */
 export function enumLabelKey(group: CreditsEnumGroup, value: string): string {

@@ -11,7 +11,7 @@
  * `payMyRenewal`); a membership of someone else is `not_found`.
  */
 import { z } from "zod";
-import { creditGrants, membershipPlanBenefits, membershipPlanInclusions, memberships, persons, products } from "@beam/db/schema";
+import { creditGrants, memberships, persons } from "@beam/db/schema";
 import {
   AdjustGrantInput,
   BulkExtendInput,
@@ -22,11 +22,9 @@ import {
   ExtendGrantInput,
   ExtendMembershipPeriodInput,
   NO_SHARING,
-  PlanBenefitInput,
-  PlanInclusionInput,
-  RemovePlanBenefitInput,
   ResumeMembershipInput,
   RevokeGrantInput,
+  SavePlanInput,
   TransferCreditsInput,
   UpdateGrantNoteInput,
   UpdateMembershipNotesInput,
@@ -34,7 +32,7 @@ import {
   type GrantSharing,
 } from "@beam/core/credits";
 import { action } from "@/lib/action";
-import { and, ConflictError, eq, NotFoundError, sql, ValidationError, type Ctx } from "@/lib/ctx";
+import { ConflictError, eq, NotFoundError, ValidationError, type Ctx } from "@/lib/ctx";
 import { getActiveMandate, getOrderStatus, startPayment } from "@/modules/commerce/api";
 import { searchPersons } from "@/modules/crm/api";
 import { translator } from "@/lib/i18n";
@@ -43,11 +41,9 @@ import * as ledger from "./server/ledger";
 import { canPayRenewal } from "./queries";
 import { lockMembership, renewalJobKey } from "./server/memberships";
 import * as membershipService from "./server/memberships";
+import * as plans from "./server/plans";
 import * as referrals from "./server/referrals";
 import * as sharing from "./server/sharing";
-
-/** At most 12 active benefits per plan (spec section 2, `membership_plan_benefits`). */
-const MAX_ACTIVE_BENEFITS = 12;
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -242,114 +238,13 @@ export const findCreditPersons = action(
 // Membership plans (memberships.write)
 // ---------------------------------------------------------------------------
 
-async function membershipPlan(ctx: Ctx, productId: string) {
-  notFoundUnlessUuid(productId, "plan");
-  const [p] = await ctx.tx
-    .select({ id: products.id, kind: products.kind, includedCreditKind: products.includedCreditKind })
-    .from(products)
-    .where(eq(products.id, productId))
-    .for("update");
-  if (!p || p.kind !== "membership") throw new NotFoundError("plan_not_found");
-  return p;
-}
-
-/** An extra included kind per period (`membership_plan_inclusions`); never the product's primary kind. */
-export const setPlanInclusion = action(
-  { name: "memberships.set_inclusion", audience: "staff", permission: "memberships.write", input: PlanInclusionInput, audit: false },
-  async (ctx, input) => {
-    const plan = await membershipPlan(ctx, input.productId);
-    if (plan.includedCreditKind === input.kind) throw new ValidationError("validation", { kind: "primary_inclusion" });
-    const [old] = await ctx.tx
-      .select()
-      .from(membershipPlanInclusions)
-      .where(and(eq(membershipPlanInclusions.productId, plan.id), eq(membershipPlanInclusions.creditKind, input.kind)));
-    if (input.isAlternative && !plan.includedCreditKind) throw new ValidationError("validation", { isAlternative: "needs_primary_inclusion" });
-    const values = { unitsPerPeriod: input.unitsPerPeriod, isAlternative: input.isAlternative, isActive: input.isActive };
-    const [row] = old
-      ? await ctx.tx
-          .update(membershipPlanInclusions)
-          .set({ ...values, updatedAt: ctx.now })
-          .where(eq(membershipPlanInclusions.id, old.id))
-          .returning()
-      : await ctx.tx
-          .insert(membershipPlanInclusions)
-          .values({ productId: plan.id, creditKind: input.kind, ...values })
-          .returning();
-    await ctx.audit({
-      action: "memberships.inclusion_changed",
-      entityType: "product",
-      entityId: plan.id,
-      oldValue: old ? { kind: old.creditKind, units_per_period: old.unitsPerPeriod, is_alternative: old.isAlternative, is_active: old.isActive } : null,
-      newValue: { kind: input.kind, units_per_period: input.unitsPerPeriod, is_alternative: input.isAlternative, is_active: input.isActive },
-    });
-    return { inclusionId: row!.id };
-  },
-);
-
-/** A benefit line of a plan (text complete in the three locales; at most 12 active per plan). */
-export const setPlanBenefit = action(
-  { name: "memberships.set_benefit", audience: "staff", permission: "memberships.write", input: PlanBenefitInput, audit: false },
-  async (ctx, input) => {
-    const plan = await membershipPlan(ctx, input.productId);
-    let old: typeof membershipPlanBenefits.$inferSelect | undefined;
-    if (input.benefitId) {
-      [old] = await ctx.tx.select().from(membershipPlanBenefits).where(eq(membershipPlanBenefits.id, input.benefitId));
-      if (!old || old.productId !== plan.id) throw new NotFoundError("benefit_not_found");
-    }
-    if (input.isActive && !old?.isActive) {
-      const [n] = await ctx.tx
-        .select({ n: sql<number>`count(*)::int` })
-        .from(membershipPlanBenefits)
-        .where(and(eq(membershipPlanBenefits.productId, plan.id), eq(membershipPlanBenefits.isActive, true)));
-      if (Number(n?.n ?? 0) >= MAX_ACTIVE_BENEFITS) throw new ConflictError("too_many_benefits");
-    }
-    const scope = input.kind === "discount" ? input.discountScope : null;
-    const scopeProductId = scope === "product" ? input.scopeProductId : null;
-    if (scopeProductId) {
-      const [target] = await ctx.tx.select({ kind: products.kind }).from(products).where(eq(products.id, scopeProductId));
-      if (!target || target.kind === "membership" || target.kind === "voucher") throw new ValidationError("validation", { scopeProductId: "not_found" });
-    }
-    const values = {
-      kind: input.kind,
-      text: input.text,
-      sortOrder: input.sortOrder,
-      isActive: input.isActive,
-      discountScope: scope,
-      discountPct: scope ? input.discountPct!.toFixed(2) : null,
-      scopeProductId,
-    };
-    const [row] = old
-      ? await ctx.tx.update(membershipPlanBenefits).set({ ...values, updatedAt: ctx.now }).where(eq(membershipPlanBenefits.id, old.id)).returning()
-      : await ctx.tx.insert(membershipPlanBenefits).values({ productId: plan.id, ...values }).returning();
-    const discount = (b: { discountScope: string | null; discountPct: string | null; scopeProductId: string | null }) =>
-      b.discountScope ? { scope: b.discountScope, pct: Number(b.discountPct), product_id: b.scopeProductId } : null;
-    await ctx.audit({
-      action: "memberships.benefit_changed",
-      entityType: "membership_plan_benefit",
-      entityId: row!.id,
-      oldValue: old ? { kind: old.kind, text: old.text, sort_order: old.sortOrder, is_active: old.isActive, discount: discount(old) } : null,
-      newValue: { product_id: plan.id, kind: input.kind, text: input.text, sort_order: input.sortOrder, is_active: input.isActive, discount: discount(values) },
-    });
-    return { benefitId: row!.id };
-  },
-);
-
-/** Removes a benefit line (display only; nothing else references it). */
-export const removePlanBenefit = action(
-  { name: "memberships.remove_benefit", audience: "staff", permission: "memberships.write", input: RemovePlanBenefitInput, audit: false },
-  async (ctx, input) => {
-    const [old] = await ctx.tx.select().from(membershipPlanBenefits).where(eq(membershipPlanBenefits.id, input.benefitId));
-    if (!old) throw new NotFoundError("benefit_not_found");
-    await ctx.tx.delete(membershipPlanBenefits).where(eq(membershipPlanBenefits.id, old.id));
-    await ctx.audit({
-      action: "memberships.benefit_changed",
-      entityType: "membership_plan_benefit",
-      entityId: old.id,
-      oldValue: { product_id: old.productId, kind: old.kind, text: old.text, sort_order: old.sortOrder, is_active: old.isActive },
-      newValue: null,
-    });
-    return { removed: true };
-  },
+/**
+ * A whole plan in one save and one transaction (`server/plans.ts`): free sessions, member discounts
+ * and benefits; name, price and on sale (`sale`, or a new plan) need `pricing.write` as well.
+ */
+export const savePlan = action(
+  { name: "memberships.save_plan", audience: "staff", permission: "memberships.write", input: SavePlanInput, audit: false },
+  (ctx, input) => plans.savePlan(ctx, input),
 );
 
 /** The monthly members' draw: one winner per Brussels month, a second click returns that winner. */

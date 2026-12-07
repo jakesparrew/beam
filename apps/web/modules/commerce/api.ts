@@ -30,6 +30,7 @@ import type {
   Quote,
 } from "@beam/core/commerce";
 import type { Ctx } from "@/lib/ctx";
+import type { MembershipProductInput } from "./server/catalogue";
 import type { CreateOrderInput, CreateOrderResult } from "./server/orders";
 
 /**
@@ -232,6 +233,11 @@ export function getPersonOpenAccount(db: DbOrTx, personId: string): Promise<{ du
 /** Booking: the ticket product behind an event price (create, or rename and re-price). */
 export function upsertEventTicketProduct(tx: Tx, ctx: Ctx, input: { sku: string; name: LocalizedText; amountCents: number }): Promise<{ productId: string }> {
   return catalogueService().then((m) => m.upsertEventTicketProductRecord({ ...ctx, tx }, input));
+}
+
+/** Credits: the product behind a membership plan (new or existing), from the plan editor; `sale` needs `pricing.write`. */
+export function saveMembershipProduct(tx: Tx, ctx: Ctx, input: MembershipProductInput): Promise<{ productId: string }> {
+  return catalogueService().then((m) => m.saveMembershipProductRecord({ ...ctx, tx }, input));
 }
 
 export function getProductPrice(db: DbOrTx, productId: string, audience: Audience, at?: Date): Promise<{ priceVersionId: string; amountCents: number } | null> {

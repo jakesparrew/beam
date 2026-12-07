@@ -28,8 +28,8 @@ const actions = await import("./pages");
 const { and, eq, setAppDb } = await import("@/lib/ctx");
 const { resetRuntime } = await import("@/lib/testing");
 const { issuesFromFields } = await import("../server/publish");
-const { getContentIssues } = await import("../queries/admin");
-const { publishable, queued, slug, staffSession } = await import("../site-p3.fixtures");
+const { getContentIssues, listPagesForAdmin } = await import("../queries/admin");
+const { makeMedia, publishable, queued, slug, staffSession } = await import("../site-p3.fixtures");
 
 let h: DbHandle;
 let userId: string;
@@ -333,5 +333,37 @@ describe("go-live issues (rules 60, 61)", () => {
     expect(a11y).toBeTruthy();
     const after = await getContentIssues(h.db);
     expect(after.some((i) => i.code === "legal_page_missing" && i.details?.[0] === "accessibility_statement")).toBe(false);
+  });
+});
+
+describe("listPagesForAdmin (sitemap and list)", () => {
+  const row = async (pageId: string, locale: "nl-BE" | "en" = "en", q?: string) => (await listPagesForAdmin({ q }, locale, h.db)).find((p) => p.pageId === pageId);
+
+  it("shows the planned address before a page is online, then the languages it misses", async () => {
+    const d = await draftPage(slug("map"), { locales: ["nl-BE"] });
+    const address = `/nl/${d.content.paths["nl-BE"]}`;
+    expect(await row(d.pageId)).toMatchObject({ status: "draft", isLive: false, address, missingLocales: [], image: null, hasChanges: true });
+    ok(await actions.publishVersion({ versionId: d.versionId }));
+    expect(await row(d.pageId)).toMatchObject({ status: "published", isLive: true, address, missingLocales: ["fr-BE", "en"], hasChanges: false });
+  });
+
+  it("shows the live address and picture while a new draft waits", async () => {
+    const media = await makeMedia(h.db);
+    const d = await draftPage(slug("map"));
+    const hero = { id: randomUUID(), type: "hero" as const, heading: "Welkom", mediaId: media.id };
+    const blocks = { ...d.content.blocks, "nl-BE": [hero, ...d.content.blocks["nl-BE"]!] };
+    ok(await actions.saveDraft({ pageId: d.pageId, versionId: d.versionId, expectedUpdatedAt: d.updatedAt, ...d.content, blocks }));
+    ok(await actions.publishVersion({ versionId: d.versionId }));
+    const live = { address: `/en/${d.content.paths.en}`, title: d.content.title.en, missingLocales: [], image: { url: `/api/public/files/${media.fileId}`, width: 1, height: 1 } };
+    expect(await row(d.pageId)).toMatchObject({ ...live, hasChanges: false });
+    await newDraft(d.pageId, { ...d.content, paths: { ...d.content.paths, en: `${d.content.paths.en}-new` } });
+    expect(await row(d.pageId)).toMatchObject({ ...live, hasChanges: true });
+  });
+
+  it("finds a page by its title in any language and by its address, also before it is online", async () => {
+    const d = await draftPage(slug("map"));
+    expect(await row(d.pageId, "nl-BE", d.content.title["fr-BE"]!.toUpperCase())).toBeTruthy();
+    expect(await row(d.pageId, "nl-BE", `/nl/${d.content.paths["nl-BE"]}`)).toBeTruthy();
+    expect(await row(d.pageId, "nl-BE", "no such page")).toBeUndefined();
   });
 });

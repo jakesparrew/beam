@@ -13,15 +13,7 @@
           "title_weak": "Onduidelijke paginatitel",
           "translation_mismatch": "Talen komen niet overeen"
         },
-        "empty": "Nog geen controle. Claude bekijkt de gepubliceerde pagina's elke maandagochtend.",
-        "more": "Nog {count} opmerkingen niet getoond.",
-        "none": "Geen opmerkingen deze week.",
-        "severity": {
-          "info": "Tip",
-          "warn": "Aanpassen"
-        },
-        "title": "Wekelijkse inhoudscontrole",
-        "week": "Week van {date}"
+        "more": "Nog {count} opmerkingen niet getoond."
       },
       "block": {
         "availability_preview": {
@@ -332,7 +324,6 @@
         "excerpt_missing": "De samenvatting ontbreekt.",
         "form_locale_missing": "Het formulier is niet beschikbaar in deze taal.",
         "form_unavailable": "Het formulier is niet gepubliceerd.",
-        "goLive": "Go-livecontroles",
         "legal_meta_not_legal": "Het versieblok is enkel voor juridische pagina's.",
         "legal_name_missing": "De privacyverklaring moet de juridische naam van het bedrijf vermelden.",
         "legal_page_missing": "Een verplichte juridische pagina ontbreekt.",
@@ -340,7 +331,6 @@
         "locales_empty": "Kies minstens één taal.",
         "media_missing": "Een afbeelding bestaat niet meer.",
         "nav_target_hidden": "Een menu-item verwijst naar een pagina die niet zichtbaar is.",
-        "none": "Geen inhoudsproblemen",
         "opening_hours_missing": "De openingsuren zijn niet ingesteld.",
         "path_home_only": "Enkel de startpagina gebruikt het lege adres.",
         "path_invalid": "Het adres is niet geldig.",
@@ -399,11 +389,12 @@
         "imports": "WordPress-import",
         "insights": "Inzichten",
         "media": "Media",
-        "navigation": "Navigatie",
+        "navigation": "Menu",
         "pages": "Pagina's",
         "redirects": "Doorverwijzingen",
         "settings": "Instellingen",
-        "website": "Website"
+        "website": "Website",
+        "more": "Meer"
       },
       "navigation": {
         "add": "Item toevoegen",
@@ -419,7 +410,7 @@
         },
         "save": "Menu bewaren",
         "target": "Gaat naar",
-        "title": "Navigatie"
+        "title": "Menu"
       },
       "newPage": {
         "create": "Pagina maken",
@@ -436,22 +427,21 @@
       "pages": {
         "all": "Alle",
         "col": {
-          "kind": "Soort",
           "lastPublished": "Laatst gepubliceerd",
-          "live": "Live versie",
           "status": "Status",
-          "title": "Titel"
+          "title": "Titel",
+          "changed": "Laatste wijziging",
+          "page": "Pagina"
         },
         "empty": "Nog geen pagina's: maak de startpagina of importeer uit WordPress.",
-        "filterKind": "Soort",
         "filterStatus": "Status",
         "new": "Nieuwe pagina",
-        "openRequests": "Lopende Claude-aanvragen",
         "search": "Pagina's zoeken",
         "title": "Websitepagina's",
-        "subtitle": "De pagina's van de publieke website, hun versies en wat er live staat.",
-        "filters": "Filters",
-        "clear": "Wissen"
+        "noMatch": "Geen pagina's gevonden",
+        "view": "Weergave",
+        "viewSitemap": "Sitemap",
+        "viewList": "Lijst"
       },
       "redirects": {
         "add": "Doorverwijzing toevoegen",
@@ -493,7 +483,6 @@
         "draft": "Concept",
         "hasDraft": "Concept",
         "liveVersion": "Live: versie {n}",
-        "openProposals": "{count, plural, one {# voorstel} other {# voorstellen}}",
         "proposed": "Voorstel",
         "published": "Gepubliceerd",
         "rejected": "Afgewezen",
@@ -529,6 +518,26 @@
         "newsletter_name": "Nieuwsbrieven en e-mails",
         "newsletter_steps": "Gebruik deze link voor knoppen in nieuwsbrieven en automatische e-mails, zodat boekingen uit e-mail apart zichtbaar zijn.",
         "note": "De links gebruiken het adres van de app. Na de lancering op beam.be passen ze zich vanzelf aan; vervang dan de links op de profielen één keer."
+      },
+      "mark": {
+        "notOnline": "Nog niet online",
+        "check": "Na te kijken",
+        "missing": "Ontbreekt: {languages}",
+        "changes": "Nog te publiceren"
+      },
+      "sitemap": {
+        "zoomIn": "Inzoomen",
+        "zoomOut": "Uitzoomen",
+        "fit": "Alles tonen",
+        "openLive": "Open op de website",
+        "footer": "Onderaan de website",
+        "legal": "Juridisch",
+        "other": "Niet in het menu"
+      },
+      "attention": {
+        "todo": "{count, plural, one {# punt om na te kijken} other {# punten om na te kijken}}",
+        "tips": "{count, plural, one {# tip} other {# tips}}",
+        "running": "{count, plural, one {Claude werkt aan # pagina} other {Claude werkt aan # pagina's}}"
       }
     },
     "blocks": {

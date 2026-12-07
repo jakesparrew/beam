@@ -13,15 +13,7 @@
           "title_weak": "Titre de page peu clair",
           "translation_mismatch": "Les langues ne correspondent pas"
         },
-        "empty": "Pas encore de contrôle. Claude relit les pages publiées chaque lundi matin.",
-        "more": "Encore {count} remarques non affichées.",
-        "none": "Aucune remarque cette semaine.",
-        "severity": {
-          "info": "Conseil",
-          "warn": "À corriger"
-        },
-        "title": "Contrôle hebdomadaire du contenu",
-        "week": "Semaine du {date}"
+        "more": "Encore {count} remarques non affichées."
       },
       "block": {
         "availability_preview": {
@@ -332,7 +324,6 @@
         "excerpt_missing": "L'extrait manque.",
         "form_locale_missing": "Le formulaire n'est pas disponible dans cette langue.",
         "form_unavailable": "Le formulaire n'est pas publié.",
-        "goLive": "Contrôles de mise en ligne",
         "legal_meta_not_legal": "Le bloc de version est réservé aux pages juridiques.",
         "legal_name_missing": "La déclaration de confidentialité doit mentionner la dénomination légale de la société.",
         "legal_page_missing": "Une page juridique obligatoire manque.",
@@ -340,7 +331,6 @@
         "locales_empty": "Choisissez au moins une langue.",
         "media_missing": "Une image n'existe plus.",
         "nav_target_hidden": "Un élément de menu pointe vers une page non visible.",
-        "none": "Aucun problème de contenu",
         "opening_hours_missing": "Les heures d'ouverture ne sont pas définies.",
         "path_home_only": "Seule la page d'accueil utilise l'adresse vide.",
         "path_invalid": "L'adresse n'est pas valide.",
@@ -399,11 +389,12 @@
         "imports": "Import WordPress",
         "insights": "Analyses",
         "media": "Médias",
-        "navigation": "Navigation",
+        "navigation": "Menu",
         "pages": "Pages",
         "redirects": "Redirections",
         "settings": "Paramètres",
-        "website": "Site web"
+        "website": "Site web",
+        "more": "Plus"
       },
       "navigation": {
         "add": "Ajouter un élément",
@@ -419,7 +410,7 @@
         },
         "save": "Enregistrer le menu",
         "target": "Mène vers",
-        "title": "Navigation"
+        "title": "Menu"
       },
       "newPage": {
         "create": "Créer la page",
@@ -436,22 +427,21 @@
       "pages": {
         "all": "Toutes",
         "col": {
-          "kind": "Type",
           "lastPublished": "Dernière publication",
-          "live": "Version en ligne",
           "status": "Statut",
-          "title": "Titre"
+          "title": "Titre",
+          "changed": "Dernière modification",
+          "page": "Page"
         },
         "empty": "Aucune page pour l'instant : créez la page d'accueil ou importez depuis WordPress.",
-        "filterKind": "Type",
         "filterStatus": "Statut",
         "new": "Nouvelle page",
-        "openRequests": "Demandes Claude en cours",
         "search": "Rechercher des pages",
         "title": "Pages du site",
-        "subtitle": "Les pages du site public, leurs versions et ce qui est en ligne.",
-        "filters": "Filtres",
-        "clear": "Effacer"
+        "noMatch": "Aucune page trouvée",
+        "view": "Affichage",
+        "viewSitemap": "Plan du site",
+        "viewList": "Liste"
       },
       "redirects": {
         "add": "Ajouter une redirection",
@@ -493,7 +483,6 @@
         "draft": "Brouillon",
         "hasDraft": "Brouillon",
         "liveVersion": "En ligne : version {n}",
-        "openProposals": "{count, plural, one {# proposition} other {# propositions}}",
         "proposed": "Proposition",
         "published": "Publiée",
         "rejected": "Refusée",
@@ -529,6 +518,26 @@
         "newsletter_name": "Newsletters et e-mails",
         "newsletter_steps": "Utilisez ce lien pour les boutons des newsletters et des e-mails automatiques, afin de distinguer les réservations venant des e-mails.",
         "note": "Les liens utilisent l'adresse de l'application. Après le lancement sur beam.be, ils s'adaptent automatiquement ; remplacez alors une fois les liens sur les profils."
+      },
+      "mark": {
+        "notOnline": "Pas encore en ligne",
+        "check": "À vérifier",
+        "missing": "Manque : {languages}",
+        "changes": "À publier"
+      },
+      "sitemap": {
+        "zoomIn": "Agrandir",
+        "zoomOut": "Réduire",
+        "fit": "Tout afficher",
+        "openLive": "Ouvrir sur le site",
+        "footer": "En bas du site",
+        "legal": "Pages légales",
+        "other": "Pas dans le menu"
+      },
+      "attention": {
+        "todo": "{count, plural, one {# point à vérifier} other {# points à vérifier}}",
+        "tips": "{count, plural, one {# conseil} other {# conseils}}",
+        "running": "{count, plural, one {Claude travaille sur # page} other {Claude travaille sur # pages}}"
       }
     },
     "blocks": {

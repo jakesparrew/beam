@@ -28,11 +28,16 @@ export type { StoredUtm } from "@beam/core/site";
 
 /*
  * The website for platform's Claude connector, as the staff actor of `ctx`: the media library,
- * page drafts and the booking links. Nothing here publishes. Loaded on use: the admin queries
- * import forms' and webinar's apis, which import this barrel.
+ * page drafts and the booking links. Nothing here publishes. Loaded on use: `@/lib/auth` and the
+ * admin queries' forms and webinar apis import this barrel.
  */
-export { BOOKING_LINK_CHANNELS, bookingLink } from "./server/booking-links";
 export type { NewPageInput, PageDraftReport, PagePatch } from "./server/connector";
+
+/** The address behind a "Book" button, one per channel; `campaign` counts one campaign apart. */
+export async function listBookingLinks(input: { locale: Locale; campaign?: string | undefined }): Promise<{ channel: string; url: string }[]> {
+  const { BOOKING_LINK_CHANNELS, bookingLink } = await import("./server/booking-links");
+  return BOOKING_LINK_CHANNELS.map((c) => ({ channel: c.key, url: bookingLink(c, input) }));
+}
 
 /** The image library is the website's, but the newsletter editor stores images too: either permission opens it. */
 function requireLibrary(ctx: Ctx): void {

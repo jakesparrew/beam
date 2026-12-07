@@ -24,14 +24,19 @@ import type { Db, DbOrTx } from "@beam/db";
 import { featureFlags, oauthClients, oauthGrants, oauthTokens, type RoleKey } from "@beam/db/schema";
 import type { Locale } from "@beam/core/i18n";
 import { appUrl } from "@/lib/auth";
-import { and, eq, isNull, sql, type Actor } from "@/lib/ctx";
+import { actorHasPermission, and, eq, isNull, sql, type Actor, type SQL } from "@/lib/ctx";
 import { flag } from "@/lib/flags";
 import { rowsOf } from "@/lib/sensitive";
 import type { Permission } from "@/registry/types.generated";
 
 export const MCP_FLAG = "ff_platform_mcp_connector";
-/** The one scope: read and prepare newsletters. What a call may do is the role's permissions, read per request. */
-export const MCP_SCOPE = "newsletters";
+/**
+ * The one scope: read and prepare. What a call may do is the role's permissions, read per request.
+ * A connection works only for the scope its staff member agreed to: when the tools come to do more
+ * than the consent screen said (the first scope was `newsletters`), a new name makes every older
+ * connection sign in and agree again.
+ */
+export const MCP_SCOPE = "prepare";
 /** Connecting and every MCP request need this permission (no new permission string: conventions section 5). */
 export const CONNECT_PERMISSION = "email.write" satisfies Permission;
 /** Lifetimes in one place: the code is redeemed by the client's server at once, the refresh token slides with use. */
@@ -356,7 +361,7 @@ async function rotateRefreshToken(tx: DbOrTx, input: { token: string; clientId: 
     return refuse("invalid_grant", "refresh token already used; the connection is revoked");
   }
   const tooOld = now.getTime() - row.grant.createdAt.getTime() > OAUTH_TTL.grantMs;
-  if (row.grant.revokedAt || tooOld || row.token.expiresAt <= now || !(await isActiveStaff(tx, row.grant.userId))) {
+  if (row.grant.revokedAt || row.grant.scope !== MCP_SCOPE || tooOld || row.token.expiresAt <= now || !(await isActiveStaff(tx, row.grant.userId))) {
     return refuse("invalid_grant", "refresh token expired or revoked");
   }
   await tx.update(oauthTokens).set({ usedAt: now }).where(eq(oauthTokens.id, row.token.id));
@@ -408,29 +413,47 @@ type BearerRow = {
 };
 
 /**
- * The staff member behind an access token, read fresh (one query): the token is unexpired, its
- * grant is not revoked and is bound to this MCP endpoint, the user is an active staff account
- * with MFA enrolled, and the permissions are the role's as they are now. Anything else is `null`.
+ * The staff member of the grant `grantId` selects, read fresh (one query): the grant is not
+ * revoked, carries today's scope and is bound to this MCP endpoint, the user is an active staff
+ * account with MFA enrolled, and the permissions are the role's as they are now. Else no row.
  */
-export async function resolveAccessToken(db: DbOrTx, token: string, now: Date = new Date()): Promise<BearerIdentity | null> {
-  if (!token) return null;
-  const [row] = rowsOf<BearerRow>(
+async function readGrant(db: DbOrTx, grantId: SQL): Promise<BearerRow | undefined> {
+  return rowsOf<BearerRow>(
     await db.execute(sql`
       select g.id as grant_id, g.created_at as granted_at, g.last_used_at, c.id as client_id, c.name as client_name,
              u.id as user_id, u.name, u.locale, u.role_key, r.permissions
-      from oauth_tokens t
-      join oauth_grants g on g.id = t.grant_id
+      from oauth_grants g
       join oauth_clients c on c.id = g.client_id
       join users u on u.id = g.user_id
       join roles r on r.key = u.role_key
-      where t.token_hash = ${sha256(token)} and t.kind = 'access' and t.expires_at > ${now.toISOString()}::timestamptz
-        and g.revoked_at is null and g.resource = ${mcpResource()}
+      where g.id = ${grantId}
+        and g.revoked_at is null and g.resource = ${mcpResource()} and g.scope = ${MCP_SCOPE}
         and u.status = 'active' and u.audience = 'staff' and u.mfa_enrolled_at is not null`),
-  );
+  )[0];
+}
+
+/** The staff member behind an unexpired access token (`readGrant`); anything else is `null`. */
+export async function resolveAccessToken(db: DbOrTx, token: string, now: Date = new Date()): Promise<BearerIdentity | null> {
+  if (!token) return null;
+  const row = await readGrant(db, sql`(select grant_id from oauth_tokens where token_hash = ${sha256(token)} and kind = 'access' and expires_at > ${now.toISOString()}::timestamptz)`);
   if (!row) return null;
   if (!row.last_used_at || now.getTime() - new Date(row.last_used_at).getTime() >= TOUCH_MS) {
     await db.update(oauthGrants).set({ lastUsedAt: now }).where(eq(oauthGrants.id, row.grant_id));
   }
+  return identityOf(row);
+}
+
+/**
+ * The staff member of a connection, for what a connection handed out (its photo upload link): the
+ * checks of `resolveAccessToken` without a token, and `CONNECT_PERMISSION`.
+ */
+export async function resolveGrant(db: DbOrTx, grantId: string): Promise<BearerIdentity | null> {
+  const row = UUID.test(grantId) ? await readGrant(db, sql`${grantId}::uuid`) : undefined;
+  const identity = row ? identityOf(row) : null;
+  return identity && actorHasPermission(identity.actor, CONNECT_PERMISSION) ? identity : null;
+}
+
+function identityOf(row: BearerRow): BearerIdentity {
   return {
     // The consent needed a session that had passed MFA, so the grant's creation stands for `mfaAt`.
     actor: { kind: "staff", userId: row.user_id, roleKey: row.role_key, permissions: new Set((row.permissions ?? []) as Permission[]), mfaAt: new Date(row.granted_at) },

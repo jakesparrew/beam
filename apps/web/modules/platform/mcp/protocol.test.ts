@@ -95,7 +95,7 @@ describe("flag, method and origin", () => {
 });
 
 describe("the bearer token", () => {
-  const CHALLENGE = 'resource_metadata="https://beam.test/.well-known/oauth-protected-resource/api/mcp", scope="newsletters"';
+  const CHALLENGE = 'resource_metadata="https://beam.test/.well-known/oauth-protected-resource/api/mcp", scope="prepare"';
   const ping = { jsonrpc: "2.0", id: 1, method: "ping" };
 
   it("401 with the discovery header when no token is sent", async () => {

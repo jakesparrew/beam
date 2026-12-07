@@ -16,7 +16,7 @@ export function paged<T>(all: readonly T[], pageNo = 1): { total: number; page: 
   return { total: all.length, page: pageNo, pageSize: PAGE_SIZE, items: all.slice((pageNo - 1) * PAGE_SIZE, pageNo * PAGE_SIZE) };
 }
 
-export const NO_SENDING = "This connector reads and prepares. It can never send, schedule or publish anything that reaches customers; a staff member does that in BEAM.";
+export const NO_SENDING = "This connector reads and prepares. It can never send, schedule, publish or switch on anything that reaches customers; a staff member does that in BEAM.";
 
 /** Below this many members a count or a breakdown describes single people (security review). */
 export const SMALL_AUDIENCE = 5;
@@ -60,6 +60,9 @@ export function reachability(purpose: MarketingPurpose, e: AudienceEstimate, opt
   return opts.blur ? { purpose, total: null, reachable: null, smallAudience: true } : { purpose, total: e.total, reachable: e.reachable };
 }
 
+/** An object with one optional value per language. */
+export const perLocale = <T extends z.ZodType>(value: T) => z.strictObject({ "nl-BE": value.optional(), "fr-BE": value.optional(), en: value.optional() });
+
 export const purposesOf = (purpose: MarketingPurpose | undefined): readonly MarketingPurpose[] => (purpose ? [purpose] : MARKETING_PURPOSES);
 
 /** Where a staff member opens the thing in BEAM's back-office. */
@@ -69,10 +72,17 @@ export const beamLink = {
   preview: (id: string, query: Record<string, string>) => appUrl(`/admin/templates/${id}/preview?${new URLSearchParams(query).toString()}`),
   campaign: (id: string, step?: "audience" | "review") => appUrl(`/admin/campaigns/${id}${step ? `?step=${step}` : ""}`),
   automation: (id: string) => appUrl(`/admin/automations/${id}`),
+  page: (id: string) => appUrl(`/admin/site/pages/${id}`),
+  form: (id: string) => appUrl(`/admin/forms/${id}`),
+  session: (id: string) => appUrl(`/admin/sessions/${id}`),
+  product: (id: string) => appUrl(`/admin/products/${id}`),
 };
 
 /** What one tool spends on its largest part (a document, a rendered text), in characters; the hard limit is `MAX_RESULT_CHARS`. */
 export const CONTENT_BUDGET = 36_000;
+
+/** A document that cannot be cut, because a write sends it back whole, is given up to this size or not at all. */
+export const MAX_CONTENT = 50_000;
 
 /** The first items of `list` whose JSON fits `budget` characters (always at least one). */
 export function fit<T>(list: readonly T[], budget: number): T[] {

@@ -21,8 +21,8 @@ import { buildCsp, generateNonce, SECURITY_HEADERS } from "./lib/csp";
 
 export const LOCALE_COOKIE = "NEXT_LOCALE";
 
-/** Admin pages that render without a session. */
-const ADMIN_PUBLIC = [/^\/admin\/login\/?$/, /^\/admin\/invite\/[^/]+\/?$/, /^\/admin\/reset-password(\/[^/]+)?\/?$/];
+/** Admin pages that render without a session. The last is the Claude connector's photo upload link, whose code is the key. */
+const ADMIN_PUBLIC = [/^\/admin\/login\/?$/, /^\/admin\/invite\/[^/]+\/?$/, /^\/admin\/reset-password(\/[^/]+)?\/?$/, /^\/admin\/photos\/[A-Za-z0-9_-]{43}\/?$/];
 
 function cookieLocale(value: string | undefined): Locale | null {
   if (!value) return null;

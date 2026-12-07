@@ -14,6 +14,7 @@ import { useState, type ReactNode } from "react";
 import { Alert, AlertDescription, Button, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@beam/ui";
 import { resolveTheme, UPCOMING_KINDS, UPCOMING_MAX_COUNT, type Block, type BlockType, type ColumnsBlock, type DynamicBlock, type EmailTheme, type UpcomingKind } from "@beam/core/email";
 import type { Locale } from "@beam/core/i18n";
+import { shrinkImage } from "@/lib/shrink-image";
 import { BlockPalette, LEAF_TYPES } from "./BlockPalette";
 import { ContentPicker } from "./ContentLibrary";
 import { newBlock, PLACEHOLDER_ID } from "./doc-ops";
@@ -31,24 +32,6 @@ import { TokenPicker } from "./TokenPicker";
  */
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGE_WIDTH = 1200;
-
-/** `file` scaled to `MAX_IMAGE_WIDTH` and re-encoded in its own type, or `file` itself when that is not smaller. */
-async function shrinkImage(file: File): Promise<Blob> {
-  if (file.type === "image/gif" || typeof createImageBitmap !== "function") return file;
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, MAX_IMAGE_WIDTH / bitmap.width);
-    if (scale === 1 && file.size < 1024 * 1024) return file;
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, file.type, 0.85));
-    return blob && blob.size < file.size ? blob : file;
-  } catch {
-    return file;
-  }
-}
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
 
 export type UploadImage = (form: FormData) => Promise<{ ok: true; data: { fileId: string; url: string } } | { ok: false; error: { code: string; message: string } }>;
@@ -120,7 +103,7 @@ function ImageUpload({ onUploaded, uploadImage, labels, disabled }: { onUploaded
           if (!(IMAGE_TYPES as readonly string[]).includes(file.type)) return setError(lab(labels, "image_type_refused"));
           if (file.size > MAX_UPLOAD_BYTES) return setError(lab(labels, "image_too_large"));
           setBusy(true);
-          void shrinkImage(file)
+          void shrinkImage(file, MAX_IMAGE_WIDTH)
             .then((blob) => {
               const form = new FormData();
               form.set("file", blob, file.name);

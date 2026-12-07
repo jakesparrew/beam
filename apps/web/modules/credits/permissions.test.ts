@@ -61,7 +61,7 @@ beforeEach(() => jar.clear());
 const forbidden = { ok: false, error: { code: "forbidden" } };
 const unauthorized = { ok: false, error: { code: "unauthorized" } };
 const label = { "nl-BE": "Cadeau", "fr-BE": "Cadeau", en: "Gift" };
-const text = { "nl-BE": "Voordeel", "fr-BE": "Avantage", en: "Benefit" };
+const planInput = (productId: string) => ({ productId, dayUnits: 0, nightUnits: 1, discounts: { sessions: 0, packages: 0, products: 0, events: 0 }, productDiscounts: [], benefits: [] });
 
 type Call = [label: string, run: () => Promise<unknown>];
 
@@ -85,9 +85,7 @@ async function grantCalls(): Promise<Call[]> {
 async function membershipCalls(): Promise<Call[]> {
   const m = await makeMembership(handle.db);
   return [
-    ["setPlanInclusion", () => actions.setPlanInclusion({ productId: m.productId, kind: "night", unitsPerPeriod: 1, isActive: true })],
-    ["setPlanBenefit", () => actions.setPlanBenefit({ productId: m.productId, kind: "other", text, sortOrder: 1, isActive: true })],
-    ["removePlanBenefit", () => actions.removePlanBenefit({ benefitId: randomUUID() })],
+    ["savePlan", () => actions.savePlan(planInput(m.productId))],
     ["cancelMembership", () => actions.cancelMembership({ membershipId: m.id, mode: "now", reason: "Moved away", version: m.version })],
     ["resumeMembership", () => actions.resumeMembership({ membershipId: m.id, version: m.version })],
     ["extendMembershipPeriod", () => actions.extendMembershipPeriod({ membershipId: m.id, days: 14, reason: "Injury", alsoExtendInclusions: false, clientKey: randomUUID(), version: m.version })],
@@ -143,7 +141,7 @@ describe("credits.adjust actions", () => {
     const grant = await makeCreditGrant(handle.db, { units: 5 });
     await asStaff("customer_service", ["credits.read", "credits.adjust"]);
     expect(await actions.adjustGrant({ grantId: grant.id, quantity: -1, reason: "Correction", clientKey: randomUUID() })).toMatchObject({ ok: true, data: { oldBalance: 5, newBalance: 4 } });
-    expect(await actions.setPlanInclusion({ productId: randomUUID(), kind: "night", unitsPerPeriod: 1, isActive: true })).toMatchObject(forbidden);
+    expect(await actions.savePlan(planInput(randomUUID()))).toMatchObject(forbidden);
   });
 });
 

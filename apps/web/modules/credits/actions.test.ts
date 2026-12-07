@@ -21,8 +21,12 @@ import {
   membershipPlanBenefits,
   membershipPlanInclusions,
   memberships,
+  priceVersions,
+  products,
   roles,
 } from "@beam/db/schema";
+import { memberDiscountPctFor } from "@beam/core/commerce";
+import type { SavePlanInput } from "@beam/core/credits";
 import type * as CommerceApi from "@/modules/commerce/api";
 import type * as EmailApi from "@/modules/email/api";
 import type { Ctx } from "@/lib/ctx";
@@ -56,6 +60,9 @@ vi.mock("@/modules/commerce/api", async (orig) => ({
 }));
 
 const actions = await import("./actions");
+const { getMyMembership, getPlan } = await import("./queries");
+const { planChoiceKinds } = await import("./server/ledger");
+const { getMembershipForPerson } = await import("./server/memberships");
 const { createAuthSession, SESSION_COOKIE } = await import("@/lib/auth");
 const { and, eq, setAppDb } = await import("@/lib/ctx");
 const { resetRuntime } = await import("@/lib/testing");
@@ -251,50 +258,174 @@ describe("grant actions", () => {
   });
 });
 
-describe("plan actions", () => {
-  it("setPlanInclusion upserts an extra kind and audits old and new; the primary kind is refused", async () => {
-    const plan = await makeProduct(handle.db, { kind: "membership", includedCreditKind: "day", includedCreditUnits: 4 });
-    ok(await actions.setPlanInclusion({ productId: plan.id, kind: "night", unitsPerPeriod: 1, isActive: true }));
-    ok(await actions.setPlanInclusion({ productId: plan.id, kind: "night", unitsPerPeriod: 2, isActive: true }));
-    expect(await handle.db.select().from(membershipPlanInclusions).where(eq(membershipPlanInclusions.productId, plan.id))).toMatchObject([{ creditKind: "night", unitsPerPeriod: 2 }]);
-    const a = await audits("memberships.inclusion_changed", plan.id);
-    expect(a).toHaveLength(2);
-    expect(a.find((r) => r.oldValue !== null)).toMatchObject({ oldValue: { units_per_period: 1 }, newValue: { units_per_period: 2 } });
-    expect(await actions.setPlanInclusion({ productId: plan.id, kind: "day", unitsPerPeriod: 2, isActive: true })).toMatchObject({ ok: false, error: { code: "validation" } });
-  });
+describe("savePlan", () => {
+  const base = ["credits.read", "credits.adjust", "memberships.write", "persons.read"];
+  const grant = (permissions: string[]) => handle.db.update(roles).set({ permissions }).where(eq(roles.key, "customer_service"));
+  beforeEach(() => grant([...base, "pricing.write"]));
+  afterAll(() => grant(base));
 
-  it("setPlanBenefit needs the text in all three locales; set and remove are audited", async () => {
-    const plan = await makeProduct(handle.db, { kind: "membership", includedCreditKind: "day", includedCreditUnits: 4 });
-    expect(await actions.setPlanBenefit({ productId: plan.id, kind: "other", text: { "nl-BE": "Gratis thee", en: "Free tea" }, sortOrder: 1, isActive: true })).toMatchObject({
-      ok: false,
-      error: { code: "validation" },
-    });
-    const { benefitId } = ok<{ benefitId: string }>(await actions.setPlanBenefit({ productId: plan.id, kind: "other", text, sortOrder: 1, isActive: true }));
-    ok(await actions.setPlanBenefit({ productId: plan.id, benefitId, kind: "event_access", text, sortOrder: 2, isActive: true }));
-    expect(await handle.db.select().from(membershipPlanBenefits).where(eq(membershipPlanBenefits.productId, plan.id))).toMatchObject([{ kind: "event_access", sortOrder: 2 }]);
-    ok(await actions.removePlanBenefit({ benefitId }));
-    expect(await handle.db.select().from(membershipPlanBenefits).where(eq(membershipPlanBenefits.productId, plan.id))).toHaveLength(0);
-    const a = await audits("memberships.benefit_changed", benefitId);
-    expect(a).toHaveLength(3);
-    expect(a.filter((r) => r.newValue === null)).toHaveLength(1);
-  });
+  const name = { "nl-BE": "Goud", "fr-BE": "Or", en: "Gold" };
+  const none = { sessions: 0, packages: 0, products: 0, events: 0 };
+  const sale = { name, description: text, amountCents: 39_600, interval: "year" as const, isActive: true };
+  const empty = { productId: null, version: "", dayUnits: 0, nightUnits: 0, choice: "both" as const, discounts: none, productDiscounts: [], benefits: [] };
 
-  it("setPlanBenefit stores a checkout discount per scope; setPlanInclusion marks an either/or alternative", async () => {
-    const plan = await makeProduct(handle.db, { kind: "membership", includedCreditKind: "night", includedCreditUnits: 1 });
-    const salt = await makeProduct(handle.db, { kind: "item", itemCategory: "wellness_product" });
-    const base = { productId: plan.id, kind: "discount" as const, text, sortOrder: 1, isActive: true };
-    expect(await actions.setPlanBenefit({ ...base, discountScope: "sessions" })).toMatchObject({ ok: false, error: { code: "validation" } });
-    expect(await actions.setPlanBenefit({ ...base, discountScope: "product", discountPct: 30 })).toMatchObject({ ok: false, error: { code: "validation" } });
-    ok(await actions.setPlanBenefit({ ...base, discountScope: "product", discountPct: 30, scopeProductId: salt.id }));
-    // A non-discount kind never keeps a scope.
-    ok(await actions.setPlanBenefit({ ...base, kind: "other", sortOrder: 2 }));
-    const rows = await handle.db.select().from(membershipPlanBenefits).where(eq(membershipPlanBenefits.productId, plan.id));
-    expect(rows.sort((x, y) => x.sortOrder - y.sortOrder)).toMatchObject([
-      { kind: "discount", discountScope: "product", discountPct: "30.00", scopeProductId: salt.id },
-      { kind: "other", discountScope: null, discountPct: null, scopeProductId: null },
+  const read = async (productId: string) => (await getPlan(handle.db, productId))!;
+  /** The form of a stored plan as the editor sends it back, with some fields changed. */
+  async function form(productId: string, changes: Partial<SavePlanInput> = {}): Promise<SavePlanInput> {
+    const plan = await read(productId);
+    const { version, dayUnits, nightUnits, choice, discounts, productDiscounts, benefits } = plan;
+    return { productId, version, dayUnits, nightUnits, choice, discounts, productDiscounts, benefits, ...changes };
+  }
+  const saleOf = async (productId: string) => {
+    const { name: n, description, amountCents, interval, isActive } = await read(productId);
+    return { name: n, description, amountCents: amountCents!, interval, isActive };
+  };
+  const benefitRows = (productId: string) => handle.db.select().from(membershipPlanBenefits).where(eq(membershipPlanBenefits.productId, productId)).orderBy(membershipPlanBenefits.sortOrder);
+  const inclusionRows = (productId: string) => handle.db.select().from(membershipPlanInclusions).where(eq(membershipPlanInclusions.productId, productId));
+  const pricesOf = (productId: string) => handle.db.select().from(priceVersions).where(eq(priceVersions.productId, productId)).orderBy(priceVersions.version);
+  /** What checkout takes off for this member, per kind of product (commerce's own rule on credits' own read). */
+  async function charged(personId: string, product?: { id: string }) {
+    const m = await getMembershipForPerson(handle.db, personId);
+    const pct = (kind: "session" | "night" | "package" | "item" | "ticket", id = randomUUID()) => memberDiscountPctFor({ id, kind, memberDiscountPct: null }, m.discountRules, m.discountPct) ?? 0;
+    return { session: pct("session"), night: pct("night"), package: pct("package"), item: pct("item"), ticket: pct("ticket"), ...(product ? { product: pct("item", product.id) } : {}) };
+  }
+
+  it("creates a whole plan at once: product, price, free sessions, discounts and benefits", async () => {
+    const salt = await makeProduct(handle.db, { kind: "item", itemCategory: "wellness_product", name: { "nl-BE": "Zout", "fr-BE": "Sel", en: "Salt" } });
+    const { productId } = ok<{ productId: string }>(
+      await actions.savePlan({ ...empty, sale, dayUnits: 4, nightUnits: 1, choice: "either", discounts: { ...none, sessions: 20 }, productDiscounts: [{ productId: salt.id, pct: 30 }], benefits: [{ text }] }),
+    );
+    const [product] = await handle.db.select().from(products).where(eq(products.id, productId));
+    expect(product).toMatchObject({ kind: "membership", sku: "PLAN-GOUD", name, recurringInterval: "year", isActive: true, isShopVisible: true, includedCreditKind: "day", includedCreditUnits: 4, memberDiscountPct: null });
+    expect(await pricesOf(productId)).toMatchObject([{ audience: "public", amountCents: 39_600 }]);
+    expect(await inclusionRows(productId)).toMatchObject([{ creditKind: "night", unitsPerPeriod: 1, isAlternative: true, isActive: true }]);
+    expect(await benefitRows(productId)).toMatchObject([
+      { kind: "discount", discountScope: "sessions", discountPct: "20.00", scopeProductId: null, text: { en: "20 % off day and night sessions" } },
+      { kind: "discount", discountScope: "product", discountPct: "30.00", scopeProductId: salt.id, text: { "nl-BE": "30 % korting op Zout", "fr-BE": "30 % sur Sel" } },
+      { kind: "other", discountScope: null, text },
     ]);
-    ok(await actions.setPlanInclusion({ productId: plan.id, kind: "day", unitsPerPeriod: 4, isAlternative: true, isActive: true }));
-    expect(await handle.db.select().from(membershipPlanInclusions).where(eq(membershipPlanInclusions.productId, plan.id))).toMatchObject([{ creditKind: "day", isAlternative: true }]);
+    expect(await read(productId)).toMatchObject({ amountCents: 39_600, dayUnits: 4, nightUnits: 1, choice: "either", discounts: { ...none, sessions: 20 }, productDiscounts: [{ productId: salt.id, pct: 30 }], benefits: [{ text }] });
+
+    const m = await makeMembership(handle.db, { productId, discountPct: "0.00" });
+    expect(await charged(m.personId, salt)).toEqual({ session: 20, night: 20, package: 0, item: 0, ticket: 0, product: 30 });
+    // A second plan with the same name gets its own SKU.
+    const again = ok<{ productId: string }>(await actions.savePlan({ ...empty, sale }));
+    expect(await handle.db.select({ sku: products.sku }).from(products).where(eq(products.id, again.productId))).toEqual([{ sku: "PLAN-GOUD-2" }]);
+  });
+
+  it("writes nothing when nothing changed, and only a new price version when the price did", async () => {
+    const { productId } = ok<{ productId: string }>(await actions.savePlan({ ...empty, sale, dayUnits: 1, nightUnits: 1, discounts: { ...none, events: 10 }, benefits: [{ text }] }));
+    const count = async () => (await handle.db.select({ id: auditLog.id }).from(auditLog)).length;
+    const before = await count();
+    ok(await actions.savePlan(await form(productId, { sale: await saleOf(productId) })));
+    expect(await count()).toBe(before);
+    ok(await actions.savePlan(await form(productId, { sale: { ...(await saleOf(productId)), amountCents: 42_000 } })));
+    expect((await pricesOf(productId)).map((v) => v.amountCents)).toEqual([39_600, 42_000]);
+    expect((await read(productId)).amountCents).toBe(42_000);
+    expect(await count()).toBe(before + 1);
+  });
+
+  it("free sessions: both, one or the other, one kind, none", async () => {
+    const plan = await makeProduct(handle.db, { kind: "membership", includedCreditKind: "night", includedCreditUnits: 1, priceCents: 1000 });
+    await handle.db.insert(membershipPlanBenefits).values({ productId: plan.id, kind: "included_units", text: { "nl-BE": "1 nacht", "fr-BE": "1 nuit", en: "1 night" } });
+    expect(await read(plan.id)).toMatchObject({ dayUnits: 0, nightUnits: 1, choice: "both", benefits: [] });
+
+    ok(await actions.savePlan(await form(plan.id, { dayUnits: 4, choice: "either" })));
+    // The product keeps the kind it has; the other kind is the alternative. The sentence clients read follows.
+    expect(await handle.db.select().from(products).where(eq(products.id, plan.id))).toMatchObject([{ includedCreditKind: "night", includedCreditUnits: 1 }]);
+    expect(await inclusionRows(plan.id)).toMatchObject([{ creditKind: "day", unitsPerPeriod: 4, isAlternative: true, isActive: true }]);
+    expect(await planChoiceKinds(handle.db, plan.id)).toEqual(expect.arrayContaining(["day", "night"]));
+    expect((await benefitRows(plan.id))[0]!.text).toMatchObject({ en: expect.stringMatching(/^4 free day sessions or 1 free night per (month|year)$/) as string });
+
+    ok(await actions.savePlan(await form(plan.id, { choice: "both" })));
+    expect(await inclusionRows(plan.id)).toMatchObject([{ creditKind: "day", isAlternative: false, isActive: true }]);
+    expect(await planChoiceKinds(handle.db, plan.id)).toEqual([]);
+
+    // Without nights the day sessions move to the product; nothing is granted twice.
+    ok(await actions.savePlan(await form(plan.id, { nightUnits: 0 })));
+    expect(await handle.db.select().from(products).where(eq(products.id, plan.id))).toMatchObject([{ includedCreditKind: "day", includedCreditUnits: 4 }]);
+    expect(await inclusionRows(plan.id)).toMatchObject([{ creditKind: "day", isActive: false }]);
+
+    ok(await actions.savePlan(await form(plan.id, { dayUnits: 0 })));
+    expect(await handle.db.select().from(products).where(eq(products.id, plan.id))).toMatchObject([{ includedCreditKind: null, includedCreditUnits: null }]);
+    expect(await benefitRows(plan.id)).toEqual([]);
+    expect(await audits("memberships.inclusion_changed", plan.id)).toHaveLength(3);
+  });
+
+  it("a plan with one percentage for everything charges the same until a discount is changed, and 'none' is none", async () => {
+    const plan = await makeProduct(handle.db, { kind: "membership", memberDiscountPct: "15.00", priceCents: 1000 });
+    const m = await makeMembership(handle.db, { productId: plan.id, discountPct: "15.00" });
+    const all15 = { session: 15, night: 15, package: 15, item: 15, ticket: 15 };
+    expect((await read(plan.id)).discounts).toEqual({ sessions: 15, packages: 15, products: 15, events: 15 });
+    expect(await charged(m.personId)).toEqual(all15);
+
+    ok(await actions.savePlan(await form(plan.id, { benefits: [{ text }] })));
+    expect(await benefitRows(plan.id)).toMatchObject([{ kind: "other" }]);
+    expect(await charged(m.personId)).toEqual(all15);
+
+    ok(await actions.savePlan(await form(plan.id, { discounts: { sessions: 15, packages: 15, products: 15, events: 0 } })));
+    expect(await charged(m.personId)).toEqual({ ...all15, ticket: 0 });
+
+    ok(await actions.savePlan(await form(plan.id, { discounts: none })));
+    expect(await charged(m.personId)).toEqual({ session: 0, night: 0, package: 0, item: 0, ticket: 0 });
+    expect((await read(plan.id)).discounts).toEqual(none);
+    // The member's own page does not bring the old percentage back, nor a "0 %" line.
+    expect(await getMyMembership(handle.db, m.personId)).toMatchObject({ discountPct: 0, discounts: [], benefits: [{ text }] });
+  });
+
+  it("keeps the kind of a benefit, reorders and removes lines, and refuses a line of another plan and a thirteenth", async () => {
+    const plan = await makeProduct(handle.db, { kind: "membership", priceCents: 1000 });
+    const rows = await handle.db
+      .insert(membershipPlanBenefits)
+      .values((["event_access", "other", "member_only_access"] as const).map((kind, i) => ({ productId: plan.id, kind, text: { "nl-BE": kind, "fr-BE": kind, en: kind }, sortOrder: i * 10 })))
+      .returning();
+    const [first, second, third] = rows.map(({ id, text: t }) => ({ id, text: t }));
+    ok(await actions.savePlan(await form(plan.id, { benefits: [third!, { ...first!, text }, { text }] })));
+    expect(await benefitRows(plan.id)).toMatchObject([
+      { id: third!.id, kind: "member_only_access", sortOrder: 0 },
+      { id: first!.id, kind: "event_access", text, sortOrder: 1 },
+      { kind: "other", sortOrder: 2 },
+    ]);
+    expect(await audits("memberships.benefit_changed", second!.id)).toMatchObject([{ oldValue: { kind: "other" }, newValue: null }]);
+
+    const other = await makeProduct(handle.db, { kind: "membership", priceCents: 1000 });
+    expect(await actions.savePlan(await form(other.id, { benefits: [third!] }))).toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect(await actions.savePlan(await form(other.id, { discounts: { ...none, events: 5 }, benefits: Array.from({ length: 12 }, () => ({ text })) }))).toMatchObject({ ok: false, error: { message: "too_many_benefits" } });
+    expect(await actions.savePlan(await form(other.id, { benefits: [{ text: { en: "Free tea" } }] }))).toMatchObject({ ok: false, error: { code: "validation" } });
+    expect(await actions.savePlan(await form(other.id, { productDiscounts: [{ productId: plan.id, pct: 5 }] }))).toMatchObject({ ok: false, error: { code: "validation" } });
+    expect(await benefitRows(other.id)).toEqual([]);
+  });
+
+  it("without pricing.write only the content can change; a refused save changes nothing", async () => {
+    const plan = await makeProduct(handle.db, { kind: "membership", priceCents: 1000 });
+    await grant(base);
+    const forbidden = { ok: false, error: { code: "forbidden" } };
+    expect(await actions.savePlan({ ...empty, sale })).toMatchObject(forbidden);
+    expect(await actions.savePlan(empty)).toMatchObject(forbidden);
+    expect(await actions.savePlan(await form(plan.id, { dayUnits: 3, benefits: [{ text }], sale: { ...(await saleOf(plan.id)), amountCents: 1 } }))).toMatchObject(forbidden);
+    expect(await read(plan.id)).toMatchObject({ amountCents: 1000, benefits: [] });
+    ok(await actions.savePlan(await form(plan.id, { dayUnits: 3, benefits: [{ text }] })));
+    expect(await read(plan.id)).toMatchObject({ amountCents: 1000, name: plan.name, isActive: true, dayUnits: 3, benefits: [{ text }] });
+  });
+
+  it("refuses a stale form, an incomplete plan on sale and another period while there are members; off sale keeps the members", async () => {
+    const { productId } = ok<{ productId: string }>(await actions.savePlan({ ...empty, sale }));
+    const stale = await form(productId, { sale: await saleOf(productId) });
+    ok(await actions.savePlan(await form(productId, { sale: { ...(await saleOf(productId)), amountCents: 50_000 } })));
+    expect(await actions.savePlan(stale)).toMatchObject({ ok: false, error: { code: "conflict", message: "stale_version" } });
+    expect((await read(productId)).amountCents).toBe(50_000);
+
+    // Nothing of the plan is saved when its sale is refused.
+    expect(await actions.savePlan(await form(productId, { dayUnits: 2, sale: { ...(await saleOf(productId)), description: { en: "Only English" } } }))).toMatchObject({ ok: false, error: { code: "validation" } });
+    expect((await read(productId)).dayUnits).toBe(0);
+
+    ok(await actions.savePlan(await form(productId, { sale: { ...(await saleOf(productId)), interval: "month" } })));
+    const m = await makeMembership(handle.db, { productId });
+    expect(await actions.savePlan(await form(productId, { sale: { ...(await saleOf(productId)), interval: "year" } }))).toMatchObject({ ok: false, error: { code: "validation" } });
+    ok(await actions.savePlan(await form(productId, { sale: { ...(await saleOf(productId)), isActive: false } })));
+    expect(await read(productId)).toMatchObject({ isActive: false, interval: "month", activeMembers: 1, hasMembers: true });
+    expect(await handle.db.select().from(memberships).where(eq(memberships.id, m.id))).toMatchObject([{ status: "active", cancelAt: null }]);
+    expect(await actions.savePlan({ ...stale, productId: randomUUID() })).toMatchObject({ ok: false, error: { code: "not_found" } });
   });
 });
 

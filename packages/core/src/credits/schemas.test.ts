@@ -11,11 +11,9 @@ import {
   ExtendMembershipPeriodInput,
   GrantCreditsInputSchema,
   GrantSharingSchema,
-  PlanBenefitInput,
-  PlanInclusionInput,
-  RemovePlanBenefitInput,
   ResumeMembershipInput,
   RevokeGrantInput,
+  SavePlanInput,
   TransferCreditsInput,
   UpdateGrantNoteInput,
   UpdateMembershipNotesInput,
@@ -165,16 +163,19 @@ describe("membership and plan inputs", () => {
     expect(UpdateMembershipNotesInput.safeParse({ membershipId, notes: "x".repeat(2001), version: 1 }).success).toBe(false);
   });
 
-  it("plan benefits and inclusions", () => {
-    const productId = id();
-    const b = PlanBenefitInput.parse({ productId, kind: "event_access", text: label });
-    expect(b).toMatchObject({ sortOrder: 0, isActive: true });
-    expect(PlanBenefitInput.safeParse({ productId, kind: "event_access", text: { en: "Events" } }).success).toBe(false);
-    expect(PlanBenefitInput.safeParse({ productId, kind: "free_coffee", text: label }).success).toBe(false);
-    expect(PlanBenefitInput.safeParse({ productId, kind: "other", text: label, sortOrder: 100 }).success).toBe(false);
-    expect(RemovePlanBenefitInput.safeParse({ benefitId: id() }).success).toBe(true);
-    expect(PlanInclusionInput.safeParse({ productId, kind: "night", unitsPerPeriod: 2 }).success).toBe(true);
-    expect(PlanInclusionInput.safeParse({ productId, kind: "euro", unitsPerPeriod: 2 }).success).toBe(false);
-    expect(PlanInclusionInput.safeParse({ productId, kind: "day", unitsPerPeriod: 63 }).success).toBe(false);
+  it("a membership plan", () => {
+    const plan = { productId: null, dayUnits: 4, nightUnits: 0, discounts: { sessions: 20, packages: 0, products: 12.345, events: 0 }, productDiscounts: [], benefits: [{ text: label }] };
+    expect(SavePlanInput.parse(plan)).toMatchObject({ version: "", choice: "both", discounts: { products: 12.35 } });
+    const salt = { productId: id(), pct: 30 };
+    for (const wrong of [
+      { dayUnits: 63 },
+      { nightUnits: -1 },
+      { discounts: { ...plan.discounts, events: 101 } },
+      { productDiscounts: [salt, salt] },
+      { benefits: [{ text: { en: "Events" } }] },
+      { sale: { name: { en: "Gold" }, description: {}, amountCents: 100, interval: "year", isActive: false } },
+      { sale: { name: label, description: {}, amountCents: 0, interval: "year", isActive: false } },
+    ])
+      expect(SavePlanInput.safeParse({ ...plan, ...wrong }).success, JSON.stringify(wrong)).toBe(false);
   });
 });

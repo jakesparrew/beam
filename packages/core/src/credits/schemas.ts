@@ -13,10 +13,11 @@ const dateOn = () => z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "expected YYYY-MM-D
 export const CREDIT_KINDS = ["day", "night", "euro"] as const;
 export const GRANT_SOURCES = ["purchase", "voucher", "membership", "bonus", "import", "manual", "referral", "transfer"] as const;
 export const VAT_RATES = [0, 6, 12, 21] as const;
-export const PLAN_BENEFIT_KINDS = ["included_units", "discount", "member_only_access", "event_access", "event_discount", "other"] as const;
-/** What a plan's `discount` benefit applies to at checkout (`product` = one named product). */
-export const PLAN_DISCOUNT_SCOPES = ["sessions", "packages", "products", "events", "product"] as const;
-export type PlanDiscountScope = (typeof PLAN_DISCOUNT_SCOPES)[number];
+/** The categories a plan gives a member discount on. */
+export const PLAN_DISCOUNT_CATEGORIES = ["sessions", "packages", "products", "events"] as const;
+export type PlanDiscountCategory = (typeof PLAN_DISCOUNT_CATEGORIES)[number];
+/** What a plan's `discount` benefit applies to at checkout: a category, or `product` = one named product. */
+export type PlanDiscountScope = PlanDiscountCategory | "product";
 
 export const CreditKindSchema = z.enum(CREDIT_KINDS);
 export const GrantSourceSchema = z.enum(GRANT_SOURCES);
@@ -274,37 +275,39 @@ export type ExtendMembershipPeriodInput = z.infer<typeof ExtendMembershipPeriodI
 export const UpdateMembershipNotesInput = z.object({ membershipId: uuid(), notes: z.string().max(2000), version: version() });
 export type UpdateMembershipNotesInput = z.infer<typeof UpdateMembershipNotesInput>;
 
-/** `memberships.set_benefit` (at most 12 active rows per plan, checked against the table). */
-export const PlanBenefitInput = z.object({
-  productId: uuid(),
-  benefitId: uuid().optional(),
-  kind: z.enum(PLAN_BENEFIT_KINDS),
-  text: completeLocalizedText(),
-  sortOrder: z.number().int().min(0).max(99).default(0),
-  isActive: z.boolean().default(true),
-  /** `discount` only: the checkout scope with its percentage; none = display only. */
-  discountScope: z.enum(PLAN_DISCOUNT_SCOPES).nullable().default(null),
-  discountPct: z.number().min(0).max(100).nullable().default(null),
-  scopeProductId: uuid().nullable().default(null),
-}).superRefine((v, ctx) => {
-  if (v.discountScope === null) return;
-  if (v.kind !== "discount") ctx.addIssue({ code: "custom", path: ["discountScope"], message: "discount_only" });
-  if (v.discountPct === null) ctx.addIssue({ code: "custom", path: ["discountPct"], message: "required" });
-  if (v.discountScope === "product" && v.scopeProductId === null) ctx.addIssue({ code: "custom", path: ["scopeProductId"], message: "required" });
-});
-export type PlanBenefitInput = z.infer<typeof PlanBenefitInput>;
+const unitsPerPeriod = () => z.number().int().min(0).max(62);
+const discountPct = () =>
+  z
+    .number()
+    .min(0)
+    .max(100)
+    .transform((n) => Math.round(n * 100) / 100);
 
-/** `removePlanBenefit`. */
-export const RemovePlanBenefitInput = z.object({ benefitId: uuid() });
-export type RemovePlanBenefitInput = z.infer<typeof RemovePlanBenefitInput>;
-
-/** `memberships.set_inclusion`. */
-export const PlanInclusionInput = z.object({
-  productId: uuid(),
-  kind: z.enum(["day", "night"]),
-  unitsPerPeriod: z.number().int().min(1).max(62),
-  /** Either/or with the primary inclusion (the first use decides). */
-  isAlternative: z.boolean().default(false),
-  isActive: z.boolean().default(true),
+/** `memberships.save_plan`: a whole membership plan, new (`productId` null) or existing, in one form. */
+export const SavePlanInput = z.object({
+  productId: uuid().nullable(),
+  /** `Plan.version` as the editor loaded it: a plan changed in the meantime is a conflict. */
+  version: z.string().max(64).default(""),
+  /** Texts, price, period and sale (`pricing.write`); absent = unchanged. Required for a new plan. */
+  sale: z
+    .object({
+      name: completeLocalizedText(),
+      description: LocalizedTextSchema,
+      amountCents: z.number().int().min(1).max(10_000_000),
+      interval: z.enum(["month", "year"]),
+      isActive: z.boolean(),
+    })
+    .optional(),
+  dayUnits: unitsPerPeriod(),
+  nightUnits: unitsPerPeriod(),
+  /** With both kinds included: the member gets both, or the first one used decides. */
+  choice: z.enum(["both", "either"]).default("both"),
+  discounts: z.object({ sessions: discountPct(), packages: discountPct(), products: discountPct(), events: discountPct() }),
+  productDiscounts: z
+    .array(z.object({ productId: uuid(), pct: discountPct() }))
+    .max(12)
+    .refine((rows) => new Set(rows.map((r) => r.productId)).size === rows.length, "duplicate"),
+  /** The extra lines clients read, in their order; `id` = a line the plan already has. */
+  benefits: z.array(z.object({ id: uuid().optional(), text: completeLocalizedText() })).max(12),
 });
-export type PlanInclusionInput = z.infer<typeof PlanInclusionInput>;
+export type SavePlanInput = z.infer<typeof SavePlanInput>;

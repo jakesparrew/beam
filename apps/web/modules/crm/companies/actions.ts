@@ -15,6 +15,19 @@ const Address = z
   .object({ street: z.string().max(200).optional(), number: z.string().max(20).optional(), box: z.string().max(20).optional(), postal_code: z.string().max(20).optional(), city: z.string().max(100).optional(), country: z.string().length(2) })
   .strict();
 const DecisionRole = z.enum(["decision_maker", "influencer", "user", "gatekeeper"]);
+const ContactPerson = z.object({
+  personId: z.uuid().optional(),
+  newPerson: z
+    .object({
+      email: z.string().max(254).optional(),
+      phone: z.string().max(40).optional(),
+      firstName: z.string().max(100).optional(),
+      lastName: z.string().max(100).optional(),
+      locale: z.enum(LOCALES),
+      acquisition: z.object({ source: z.enum(ACQUISITION_SOURCES), campaign: z.string().max(200).optional() }),
+    })
+    .optional(),
+});
 
 export const saveCompany = action(
   {
@@ -34,6 +47,7 @@ export const saveCompany = action(
       notes: z.string().max(5000).optional(),
       isPartner: z.boolean(),
       partnerCommissionPct: z.number().min(0).max(100).optional(),
+      contact: ContactPerson.optional(),
     }),
     audit: false,
   },
@@ -45,19 +59,8 @@ export const linkContact = action(
     name: "crm.link_contact",
     audience: "staff",
     permission: "crm.b2b",
-    input: z.object({
+    input: ContactPerson.extend({
       companyId: z.uuid(),
-      personId: z.uuid().optional(),
-      newPerson: z
-        .object({
-          email: z.string().max(254).optional(),
-          phone: z.string().max(40).optional(),
-          firstName: z.string().max(100).optional(),
-          lastName: z.string().max(100).optional(),
-          locale: z.enum(LOCALES),
-          acquisition: z.object({ source: z.enum(ACQUISITION_SOURCES), campaign: z.string().max(200).optional() }),
-        })
-        .optional(),
       position: z.string().max(200).optional(),
       decisionRole: DecisionRole.optional(),
       relationship: z.string().max(200).optional(),
@@ -81,7 +84,7 @@ export const updateContact = action({ name: "crm.update_contact", audience: "sta
   updateStaffContact(ctx, input),
 );
 
-/** The "existing person" picker of the link-contact form: up to 8 matches (customer number, email, phone or name). */
+/** The client picker of a new company's main contact and of "Add contact": up to 8 matches (customer number, email, phone or name). */
 export const findContactCandidates = action(
   { name: "crm.find_contact_candidates", audience: "staff", permission: "persons.read", input: z.object({ q: z.string().trim().min(2).max(100) }), audit: false },
   async (ctx, input) => (await searchPersons(ctx.tx, input.q, 8)).map((p) => ({ id: p.id, customerNumber: p.customerNumber, name: p.name })),

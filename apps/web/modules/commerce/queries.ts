@@ -340,6 +340,7 @@ export type ListOrdersInput = {
   status?: OrderRow["status"];
   channel?: OrderRow["channel"];
   personId?: string;
+  companyId?: string;
   from?: Date;
   to?: Date;
   /** Reference, email or name. */
@@ -356,6 +357,7 @@ export async function listOrders(db: DbOrTx, input: ListOrdersInput = {}): Promi
   if (input.status) conds.push(eq(orders.status, input.status));
   if (input.channel) conds.push(eq(orders.channel, input.channel));
   if (input.personId) conds.push(eq(orders.personId, input.personId));
+  if (input.companyId) conds.push(eq(orders.companyId, input.companyId));
   if (input.from) conds.push(gte(orders.createdAt, input.from));
   if (input.to) conds.push(lt(orders.createdAt, input.to));
   const q = input.q?.trim();

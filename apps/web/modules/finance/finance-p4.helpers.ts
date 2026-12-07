@@ -80,10 +80,10 @@ export async function paidCompany(db: Db, vatNumber = "BE0123456749", country = 
 }
 
 /** An open bank-transfer invoice (staff order, `pending_payment`) with its PDF. */
-export async function openInvoice(db: Db, opts: { totalCents?: number; dueOn?: string; now?: Date; personId?: string | null } = {}) {
+export async function openInvoice(db: Db, opts: { totalCents?: number; dueOn?: string; now?: Date; personId?: string | null; companyId?: string } = {}) {
   const total = opts.totalCents ?? 12_100;
   const personId = opts.personId === undefined ? (await makePerson(db)).id : opts.personId;
-  const order = await makeOrder(db, { channel: "admin", status: "pending_payment", subtotalCents: total, totalCents: total, ...(personId ? { personId } : {}) });
+  const order = await makeOrder(db, { channel: "admin", status: "pending_payment", subtotalCents: total, totalCents: total, ...(personId ? { personId } : {}), ...(opts.companyId ? { companyId: opts.companyId } : {}) });
   await makeOrderLine(db, { orderId: order.id, unitAmountCents: total, lineTotalCents: total, quantity: 1 });
   const r = await issueInvoice(asTx(db), ctxAt(db, opts.now ?? NOW), { orderId: order.id, status: "open", ...(opts.dueOn ? { dueOn: opts.dueOn } : {}) });
   if (r.status !== "issued") throw new Error("not issued");

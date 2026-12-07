@@ -3,15 +3,16 @@
  * status, Billit status, B2B), search by exact number and by customer name, keyset pages;
  * `getFinanceOverview` counts; `getInvoice` with balance, credit notes and the reissue chain;
  * the Billit backlog, reconcile runs, company requests with the VAT check, and the invoicing
- * identity with its missing fields.
+ * identity with its missing fields; one company's documents and what it still owes.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DbHandle } from "@beam/db";
-import { billitReconcileRuns, invoiceRequests } from "@beam/db/schema";
+import { billitReconcileRuns, companies, invoiceRequests } from "@beam/db/schema";
 import { makePaidOrder } from "@beam/db/testing/commerce-factories";
 import { issueCreditNote, issueInvoice } from "./api";
 import { openInvoice, paidB2c, paidCompany } from "./finance-p4.helpers";
 import {
+  getCompanyOpenCents,
   getFinanceOverview,
   getInvoice,
   getInvoicingIdentity,
@@ -181,5 +182,23 @@ describe("sync, requests and settings queries", () => {
     expect(id.footerComplete).toBe(true);
     expect(id.vatNotes).toEqual([{ category: "voucher", complete: true, missingLocales: [] }]);
     expect(id.settings.payment_terms_days).toBe(14);
+  });
+});
+
+describe("one company's invoices", () => {
+  it("finds the documents of its orders and those on its VAT number, and adds up what is open", async () => {
+    const [acme, other] = await h.db
+      .insert(companies)
+      .values([{ name: "Acme Wellness BV", vatNumber: "BE0123456749" }, { name: "No VAT yet" }])
+      .returning();
+    const first = await openInvoice(h.db, { totalCents: 10_000, companyId: acme!.id });
+    const second = await openInvoice(h.db, { totalCents: 2_500, companyId: acme!.id });
+
+    // A client had `company` put on Acme's VAT number; `open` is a private client's.
+    const rows = (await listInvoices(h.db, { company: acme! })).rows;
+    expect(rows.map((r) => r.id).sort()).toEqual([first.invoiceId, second.invoiceId, company.invoiceId].sort());
+    expect((await listInvoices(h.db, { company: other! })).rows).toEqual([]);
+    expect(await getCompanyOpenCents(h.db, [acme!.id, other!.id])).toEqual(new Map([[acme!.id, 12_500]]));
+    expect(await getCompanyOpenCents(h.db, [])).toEqual(new Map());
   });
 });

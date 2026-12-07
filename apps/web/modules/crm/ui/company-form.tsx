@@ -1,14 +1,20 @@
 "use client";
 /**
- * The company form of `/admin/companies/new` and the company page (crm spec 5.1, rule 3.45). A
- * taken VAT number ("Another company has this VAT number") and an invalid one are shown on the
- * field; the commission field appears for a partner company only. A new company goes one section
- * per screen (`StepForm`, with `steps`); the company page shows every section.
+ * The company form of `/admin/companies/new` and `/admin/companies/[id]/edit` (crm spec 5.1, rule
+ * 3.45), one screen: what an invoice needs (name, VAT number, address), for a new company its main
+ * contact, the switch "refers clients to us" with the commission, and the rest folded under "More
+ * details" (open when editing). Only the name is required. A taken or invalid VAT number and a
+ * contact's email that belongs to a client are shown on their field. The status "Partner" goes
+ * with the switch: it is offered, and chosen for a new company, only while the switch is on.
  */
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Alert, AlertDescription, Button, Checkbox, FormField, Input, StepForm, Textarea, type StepFormLabels } from "@beam/ui";
-import { saveCompany } from "../actions";
+import type { Locale } from "@beam/core/i18n";
+import { Alert, AlertDescription, Button, FormField, Input, Switch, Textarea } from "@beam/ui";
+import { saveCompany } from "../companies/actions";
+import { useContactPerson, type ContactPersonLabels } from "./contact-person";
+import { Surface } from "./kit";
 
 export type CompanyFormValues = {
   id?: string;
@@ -16,6 +22,7 @@ export type CompanyFormValues = {
   vatNumber: string;
   street: string;
   number: string;
+  box: string;
   postalCode: string;
   city: string;
   country: string;
@@ -30,74 +37,78 @@ export type CompanyFormValues = {
 };
 
 export type CompanyFormLabels = {
-  sectionCompany: string;
-  sectionRelation: string;
+  company: string;
   name: string;
   vat: string;
   address: string;
   street: string;
   number: string;
+  box: string;
   postalCode: string;
   city: string;
   country: string;
+  mainContact: string;
+  isPartner: string;
+  commission: string;
+  more: string;
+  status: string;
+  owner: string;
   website: string;
   industry: string;
   size: string;
-  status: string;
-  owner: string;
   notes: string;
-  isPartner: string;
-  commission: string;
   vatTaken: string;
   vatInvalid: string;
-  none: string;
+  create: string;
   save: string;
   saving: string;
-  saved: string;
   cancel: string;
   error: string;
+  contact: ContactPersonLabels;
 };
 
 type Option = { value: string; label: string };
 
-const selectClass =
-  "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
-function Select({ name, defaultValue, options, none }: { name: string; defaultValue: string; options: Option[]; none?: string }) {
-  return (
-    <select name={name} defaultValue={defaultValue} className={selectClass}>
-      {none !== undefined ? <option value="">{none}</option> : null}
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
-  );
-}
+const options = (list: Option[]) =>
+  list.map((o) => (
+    <option key={o.value} value={o.value}>
+      {o.label}
+    </option>
+  ));
 
 export function CompanyForm({
   initial,
   sizes,
   statuses,
+  countries,
   owners,
+  locale,
+  canCreatePerson = false,
   labels,
-  onDone,
-  steps,
 }: {
   initial: CompanyFormValues;
   sizes: Option[];
   statuses: Option[];
+  countries: Option[];
   owners: Option[];
+  locale: Locale;
+  /** `persons.write`: the main contact of a new company may be a new person. */
+  canCreatePerson?: boolean;
   labels: CompanyFormLabels;
-  onDone?: () => void;
-  /** StepForm's labels: a new company is created one step per screen. */
-  steps?: StepFormLabels;
 }) {
   const router = useRouter();
+  const isNew = !initial.id;
+  const contact = useContactPerson({ locale, canCreate: canCreatePerson, labels: labels.contact });
   const [pending, setPending] = useState(false);
   const [isPartner, setIsPartner] = useState(initial.isPartner);
+  const [status, setStatus] = useState(initial.status);
   const [error, setError] = useState<{ text: string; field?: "vatNumber" } | null>(null);
+
+  function togglePartner(on: boolean) {
+    setIsPartner(on);
+    if (on && isNew) setStatus("partner");
+    if (!on && status === "partner") setStatus("customer");
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -106,131 +117,138 @@ export function CompanyForm({
       const v = form.get(k);
       return typeof v === "string" ? v.trim() : "";
     };
-    const opt = (k: keyof CompanyFormValues) => (get(k) ? get(k) : undefined);
-    const hasAddress = ["street", "number", "postalCode", "city"].some((k) => get(k as keyof CompanyFormValues));
-    const address = hasAddress
-      ? Object.fromEntries(
-          Object.entries({ street: get("street"), number: get("number"), postal_code: get("postalCode"), city: get("city"), country: (get("country") || "BE").toUpperCase() }).filter(([, v]) => v),
-        )
-      : undefined;
+    const opt = (k: keyof CompanyFormValues) => get(k) || undefined;
+    const address = { street: opt("street"), number: opt("number"), box: opt("box"), postal_code: opt("postalCode"), city: opt("city") };
     const commission = get("partnerCommissionPct");
-    const body = {
+    const person = isNew ? contact.read(form) : null;
+    setPending(true);
+    setError(null);
+    const result = await saveCompany({
       ...(initial.id ? { id: initial.id } : {}),
       name: get("name"),
       vatNumber: opt("vatNumber"),
-      address,
+      address: Object.values(address).some(Boolean) ? { ...address, country: get("country") || "BE" } : undefined,
       website: opt("website"),
       industry: opt("industry"),
       size: opt("size"),
-      status: get("status") || "target",
+      status,
       ownerUserId: opt("ownerUserId"),
       notes: opt("notes"),
       isPartner,
       ...(isPartner && commission ? { partnerCommissionPct: Number(commission.replace(",", ".")) } : {}),
-    };
-    setPending(true);
-    setError(null);
-    try {
-      const result = await saveCompany(body);
-      if (result.ok) {
-        onDone?.();
-        if (initial.id) router.refresh();
-        else router.push(`/admin/companies/${result.data.companyId}` as never);
-        return;
-      }
-      const e = result.error;
-      if (e.message === "vat_taken") setError({ text: labels.vatTaken, field: "vatNumber" });
-      else if (e.message === "vat_invalid") setError({ text: labels.vatInvalid, field: "vatNumber" });
-      else setError({ text: labels.error });
-    } finally {
-      setPending(false);
-    }
+      ...(person ? { contact: person } : {}),
+    }).catch(() => null);
+    // The button stays disabled while the company page opens, so a second click cannot create it twice.
+    if (result?.ok) return router.push(`/admin/companies/${result.data.companyId}` as never);
+    const message = result?.error.message;
+    if (message === "vat_taken") setError({ text: labels.vatTaken, field: "vatNumber" });
+    else if (message === "vat_invalid") setError({ text: labels.vatInvalid, field: "vatNumber" });
+    else if (!result || !(await contact.fail(result.error, form))) setError({ text: labels.error });
+    setPending(false);
   }
 
-  // A new company goes one step per screen (`steps`); the company page shows every section.
-  const section = !initial.id && steps ? { "data-step": "" } : { "data-section": "" };
-
   return (
-    <StepForm
-      onSubmit={(e) => void onSubmit(e)}
-      className="max-w-2xl"
-      noValidate
-      labels={initial.id ? undefined : steps}
-      footer={
-        <>
-          <Button type="submit" disabled={pending}>
-            {pending ? labels.saving : labels.save}
-          </Button>
-          {onDone ? (
-            <Button type="button" variant="outline" onClick={onDone}>
-              {labels.cancel}
-            </Button>
-          ) : null}
-        </>
-      }
-    >
+    <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4" data-testid="company-form">
+      <Surface className="grid gap-6">
+        <fieldset data-section="" className="grid gap-4 sm:grid-cols-2">
+          <legend>{labels.company}</legend>
+          <FormField label={labels.name} required requiredMark=" *">
+            <Input name="name" defaultValue={initial.name} maxLength={200} required pattern=".*\S.*" autoFocus={isNew} autoComplete="off" />
+          </FormField>
+          <FormField label={labels.vat} error={error?.field ? error.text : undefined}>
+            <Input name="vatNumber" defaultValue={initial.vatNumber} maxLength={30} placeholder="BE 0123.456.789" autoComplete="off" />
+          </FormField>
+        </fieldset>
+        <fieldset data-section="" className="grid gap-4 sm:grid-cols-6">
+          <legend>{labels.address}</legend>
+          <FormField label={labels.street} className="sm:col-span-4">
+            <Input name="street" defaultValue={initial.street} maxLength={200} autoComplete="off" />
+          </FormField>
+          <FormField label={labels.number}>
+            <Input name="number" defaultValue={initial.number} maxLength={20} autoComplete="off" />
+          </FormField>
+          <FormField label={labels.box}>
+            <Input name="box" defaultValue={initial.box} maxLength={20} autoComplete="off" />
+          </FormField>
+          <FormField label={labels.postalCode} className="sm:col-span-2">
+            <Input name="postalCode" defaultValue={initial.postalCode} maxLength={20} autoComplete="off" />
+          </FormField>
+          <FormField label={labels.city} className="sm:col-span-2">
+            <Input name="city" defaultValue={initial.city} maxLength={100} autoComplete="off" />
+          </FormField>
+          <FormField label={labels.country} className="sm:col-span-2">
+            <select name="country" defaultValue={initial.country} className="w-full">
+              {options(countries)}
+            </select>
+          </FormField>
+        </fieldset>
+        {isNew ? (
+          <fieldset data-section="">
+            <legend>{labels.mainContact}</legend>
+            {contact.fields}
+          </fieldset>
+        ) : null}
+      </Surface>
+
+      <Surface className="grid gap-4 px-5 py-4">
+        <label className="flex items-center gap-2.5 font-medium">
+          <Switch checked={isPartner} onCheckedChange={togglePartner} />
+          {labels.isPartner}
+        </label>
+        {isPartner ? (
+          <FormField label={labels.commission} className="max-w-40">
+            <Input name="partnerCommissionPct" type="number" min={0} max={100} step="0.01" defaultValue={initial.partnerCommissionPct} />
+          </FormField>
+        ) : null}
+      </Surface>
+
+      <Surface flush>
+        <details open={!isNew}>
+          <summary className="cursor-pointer px-5 py-3.5 text-[0.8125rem] font-medium">{labels.more}</summary>
+          <div className="grid gap-4 px-5 pt-1 pb-5 sm:grid-cols-2">
+            <FormField label={labels.status}>
+              <select name="status" value={status} onChange={(e) => setStatus(e.target.value)} className="w-full">
+                {options(statuses.filter((s) => isPartner || s.value !== "partner"))}
+              </select>
+            </FormField>
+            <FormField label={labels.owner}>
+              <select name="ownerUserId" defaultValue={initial.ownerUserId} className="w-full">
+                <option value="">–</option>
+                {options(owners)}
+              </select>
+            </FormField>
+            <FormField label={labels.industry}>
+              <Input name="industry" defaultValue={initial.industry} maxLength={100} autoComplete="off" />
+            </FormField>
+            <FormField label={labels.size}>
+              <select name="size" defaultValue={initial.size} className="w-full">
+                <option value="">–</option>
+                {options(sizes)}
+              </select>
+            </FormField>
+            <FormField label={labels.website} className="sm:col-span-2">
+              <Input name="website" defaultValue={initial.website} maxLength={300} autoComplete="off" />
+            </FormField>
+            <FormField label={labels.notes} className="sm:col-span-2">
+              <Textarea name="notes" defaultValue={initial.notes} maxLength={5000} rows={3} />
+            </FormField>
+          </div>
+        </details>
+      </Surface>
+
       {error && !error.field ? (
         <Alert variant="destructive" role="alert">
           <AlertDescription>{error.text}</AlertDescription>
         </Alert>
       ) : null}
-      <fieldset {...section} className="grid gap-4 sm:grid-cols-2">
-        <legend>{labels.sectionCompany}</legend>
-        <FormField label={labels.name} required>
-          <Input name="name" defaultValue={initial.name} maxLength={200} required />
-        </FormField>
-        <FormField label={labels.vat} error={error?.field === "vatNumber" ? error.text : undefined}>
-          <Input name="vatNumber" defaultValue={initial.vatNumber} maxLength={30} placeholder="BE0123456789" autoComplete="off" />
-        </FormField>
-        <FormField label={labels.website}>
-          <Input name="website" type="url" defaultValue={initial.website} maxLength={300} />
-        </FormField>
-        <FormField label={labels.industry}>
-          <Input name="industry" defaultValue={initial.industry} maxLength={100} />
-        </FormField>
-        <FormField label={labels.size}>
-          <Select name="size" defaultValue={initial.size} options={sizes} none={labels.none} />
-        </FormField>
-      </fieldset>
-      <fieldset {...section} className="grid gap-4 sm:grid-cols-4">
-        <legend>{labels.address}</legend>
-        <FormField label={labels.street} className="sm:col-span-3">
-          <Input name="street" defaultValue={initial.street} maxLength={200} />
-        </FormField>
-        <FormField label={labels.number}>
-          <Input name="number" defaultValue={initial.number} maxLength={20} />
-        </FormField>
-        <FormField label={labels.postalCode}>
-          <Input name="postalCode" defaultValue={initial.postalCode} maxLength={20} />
-        </FormField>
-        <FormField label={labels.city} className="sm:col-span-2">
-          <Input name="city" defaultValue={initial.city} maxLength={100} />
-        </FormField>
-        <FormField label={labels.country}>
-          <Input name="country" defaultValue={initial.country} maxLength={2} />
-        </FormField>
-      </fieldset>
-      <fieldset {...section} className="grid gap-4 sm:grid-cols-2">
-        <legend>{labels.sectionRelation}</legend>
-        <FormField label={labels.status}>
-          <Select name="status" defaultValue={initial.status} options={statuses} />
-        </FormField>
-        <FormField label={labels.owner}>
-          <Select name="ownerUserId" defaultValue={initial.ownerUserId} options={owners} none={labels.none} />
-        </FormField>
-        <label className="flex h-9 items-center gap-2 text-sm">
-          <Checkbox checked={isPartner} onCheckedChange={(v) => setIsPartner(v === true)} />
-          {labels.isPartner}
-        </label>
-        {isPartner ? (
-          <FormField label={labels.commission}>
-            <Input name="partnerCommissionPct" type="number" min={0} max={100} step="0.01" defaultValue={initial.partnerCommissionPct} />
-          </FormField>
-        ) : null}
-        <FormField label={labels.notes} className="sm:col-span-2">
-          <Textarea name="notes" defaultValue={initial.notes} maxLength={5000} rows={4} />
-        </FormField>
-      </fieldset>
-    </StepForm>
+      <div className="flex items-center gap-2">
+        <Button type="submit" disabled={pending}>
+          {pending ? labels.saving : isNew ? labels.create : labels.save}
+        </Button>
+        <Button variant="ghost" asChild>
+          <Link href={(initial.id ? `/admin/companies/${initial.id}` : "/admin/companies") as never}>{labels.cancel}</Link>
+        </Button>
+      </div>
+    </form>
   );
 }

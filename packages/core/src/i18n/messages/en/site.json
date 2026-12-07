@@ -13,15 +13,7 @@
           "title_weak": "Unclear page title",
           "translation_mismatch": "Languages do not match"
         },
-        "empty": "No audit yet. Claude reviews the published pages every Monday morning.",
-        "more": "{count} more findings not shown.",
-        "none": "No findings this week.",
-        "severity": {
-          "info": "Tip",
-          "warn": "Fix"
-        },
-        "title": "Weekly content audit",
-        "week": "Week of {date}"
+        "more": "{count} more findings not shown."
       },
       "block": {
         "availability_preview": {
@@ -332,7 +324,6 @@
         "excerpt_missing": "The excerpt is missing.",
         "form_locale_missing": "The form is not available in this language.",
         "form_unavailable": "The form is not published.",
-        "goLive": "Go-live checks",
         "legal_meta_not_legal": "The version block is only for legal pages.",
         "legal_name_missing": "The privacy notice must name the company's legal name.",
         "legal_page_missing": "A required legal page is missing.",
@@ -340,7 +331,6 @@
         "locales_empty": "Choose at least one language.",
         "media_missing": "An image no longer exists.",
         "nav_target_hidden": "A menu item points to a page that is not visible.",
-        "none": "No content issues",
         "opening_hours_missing": "Opening hours are not set.",
         "path_home_only": "Only the home page uses the empty address.",
         "path_invalid": "The address is not valid.",
@@ -399,11 +389,12 @@
         "imports": "WordPress import",
         "insights": "Insights",
         "media": "Media",
-        "navigation": "Navigation",
+        "navigation": "Menu",
         "pages": "Pages",
         "redirects": "Redirects",
         "settings": "Settings",
-        "website": "Website"
+        "website": "Website",
+        "more": "More"
       },
       "navigation": {
         "add": "Add item",
@@ -419,7 +410,7 @@
         },
         "save": "Save menu",
         "target": "Goes to",
-        "title": "Navigation"
+        "title": "Menu"
       },
       "newPage": {
         "create": "Create page",
@@ -436,22 +427,21 @@
       "pages": {
         "all": "All",
         "col": {
-          "kind": "Kind",
           "lastPublished": "Last published",
-          "live": "Live version",
           "status": "Status",
-          "title": "Title"
+          "title": "Title",
+          "changed": "Last change",
+          "page": "Page"
         },
         "empty": "No pages yet: create the home page or import from WordPress.",
-        "filterKind": "Kind",
         "filterStatus": "Status",
         "new": "New page",
-        "openRequests": "Open Claude requests",
         "search": "Search pages",
         "title": "Website pages",
-        "subtitle": "The pages of the public website, their versions and what is live.",
-        "filters": "Filters",
-        "clear": "Clear"
+        "noMatch": "No pages found",
+        "view": "View",
+        "viewSitemap": "Sitemap",
+        "viewList": "List"
       },
       "redirects": {
         "add": "Add redirect",
@@ -493,7 +483,6 @@
         "draft": "Draft",
         "hasDraft": "Draft",
         "liveVersion": "Live: version {n}",
-        "openProposals": "{count, plural, one {# proposal} other {# proposals}}",
         "proposed": "Proposal",
         "published": "Published",
         "rejected": "Rejected",
@@ -529,6 +518,26 @@
         "newsletter_name": "Newsletters and emails",
         "newsletter_steps": "Use this link for buttons in newsletters and automated emails, so bookings from email show up separately.",
         "note": "The links use the app's address. After the launch on beam.be they adapt automatically; then replace the links on the profiles once."
+      },
+      "mark": {
+        "notOnline": "Not online yet",
+        "check": "Needs a look",
+        "missing": "Missing: {languages}",
+        "changes": "Changes to publish"
+      },
+      "sitemap": {
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "fit": "Show everything",
+        "openLive": "Open on the website",
+        "footer": "Bottom of the website",
+        "legal": "Legal",
+        "other": "Not in the menu"
+      },
+      "attention": {
+        "todo": "{count, plural, one {# thing to check} other {# things to check}}",
+        "tips": "{count, plural, one {# tip} other {# tips}}",
+        "running": "{count, plural, one {Claude is working on # page} other {Claude is working on # pages}}"
       }
     },
     "blocks": {

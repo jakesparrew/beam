@@ -10,7 +10,7 @@ help with emails, replies and a weekly summary; they will be added to this guide
 
 ![Website pages, where Vraag het Claude lives](img/ai-tools-site.png)
 
-1. Open **Website** > **Pagina's** (**Websitepagina's**) and open the page, or click **Nieuwe pagina**.
+1. Open **Website** and click the page on the sitemap (or in **Lijst**), or click **Nieuwe pagina**.
 2. Click **Vraag het Claude**. Choose **Deze pagina bewerken** or **Een nieuwe pagina schrijven**.
 3. In **Wat moet er veranderen?**, write the instruction as you would to a copywriter: what the page
    is for, the tone, what must be mentioned, what must not change. Pick the **Talen** (languages) the

@@ -8,7 +8,7 @@ import type { DbOrTx } from "@beam/db";
 import { auditLog, files, mediaAssets, navMenus, pageEditRequests, pageRoutes, pages, pageVersions, products, redirects, sessions, users } from "@beam/db/schema";
 import { NotImplementedError } from "@beam/core/errors";
 import { LOCALES, messagesFor, type Locale, type LocalizedText } from "@beam/core/i18n";
-import { LEGAL_KEYS, missingCompanyIdentification, type LegalKey, type NavItem, type PageKind, type PageStatus, type PageVersionState, type PublishIssue, type VersionContent } from "@beam/core/site";
+import { LEGAL_KEYS, localePath, missingCompanyIdentification, type LegalKey, type NavItem, type PageKind, type PageStatus, type PageVersionState, type PublishIssue, type VersionContent } from "@beam/core/site";
 import { ilike } from "drizzle-orm";
 import { and, desc, eq, getAppDb, gte, inArray, isNotNull, lt, ne, or, sql } from "@/lib/ctx";
 import { reportError } from "@/lib/logger";
@@ -29,7 +29,7 @@ export function titleIn(title: LocalizedText | null | undefined, locale: Locale,
 }
 
 // ---------------------------------------------------------------------------------------------
-// Pages table
+// Pages (sitemap and list)
 // ---------------------------------------------------------------------------------------------
 
 export type AdminPageRow = {
@@ -37,54 +37,67 @@ export type AdminPageRow = {
   kind: PageKind;
   slug: string;
   status: PageStatus;
-  legalKey: LegalKey | null;
   title: string;
-  liveVersion: number | null;
-  draftVersionId: string | null;
-  openProposals: number;
+  /** e.g. `/nl/over-ons`, in the staff locale, else in a locale the page has; the planned one before it is live. */
+  address: string | null;
+  isLive: boolean;
+  /** Locales in which visitors cannot open the live page. */
+  missingLocales: Locale[];
+  /** What the page looks like: its cover, else the first picture of its content. */
+  image: { url: string; width: number; height: number } | null;
+  /** A draft or proposal waits that is not on the website. */
+  hasChanges: boolean;
   scheduledAt: string | null;
-  lastPublishedAt: string | null;
-  updatedAt: string;
+  /** The last change to the page or to a waiting draft. */
+  changedAt: string;
 };
 
-export async function listPagesForAdmin(filter: { kind?: PageKind; status?: PageStatus; q?: string } = {}, locale: Locale = "en", db?: DbOrTx): Promise<AdminPageRow[]> {
+/** The media id of the cover, else of the first image (or video poster) in the blocks. */
+const pictureId = sql<string | null>`coalesce(${pageVersions.coverMediaId}::text, jsonb_path_query_first(${pageVersions.blocks}, '$.**.mediaId') #>> '{}', jsonb_path_query_first(${pageVersions.blocks}, '$.**.posterMediaId') #>> '{}')`;
+
+/** Every page; `q` searches the titles (in every language) and the address. */
+export async function listPagesForAdmin(filter: { q?: string } = {}, locale: Locale = "en", db?: DbOrTx): Promise<AdminPageRow[]> {
   const d = await db0(db);
-  const conds = [
-    filter.kind ? eq(pages.kind, filter.kind) : undefined,
-    filter.status ? eq(pages.status, filter.status) : undefined,
-    filter.q?.trim() ? or(ilike(pages.slug, `%${filter.q.trim()}%`), sql`${pageVersions.title}::text ilike ${`%${filter.q.trim()}%`}`) : undefined,
-  ].filter((c) => c !== undefined);
-  const rows = await d
-    .select({ page: pages, current: { version: pageVersions.version, title: pageVersions.title } })
-    .from(pages)
-    .leftJoin(pageVersions, eq(pageVersions.id, pages.currentVersionId))
-    .where(conds.length ? and(...conds) : undefined)
-    .orderBy(pages.kind, pages.slug);
-  if (!rows.length) return [];
-  const ids = rows.map((r) => r.page.id);
-  const others = await d
-    .select({ pageId: pageVersions.pageId, id: pageVersions.id, state: pageVersions.state, title: pageVersions.title, scheduled: pageVersions.scheduledPublishAt, publishedAt: pageVersions.publishedAt })
-    .from(pageVersions)
-    .where(and(inArray(pageVersions.pageId, ids), or(inArray(pageVersions.state, ["draft", "proposed"]), isNotNull(pageVersions.publishedAt))));
-  return rows.map(({ page, current }) => {
-    const mine = others.filter((o) => o.pageId === page.id);
-    const draft = mine.find((o) => o.state === "draft");
-    const published = mine.map((o) => o.publishedAt?.getTime() ?? 0).filter(Boolean);
-    const scheduled = mine.map((o) => o.scheduled).filter((s): s is Date => !!s).sort((a, b) => a.getTime() - b.getTime())[0];
-    return {
-      pageId: page.id,
-      kind: page.kind,
-      slug: page.slug,
-      status: page.status,
-      legalKey: (page.legalKey) ?? null,
-      title: titleIn(current?.title ?? draft?.title, locale, page.slug),
-      liveVersion: page.status === "published" ? (current?.version ?? null) : null,
-      draftVersionId: draft?.id ?? null,
-      openProposals: mine.filter((o) => o.state === "proposed").length,
-      scheduledAt: iso(scheduled),
-      lastPublishedAt: published.length ? new Date(Math.max(...published)).toISOString() : null,
-      updatedAt: page.updatedAt.toISOString(),
-    };
+  const content = { title: pageVersions.title, paths: pageVersions.paths, picture: pictureId };
+  const [rows, waiting, routes] = await Promise.all([
+    d.select({ page: pages, current: content }).from(pages).leftJoin(pageVersions, eq(pageVersions.id, pages.currentVersionId)).orderBy(pages.kind, pages.slug),
+    d.select({ ...content, pageId: pageVersions.pageId, state: pageVersions.state, scheduled: pageVersions.scheduledPublishAt, updatedAt: pageVersions.updatedAt }).from(pageVersions).where(inArray(pageVersions.state, ["draft", "proposed"])),
+    d.select({ pageId: pageRoutes.pageId, locale: pageRoutes.locale, path: pageRoutes.path }).from(pageRoutes),
+  ]);
+  const found = rows.map(({ page, current }) => {
+    const mine = waiting.filter((v) => v.pageId === page.id);
+    return { page, mine, shown: current ?? mine.find((v) => v.state === "draft") ?? mine[0] };
+  });
+  const pictures = [...new Set(found.map((f) => f.shown?.picture).filter((x): x is string => !!x))];
+  const media = pictures.length
+    ? await d.select({ id: mediaAssets.id, fileId: mediaAssets.fileId, width: mediaAssets.width, height: mediaAssets.height }).from(mediaAssets).where(inArray(mediaAssets.id, pictures))
+    : [];
+  const q = filter.q?.trim().toLowerCase();
+  return found.flatMap(({ page, mine, shown }) => {
+    const published = page.status === "published";
+    const live: Partial<Record<Locale, string>> = Object.fromEntries(routes.filter((r) => published && r.pageId === page.id).map((r) => [r.locale, r.path]));
+    const paths = published ? live : (shown?.paths ?? {});
+    const at = [locale, ...LOCALES].find((l) => paths[l] !== undefined);
+    const address = at ? localePath(at, paths[at]!) : null;
+    if (q && ![page.slug, address ?? "", ...Object.values(shown?.title ?? {})].some((text) => text.toLowerCase().includes(q))) return [];
+    const image = media.find((m) => m.id === shown?.picture);
+    const scheduled = mine.map((v) => v.scheduled).filter((s): s is Date => !!s).sort((a, b) => a.getTime() - b.getTime())[0];
+    return [
+      {
+        pageId: page.id,
+        kind: page.kind,
+        slug: page.slug,
+        status: page.status,
+        title: titleIn(shown?.title, locale, page.slug),
+        address,
+        isLive: published && !!at,
+        missingLocales: published ? LOCALES.filter((l) => live[l] === undefined) : [],
+        image: image ? { url: `/api/public/files/${image.fileId}`, width: image.width, height: image.height } : null,
+        hasChanges: mine.length > 0,
+        scheduledAt: iso(scheduled),
+        changedAt: new Date(Math.max(page.updatedAt.getTime(), ...mine.map((v) => v.updatedAt.getTime()))).toISOString(),
+      },
+    ];
   });
 }
 
@@ -365,7 +378,7 @@ export type ContentIssueCode =
 
 export type ContentIssue = {
   code: ContentIssueCode;
-  /** Go-live issues (rules 60, 61, 67) render as the red banner. */
+  /** Go-live issues (rules 60, 61, 67) show a red dot. */
   goLive: boolean;
   pageId?: string;
   versionId?: string;

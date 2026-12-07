@@ -286,7 +286,7 @@ describe("savePlan", () => {
   /** What checkout takes off for this member, per kind of product (commerce's own rule on credits' own read). */
   async function charged(personId: string, product?: { id: string }) {
     const m = await getMembershipForPerson(handle.db, personId);
-    const pct = (kind: "session" | "night" | "package" | "item" | "ticket", id = randomUUID()) => memberDiscountPctFor({ id, kind, memberDiscountPct: null }, m.discountRules, m.discountPct) ?? 0;
+    const pct = (kind: "session" | "night" | "package" | "item" | "ticket", id: string = randomUUID()) => memberDiscountPctFor({ id, kind, memberDiscountPct: null }, m.discountRules, m.discountPct) ?? 0;
     return { session: pct("session"), night: pct("night"), package: pct("package"), item: pct("item"), ticket: pct("ticket"), ...(product ? { product: pct("item", product.id) } : {}) };
   }
 

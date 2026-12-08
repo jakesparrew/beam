@@ -8,7 +8,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDb, makePerson, makeUser } from "@beam/db/testing";
 import type { DbHandle } from "@beam/db";
-import { activityEvents, companies, persons } from "@beam/db/schema";
+import { activityEvents, companies, emailMessages, orderLines, orders, persons } from "@beam/db/schema";
 import type { AutomationTimelineItem } from "@beam/core/automation";
 
 process.env.SENSITIVE_DATA_KEY_V1 ??= randomBytes(32).toString("base64");
@@ -44,7 +44,7 @@ const { listTimeline, categoryOfKind, TIMELINE_PREFIX_CATEGORY } = await import(
 const { toTimelineRows } = await import("../../timeline/queries");
 const actions = await import("../../timeline/actions");
 const auth = await import("@/lib/auth");
-const { eq, setAppDb } = await import("@/lib/ctx");
+const { eq, setAppDb, sql } = await import("@/lib/ctx");
 const { recordEvent } = await import("@/lib/events");
 const { decryptSensitive, sensitiveAad } = await import("@/lib/sensitive");
 const { resetRuntime } = await import("@/lib/testing");
@@ -195,6 +195,31 @@ describe("timeline (rules 3.35 to 3.37)", () => {
     expect(rows.map((r) => [r.kind, r.summary, r.isUnknown])).toEqual([
       ["legacy.something_odd", "legacy.something_odd", true],
       ["consent.withdrawn", "Consent withdrawn for Newsletter", false],
+    ]);
+  });
+
+  it("says what was bought, booked and mailed, and links to it", async () => {
+    const p = await makePerson(h.db);
+    const insert = (kind: string, when: string, data: Record<string, unknown>, ref: { refType?: string; refId?: string } = {}) => h.db.insert(activityEvents).values({ kind, personId: p.id, actor: SYSTEM, occurredAt: at(when), data, ...ref });
+    const orderId = randomUUID();
+    const productId = randomUUID();
+    const messageId = randomUUID();
+    const bookingId = randomUUID();
+    // Only the columns the rows read; the tables' other rules are not what is tested here.
+    await h.db.transaction(async (tx) => {
+      await tx.execute(sql`set local session_replication_role = replica`);
+      await tx.insert(orders).values({ id: orderId, reference: "BO-TEST0001", personId: p.id, channel: "pos", subtotalCents: 700, vatCents: 121, totalCents: 700, locale: "en", clientKey: orderId } as never);
+      await tx.insert(orderLines).values({ orderId, lineNo: 1, productId, productKind: "item", sku: "TEA", description: { "nl-BE": "Thee", "fr-BE": "Thé", en: "Tea" }, quantity: 2, unitAmountCents: 350, lineTotalCents: 700, vatRatePct: 21, vatCents: 121, pricingTrace: {} } as never);
+      await tx.insert(emailMessages).values({ id: messageId, personId: p.id, toEmail: "a@example.com", kind: "transactional", locale: "en", subject: "Your receipt", idempotencyKey: messageId, fromDomain: "mail.beam.be" } as never);
+    });
+    await insert("order.paid", "2026-08-01T10:00:00Z", { order_id: orderId, total_cents: 700 });
+    await insert("email.sent", "2026-08-02T10:00:00Z", {}, { refType: "email_message", refId: messageId });
+    await insert("booking.confirmed", "2026-08-03T10:00:00Z", { booking_id: bookingId, session_kind: "day", starts_at: "2026-08-05T10:00:00.000Z" });
+    const rows = await toTimelineRows(h.db, (await listTimeline(h.db, { personId: p.id })).items, "en");
+    expect(rows.map((r) => [r.kind, r.detail, r.href])).toEqual([
+      ["booking.confirmed", expect.stringContaining("Day session · "), `/admin/bookings/${bookingId}`],
+      ["email.sent", "Your receipt", `/admin/email/messages/${messageId}`],
+      ["order.paid", "2 × Tea · €7.00", `/admin/orders/${orderId}`],
     ]);
   });
 

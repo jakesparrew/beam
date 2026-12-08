@@ -15,6 +15,7 @@ import { BookingCardHost, type CardLoaders } from "@/modules/booking/ui/booking-
 import { BookingDialogHost } from "@/modules/booking/ui/booking-dialog";
 import { bookingFlowLabels } from "@/modules/booking/ui/booking-flow-labels";
 import { searchBackOffice } from "@/modules/crm/persons/actions";
+import { loadPersonCard } from "@/modules/crm/persons/card";
 import { MailDialogHost, type MailDialogLabels } from "@/modules/crm/ui/mail-dialog";
 import { loadMessageCard } from "@/modules/email/card";
 import { isGoLiveGateComplete } from "@/modules/platform/api";
@@ -115,7 +116,7 @@ const GROUPS: ReadonlyArray<{ key: string; label: string; icon: string; keys: st
   },
 ];
 
-const CARD_LOADERS: CardLoaders = { booking: loadBookingCard, day: loadDayCard, series: loadSeriesCard, message: loadMessageCard };
+const CARD_LOADERS: CardLoaders = { booking: loadBookingCard, day: loadDayCard, series: loadSeriesCard, message: loadMessageCard, person: loadPersonCard };
 
 /** Greyed out in the menu for now (owner, December 2026): shown but not clickable, without its count. */
 const GREYED: ReadonlySet<string> = new Set(["crm.tasks"]);
@@ -281,7 +282,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     >
       <AutoFilter />
       <NavProgress />
-      {can("bookings.read") || can("email.write") ? (
+      {can("bookings.read") || can("email.write") || can("persons.read") ? (
         <BookingCardHost loaders={CARD_LOADERS} labels={{ title: tr("booking.card.title"), close: tr("booking.common.close"), back: tr("booking.common.back"), error: tr("booking.card.error") }} />
       ) : null}
       {can("persons.write") ? <MailDialogHost labels={mailLabels} /> : null}

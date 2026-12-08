@@ -33,7 +33,7 @@ export function ThreadList({ items, labels, selectedId }: { items: ThreadListIte
             className="relative grid grid-cols-[auto_minmax(0,1fr)] gap-3 px-4 py-3 transition-colors hover:bg-[var(--bo-row-hover)] focus-visible:bg-[var(--bo-row-hover)] focus-visible:outline-none lg:aria-[current=true]:bg-[var(--status-gold-soft)]"
           >
             <PersonAvatar id={t.id} name={t.sender} />
-            <span className="grid min-w-0 leading-snug">
+            <span className="grid min-w-0 grid-cols-[minmax(0,1fr)] leading-snug">
               <span className="flex items-baseline gap-2">
                 <span className={cn("min-w-0 flex-1 truncate text-[0.8125rem]", t.open ? "font-semibold" : "font-medium")}>{t.sender}</span>
                 <time className="shrink-0 text-[0.6875rem] text-muted-foreground tabular-nums">{t.lastMessageAt}</time>

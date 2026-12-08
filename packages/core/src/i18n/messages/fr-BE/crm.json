@@ -1557,7 +1557,9 @@
         "book": "Réserver",
         "link_or_create": "Lier ou ajouter",
         "link_title": "Qui est cet expéditeur ?",
-        "or": "Pas encore client ?"
+        "or": "Pas encore client ?",
+        "visits": "Visites",
+        "full_profile": "Profil complet"
       },
       "delivery": {
         "window_closed": "la fenêtre de 24 heures était fermée",
@@ -1606,7 +1608,6 @@
       "view_open": "À traiter",
       "view_pending": "En attente du client",
       "view_resolved": "Traités",
-      "view_all": "Tous",
       "new_mail": "Nouvel e-mail",
       "none_open": "Tout est traité",
       "none_open_hint": "Les nouveaux e-mails apparaissent ici automatiquement.",
@@ -1651,7 +1652,9 @@
           "step_1": "Cherchez chez votre fournisseur le réglage de transfert (forwarding) et saisissez l'adresse BEAM.",
           "step_2": "Choisissez un transfert qui conserve l'expéditeur et gardez une copie dans votre propre boîte."
         }
-      }
+      },
+      "view_received": "Reçus",
+      "view_sent": "Envoyés"
     },
     "mail": {
       "title": "Envoyer un e-mail",

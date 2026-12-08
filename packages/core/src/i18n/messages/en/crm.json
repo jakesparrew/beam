@@ -1557,7 +1557,9 @@
         "book": "Book",
         "link_or_create": "Link or add",
         "link_title": "Who is this sender?",
-        "or": "Not a client yet?"
+        "or": "Not a client yet?",
+        "visits": "Visits",
+        "full_profile": "Full profile"
       },
       "delivery": {
         "window_closed": "the 24-hour window had closed",
@@ -1606,7 +1608,6 @@
       "view_open": "To answer",
       "view_pending": "Waiting for client",
       "view_resolved": "Done",
-      "view_all": "All",
       "new_mail": "New email",
       "none_open": "Everything is answered",
       "none_open_hint": "New emails appear here on their own.",
@@ -1651,7 +1652,9 @@
           "step_1": "Find the forwarding setting at your mail provider and enter the BEAM address.",
           "step_2": "Choose forwarding that keeps the original sender, and keep a copy in your own mailbox."
         }
-      }
+      },
+      "view_received": "Received",
+      "view_sent": "Sent"
     },
     "mail": {
       "title": "Send an email",

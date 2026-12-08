@@ -1,10 +1,11 @@
 import type { Route } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cn } from "@beam/ui";
 import { formatDate, formatDateTime, formatMoney, formatTime, LOCALES, type Locale } from "@beam/core/i18n";
-import { INBOX_CHANNELS, INBOX_THREAD_STATUSES, type InboxChannel, type InboxThreadStatus } from "@beam/db/schema";
+import { INBOX_CHANNELS, type InboxChannel } from "@beam/db/schema";
 import { appUrl, hasPermission, requireStaff } from "@/lib/auth";
-import { getAppDb } from "@/lib/ctx";
+import { getAppDb, NotFoundError } from "@/lib/ctx";
 import { flag } from "@/lib/flags";
 import { adminLocale, translator } from "@/lib/i18n";
 import { getSetting } from "@/lib/settings";
@@ -14,20 +15,24 @@ import { ReplyBox } from "@/modules/crm/ui/inbox/reply-box";
 import { ThreadList, type ThreadListItem } from "@/modules/crm/ui/inbox/thread-list";
 import { ThreadPerson } from "@/modules/crm/ui/inbox/thread-person";
 import { ThreadView, type MessageView } from "@/modules/crm/ui/inbox/thread-view";
+import { listMessages } from "@/modules/email/queries";
+import { MessageCard } from "@/modules/email/ui/message-card";
 import { MoreMenu, PrimaryAction, Surface } from "@/modules/platform/ui/admin-kit";
 import { Field, fieldClass, ListToolbar, listToolbarLabels, type AppliedFilter } from "@/modules/platform/ui/admin-list-kit";
 
-export type InboxSearch = { status?: string; assignee?: string; channel?: string; escalated?: string; q?: string };
+export type InboxSearch = { message?: string; page?: string; status?: string; assignee?: string; channel?: string; escalated?: string; q?: string };
 
 const LOCALE_KEY: Record<Locale, string> = { "nl-BE": "nl_BE", "fr-BE": "fr_BE", en: "en" };
 const DELIVERY_REASONS = new Set(["window_closed", "permission", "meta_disabled"]);
-const VIEWS = [...INBOX_THREAD_STATUSES, "all"] as const;
+const VIEWS = ["open", "received", "sent", "pending", "resolved"] as const;
 
 /**
  * The inbox (`persons.read`, writes `persons.write`, flag `ff_crm_inbox`; crm spec 5.1; owner,
  * December 2026): conversations on the left, the opened one with its reply field on the right. On a
  * computer the newest conversation is open right away; on a phone the list and the conversation are
- * two screens. `/admin/inbox/<id>` is the same screen with that conversation open.
+ * two screens. `/admin/inbox/<id>` is the same screen with that conversation open. "Sent" lists
+ * every mail BEAM sent to a client, replies and automatic ones (`email.write`; newsletters have
+ * their own page), with the opened mail (`?status=sent&message=<id>`) on the right.
  */
 export async function InboxScreen({ threadId, search: sp }: { threadId?: string; search: InboxSearch }) {
   const actor = await requireStaff({ permission: "persons.read" });
@@ -41,7 +46,10 @@ export async function InboxScreen({ threadId, search: sp }: { threadId?: string;
   const canWrite = hasPermission(actor, "persons.write");
   const canSettings = hasPermission(actor, "settings.write");
 
-  const status = (VIEWS as readonly string[]).includes(sp.status ?? "") ? (sp.status as (typeof VIEWS)[number]) : "open";
+  const views = VIEWS.filter((v) => v !== "sent" || hasPermission(actor, "email.write"));
+  const status = views.find((v) => v === sp.status) ?? "open";
+  const isSent = status === "sent" && !threadId;
+  const page = Math.max(1, Math.min(10_000, Math.trunc(Number(sp.page)) || 1));
   const channels = INBOX_CHANNELS.filter((c) => showMeta || (c !== "instagram" && c !== "messenger"));
   const channel = (channels as readonly string[]).includes(sp.channel ?? "") ? (sp.channel as InboxChannel) : undefined;
   const q = sp.q?.trim().slice(0, 100) || undefined;
@@ -49,7 +57,10 @@ export async function InboxScreen({ threadId, search: sp }: { threadId?: string;
   const [assignees, counts, inbox, email, lastMail] = await Promise.all([listInboxAssignees(db), countThreads(db, { hideMeta: !showMeta }), getSetting(db, "inbox"), getSetting(db, "email_config"), lastMailReceivedAt(db)]);
   const assignee = sp.assignee === "me" || sp.assignee === "unassigned" || assignees.some((a) => a.userId === sp.assignee) ? sp.assignee : undefined;
 
-  const rows = await listThreads(db, { status, channel: channel ?? "all", assignee: assignee ?? "all", userId: actor.userId, escalatedOnly: escalated, hideMeta: !showMeta, ...(q ? { q } : {}), limit: 100 });
+  const sent = isSent ? await listMessages(db, { withoutCampaigns: true, page, ...(q ? { q } : {}) }, { unmasked: true }) : null;
+  const rows = sent
+    ? []
+    : await listThreads(db, { status: status === "received" || status === "sent" ? "all" : status, receivedOnly: status === "received", channel: channel ?? "all", assignee: assignee ?? "all", userId: actor.userId, escalatedOnly: escalated, hideMeta: !showMeta, ...(q ? { q } : {}), limit: 100 });
 
   const href = (patch: Partial<InboxSearch>, id?: string): Route => {
     const next = { status: status === "open" ? undefined : status, channel, assignee, escalated: escalated ? "1" : undefined, q, ...patch };
@@ -58,7 +69,20 @@ export async function InboxScreen({ threadId, search: sp }: { threadId?: string;
   };
   const today = formatDate(now, locale, "short");
   const when = (d: Date) => (formatDate(d, locale, "short") === today ? formatTime(d, locale) : formatDate(d, locale, "short"));
-  const items: ThreadListItem[] = rows.map((r) => ({
+  const sentItems = sent?.items.map(
+    (m): ThreadListItem => ({
+      id: m.id,
+      href: href({ message: m.id, page: page > 1 ? String(page) : undefined }),
+      sender: m.personName ?? m.email ?? "–",
+      subject: m.subject ?? p("no_subject"),
+      preview: [tr(`email.messages.status_${m.status}`), tr(`email.messages.kind_${m.kind}`)].join(" · "),
+      open: false,
+      channel: null,
+      lastMessageAt: when(m.sentAt ?? m.createdAt),
+      escalated: false,
+    }),
+  );
+  const items: ThreadListItem[] = sentItems ?? rows.map((r) => ({
     id: r.id,
     href: href({}, r.id),
     sender: r.sender,
@@ -70,14 +94,18 @@ export async function InboxScreen({ threadId, search: sp }: { threadId?: string;
     escalated: r.escalated,
   }));
 
-  const openId = threadId ?? items[0]?.id;
-  const thread = openId ? await getThread(db, openId, now) : null;
+  const picked = isSent && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sp.message ?? "") ? sp.message : undefined;
+  // On a phone: one mail or conversation has the screen to itself.
+  const isOpened = !!threadId || !!picked;
+  const openId = threadId ?? picked ?? items[0]?.id;
+  const mail = isSent && openId ? await MessageCard({ db, actor, messageId: openId }).catch((e: unknown) => (e instanceof NotFoundError ? notFound() : Promise.reject(e as Error))) : null;
+  const thread = openId && !isSent ? await getThread(db, openId, now) : null;
   const meta = thread?.channel === "instagram" || thread?.channel === "messenger";
   if (threadId && (!thread || (meta && !showMeta))) notFound();
   const [templates, person] = await Promise.all([thread && canWrite ? listReplyTemplates(db) : [], thread?.personId ? getPersonSidebar(db, thread.personId) : null]);
 
   const assigneeName = assignee === "me" ? p("me") : assignee === "unassigned" ? p("unassigned") : assignees.find((a) => a.userId === assignee)?.name;
-  const applied: AppliedFilter[] = [
+  const applied: AppliedFilter[] = isSent ? [] : [
     ...(assignee ? [{ key: "assignee", label: p("filter_assignee"), value: assigneeName, href: href({ assignee: undefined }) }] : []),
     ...(channel ? [{ key: "channel", label: p("filter_channel"), value: tr(`crm.enums.inbox_channel.${channel}`), href: href({ channel: undefined }) }] : []),
     ...(escalated ? [{ key: "escalated", label: p("filter_escalated"), href: href({ escalated: undefined }) }] : []),
@@ -108,15 +136,15 @@ export async function InboxScreen({ threadId, search: sp }: { threadId?: string;
     <div className="grid gap-4">
       {/* On a phone an opened conversation has the screen to itself. */}
       <ListToolbar
-        className={threadId ? "max-lg:hidden" : ""}
+        className={isOpened ? "max-lg:hidden" : ""}
         title={p("title")}
         labels={listToolbarLabels(tr)}
         search={{ placeholder: p("search_placeholder"), defaultValue: q, label: tr("crm.common.search") }}
         hidden={{ status: status === "open" ? undefined : status }}
-        chips={{ label: p("filter_status"), items: VIEWS.map((v) => ({ key: v, label: p(`view_${v}`), href: href({ status: v === "open" ? undefined : v }), active: status === v, ...(v === "all" ? {} : { count: counts[v as InboxThreadStatus] }) })) }}
+        chips={{ label: p("filter_status"), items: views.map((v) => ({ key: v, label: p(`view_${v}`), href: href({ status: v === "open" ? undefined : v }), active: status === v, ...(v === "received" || v === "sent" ? {} : { count: counts[v] }) })) }}
         applied={applied}
         clearAll={href({ assignee: undefined, channel: undefined, escalated: undefined })}
-        filters={{
+        {...(isSent ? {} : { filters: {
           count: applied.length,
           children: (
             <>
@@ -148,7 +176,7 @@ export async function InboxScreen({ threadId, search: sp }: { threadId?: string;
               </label>
             </>
           ),
-        }}
+        } })}
         actions={
           <>
             <MoreMenu label={tr("platform.table.more_actions")} items={[{ key: "knowledge", href: "/admin/inbox/knowledge" as Route, label: p("knowledge.title") }]} />
@@ -158,15 +186,30 @@ export async function InboxScreen({ threadId, search: sp }: { threadId?: string;
         }
       />
       <Surface flush className="grid lg:h-[calc(100dvh-10.5rem)] lg:min-h-[34rem] lg:grid-cols-[21rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
-        <div className={cn("min-h-0 overflow-y-auto overscroll-contain border-border [scrollbar-width:none] lg:border-r", threadId && "max-lg:hidden")}>
+        <div className={cn("min-h-0 overflow-y-auto overscroll-contain border-border [scrollbar-width:none] lg:border-r", isOpened && "max-lg:hidden")}>
           {items.length ? (
-            <ThreadList items={items} selectedId={openId} labels={{ list: p("list_label"), escalated: p("escalated"), open: p("view_open") }} />
+            <>
+              <ThreadList items={items} selectedId={openId} labels={{ list: p("list_label"), escalated: p("escalated"), open: p("view_open") }} />
+              {sent && (page > 1 || sent.hasMore) ? (
+                <nav aria-label={tr("platform.table.pagination")} className="flex justify-between gap-3 border-t border-border px-4 py-3 text-[0.8125rem] font-semibold">
+                  {page > 1 ? <Link href={href({ page: page > 2 ? String(page - 1) : undefined })}>← {tr("platform.table.previous")}</Link> : <span />}
+                  {sent.hasMore ? <Link href={href({ page: String(page + 1) })}>{tr("platform.table.next")} →</Link> : null}
+                </nav>
+              ) : null}
+            </>
           ) : (
             <p className="px-5 py-10 text-center text-[0.8125rem] text-muted-foreground">{q || applied.length || status !== "open" ? p("empty_filtered") : p("empty")}</p>
           )}
         </div>
-        <div className={cn("min-h-0 lg:grid", threadId ? "grid max-lg:h-[calc(100dvh-7rem)]" : "max-lg:hidden")}>
-          {thread ? (
+        <div className={cn("min-h-0 lg:grid", mail ? (picked ? "" : "max-lg:hidden") : threadId ? "grid max-lg:h-[calc(100dvh-7rem)]" : "max-lg:hidden")}>
+          {mail ? (
+            <div className="min-h-0 overflow-y-auto overscroll-contain p-4 [scrollbar-width:none] sm:p-6">
+              <Link href={href({ page: page > 1 ? String(page) : undefined })} aria-label={p("back")} className="mb-3 grid size-8 place-items-center rounded-lg hover:bg-muted lg:hidden">
+                <span aria-hidden="true">←</span>
+              </Link>
+              <div className="mx-auto max-w-3xl">{mail}</div>
+            </div>
+          ) : thread ? (
             <ThreadView
               key={thread.id}
               backHref={href({})}

@@ -109,7 +109,8 @@ export function Timeline({
 
   return (
     <section className="grid gap-3" aria-labelledby="timeline-heading" data-testid="timeline">
-      <h2 id="timeline-heading" className="text-lg font-semibold">
+      {/* The page names this tab already. */}
+      <h2 id="timeline-heading" className={personId ? "sr-only" : "text-lg font-semibold"}>
         {labels.title}
       </h2>
       <CategoryChips
@@ -126,7 +127,7 @@ export function Timeline({
         </p>
       ) : null}
       {rows.length ? (
-        <ol className="grid" aria-busy={busy}>
+        <ol className="grid overflow-hidden rounded-xl border border-border bg-card" aria-busy={busy}>
           {rows.map((row) => (
             <EventRow
               key={row.id}

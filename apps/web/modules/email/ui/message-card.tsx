@@ -75,7 +75,7 @@ export async function MessageCard({ db, actor, messageId }: { db: DbOrTx; actor:
         {detail.canResend && hasPermission(actor, "persons.write") ? <ResendMessageButton messageId={m.id} labels={labels} size="sm" /> : null}
         {scheduled && hasPermission(actor, "email.send") ? <CancelScheduledButton messageId={m.id} labels={labels} /> : null}
         {m.personId && canRead ? (
-          <Link href={`/admin/persons/${m.personId}`} className={buttonVariants({ size: "sm", variant: "outline" })}>
+          <Link href={`/admin/persons/${m.personId}?card`} className={buttonVariants({ size: "sm", variant: "outline" })}>
             {t("open_person")}
           </Link>
         ) : null}

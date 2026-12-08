@@ -465,7 +465,7 @@ export default async function Person360Page({ params, searchParams }: { params: 
             </Panel>
             <Panel title={ov("recent")} testId="panel-recent" flush action={{ href: tabHref("timeline"), label: ov("full_timeline") }}>
               {recent.ok ? (
-                <ActivityList rows={recent.value.map((r) => ({ id: r.id, occurredAt: r.occurredAt, time: r.timeLabel, category: r.categoryLabel, summary: r.summary }))} empty={ov("recent_empty")} />
+                <ActivityList rows={recent.value.map((r) => ({ id: r.id, occurredAt: r.occurredAt, time: r.timeLabel, category: r.categoryLabel, summary: r.summary, detail: r.detail, href: r.href }))} empty={ov("recent_empty")} />
               ) : (
                 <div className="px-5 py-3">
                   <NotAvailable label={na} />

@@ -462,6 +462,9 @@ export type ActivityRowView = {
   time: string;
   category: string;
   summary: string;
+  /** What it is about: the items, the session, the subject. */
+  detail: string | null;
+  href: string | null;
 };
 
 /** The last timeline items, as a quiet list. */
@@ -484,13 +487,22 @@ export function ActivityList({
       data-testid="recent-activity"
     >
       {rows.map((r) => (
-        <li key={r.id} className="grid grid-cols-[0.5rem_1fr] gap-x-3 py-1.5">
+        <li key={r.id} className={cn("relative -mx-2 grid grid-cols-[0.5rem_1fr] gap-x-3 rounded-md px-2 py-1.5", r.href && "transition-colors hover:bg-[var(--bo-row-hover)]")}>
           <span
             aria-hidden="true"
             className="mt-1.5 size-1.5 rounded-full bg-border"
           />
           <span className="grid min-w-0 leading-snug">
-            <span className="truncate">{r.summary}</span>
+            <span className="truncate">
+              {r.href ? (
+                <Link href={r.href as never} className="font-medium after:absolute after:inset-0 after:content-['']">
+                  {r.summary}
+                </Link>
+              ) : (
+                <span className="font-medium">{r.summary}</span>
+              )}
+              {r.detail ? <span className="text-muted-foreground"> · {r.detail}</span> : null}
+            </span>
             <span className="text-[0.6875rem] text-muted-foreground">
               <time dateTime={r.occurredAt}>{r.time}</time> · {r.category}
             </span>

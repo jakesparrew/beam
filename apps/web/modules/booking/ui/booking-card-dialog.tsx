@@ -1,8 +1,8 @@
 "use client";
 /**
  * The booking pop-up of the whole back-office (owner, December 2026), mounted once in the admin
- * layout: a plain click on any link to a booking, a day, a time of the weekly planning or an email
- * opens that card, with everything staff can do with it, on top of the page they are on. A card
+ * layout: a plain click on any link to a booking, a day, a time of the weekly planning, an email or
+ * a client's card (`/admin/persons/<id>?card`) opens that card, with everything staff can do with it, on top of the page they are on. A card
  * opened from another card has a way back. The links stay real links: a new tab, or a click before
  * this has loaded, opens the page.
  */
@@ -21,6 +21,7 @@ export type CardLoaders = {
   day: (input: { onDate: string | null }) => Promise<Loaded>;
   series: (input: { id?: string; weekday?: number | null }) => Promise<Loaded>;
   message: (input: { messageId: string }) => Promise<Loaded>;
+  person: (input: { personId: string }) => Promise<Loaded>;
 };
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const DAY_PAGE = "/admin/sessions/day/";
@@ -33,6 +34,7 @@ const CARDS: ReadonlyArray<[RegExp, (m: RegExpExecArray, load: CardLoaders) => P
   [new RegExp(`^/admin/sessions/templates/(${UUID})$`, "i"), (m, load) => load.series({ id: m[1]! })],
   [/^\/admin\/sessions\/templates\/new(?:\?day=([1-7]))?$/, (m, load) => load.series({ weekday: m[1] ? Number(m[1]) : null })],
   [new RegExp(`^/admin/email/messages/(${UUID})$`, "i"), (m, load) => load.message({ messageId: m[1]! })],
+  [new RegExp(`^/admin/persons/(${UUID})\\?card=?$`, "i"), (m, load) => load.person({ personId: m[1]! })],
 ];
 
 const cardOf = (path: string): ((load: CardLoaders) => Promise<Loaded>) | null => {

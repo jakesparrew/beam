@@ -5,12 +5,15 @@
  * another module's kind through `<module>.timeline.<kind>` when that catalogue declares one,
  * automation items through `crm.timeline.automation_item`, and any other kind as its raw kind
  * string. A sensitive note never carries a body here: its row shows the placeholder only.
+ * A purchase, booking, invoice, email or message also says what it is about and links to it
+ * (`loadFacts`; owner, December 2026).
  */
 import type { DbOrTx } from "@beam/db";
 import { companies, companyContacts, persons, segments, tasks } from "@beam/db/schema";
 import { formatCustomerNumber, type TimelineCategory, type TimelineItem, type TimelinePage } from "@beam/core/crm";
-import { formatDateTime, t, type Locale } from "@beam/core/i18n";
-import { eq, inArray } from "@/lib/ctx";
+import { formatDateTime, formatMoney, t, type Locale, type LocalizedText } from "@beam/core/i18n";
+import { eq, inArray, sql } from "@/lib/ctx";
+import { rowsOf } from "@/lib/sensitive";
 import type { TimelineRowView } from "../ui/timeline/event-row";
 import { AUTOMATION_ITEM_PREFIX, listTimeline } from "./api";
 
@@ -28,6 +31,7 @@ type Lookups = {
   contacts: Map<string, string>;
 };
 
+const textOf = (v: LocalizedText, locale: Locale): string => v[locale] ?? Object.values(v).find(Boolean) ?? "";
 const str = (v: unknown): string | null => (typeof v === "string" && v.length ? v : null);
 
 async function loadLookups(tx: DbOrTx, items: readonly TimelineItem[]): Promise<Lookups> {
@@ -122,7 +126,7 @@ function summaryOf(item: TimelineItem, locale: Locale, l: Lookups): { summary: s
     const outcomeKey = `crm.timeline.automation_outcomes.${str(d.outcome) ?? ""}`;
     const outcome = t.has(locale, outcomeKey) ? t(locale, outcomeKey) : (str(d.outcome) ?? "");
     const summary = t(locale, "crm.timeline.automation_item", { automation: str(d.automation_name) ?? str(d.automation_slug) ?? "—", outcome });
-    return { summary, detail: str(d.step_key), isUnknown: false };
+    return { summary, detail: null, isUnknown: false };
   }
   const [module, ...rest] = item.kind.split(".");
   const crmKey = `crm.timeline.${item.kind.replace(".", "_")}`;
@@ -147,12 +151,74 @@ function summaryOf(item: TimelineItem, locale: Locale, l: Lookups): { summary: s
   return { summary: item.kind, detail: null, isUnknown: true };
 }
 
+type Fact = { detail: string | null; href: string | null };
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const PURCHASE = /^(order|payment|refund|checkout)\./;
+
+/** What a row is about (the items and the amount, the session, the subject) and where it opens. */
+async function loadFacts(tx: DbOrTx, items: readonly TimelineItem[], locale: Locale): Promise<(item: TimelineItem) => Fact> {
+  const uuid = (v: unknown) => (typeof v === "string" && UUID.test(v) ? v : null);
+  const list = (ids: readonly string[], cast: "uuid" | "bigint") => sql.join(ids.map((id) => (cast === "uuid" ? sql`${id}::uuid` : sql`${id}::bigint`)), sql`, `);
+  const orderIds = [...new Set(items.filter((i) => PURCHASE.test(i.kind)).map((i) => uuid(i.data.order_id)).filter((v): v is string => !!v))];
+  const mailEvents = items.filter((i) => i.kind.startsWith("email.")).map((i) => i.id);
+  const [lines, mails] = await Promise.all([
+    orderIds.length
+      ? tx.execute(sql`select l.order_id::text as order_id, l.description, l.quantity, o.total_cents from order_lines l join orders o on o.id = l.order_id where l.order_id in (${list(orderIds, "uuid")}) order by l.order_id, l.line_no`)
+      : null,
+    mailEvents.length
+      ? tx.execute(sql`select a.id::text as event_id, m.id::text as message_id, m.subject from activity_events a join email_messages m on m.id::text = a.ref_id where a.id in (${list(mailEvents, "bigint")})`)
+      : null,
+  ]);
+  const orders = new Map<string, { names: string[]; totalCents: number }>();
+  for (const r of lines ? rowsOf<{ order_id: string; description: LocalizedText; quantity: number; total_cents: number | string }>(lines) : []) {
+    const order = orders.get(r.order_id) ?? { names: [], totalCents: Number(r.total_cents) };
+    order.names.push(`${Number(r.quantity) > 1 ? `${r.quantity} × ` : ""}${textOf(r.description, locale)}`);
+    orders.set(r.order_id, order);
+  }
+  const subjects = new Map((mails ? rowsOf<{ event_id: string; message_id: string; subject: string | null }>(mails) : []).map((r) => [r.event_id, r]));
+
+  return ({ id, kind, data: d }) => {
+    const join = (...parts: (string | null)[]) => parts.filter(Boolean).join(" · ") || null;
+    const cents = typeof d.total_cents === "number" ? formatMoney(d.total_cents, locale) : null;
+    const label = (key: string) => (t.has(locale, key) ? t(locale, key) : null);
+    if (PURCHASE.test(kind)) {
+      const orderId = uuid(d.order_id);
+      const order = orderId ? orders.get(orderId) : undefined;
+      return order ? { detail: join(order.names.join(", "), formatMoney(order.totalCents, locale)), href: `/admin/orders/${orderId}` } : { detail: cents, href: null };
+    }
+    if (kind.startsWith("invoice.") || kind.startsWith("credit_note.")) {
+      const invoiceId = uuid(d.invoice_id) ?? uuid(d.credit_note_id);
+      return { detail: join(str(d.number), cents), href: invoiceId ? `/admin/finance/invoices/${invoiceId}` : null };
+    }
+    if (kind.startsWith("booking.")) {
+      const bookingId = uuid(d.booking_id);
+      const startsAt = str(d.starts_at);
+      return { detail: join(label(`booking.kind.${str(d.session_kind) ?? ""}`), startsAt ? formatDateTime(new Date(startsAt), locale, "short") : null), href: bookingId ? `/admin/bookings/${bookingId}` : null };
+    }
+    if (kind.startsWith("email.")) {
+      const mail = subjects.get(id);
+      return mail ? { detail: mail.subject, href: `/admin/email/messages/${mail.message_id}` } : { detail: null, href: null };
+    }
+    if (kind.startsWith("inbox.")) {
+      const threadId = uuid(d.thread_id);
+      return { detail: null, href: threadId ? `/admin/inbox/${threadId}` : null };
+    }
+    if (kind.startsWith("credits.") && typeof d.units === "number") {
+      const unit = label(`credits.enum.kind.${str(d.credit_kind) ?? ""}`);
+      return { detail: d.credit_kind === "euro" ? formatMoney(d.units, locale) : unit ? `${d.units} × ${unit.toLowerCase()}` : null, href: null };
+    }
+    if (kind.startsWith("webinar.") && d.title && typeof d.title === "object") return { detail: textOf(d.title as LocalizedText, locale), href: null };
+    return { detail: null, href: null };
+  };
+}
+
 /** Display rows for a timeline page (rule 3.37). */
 export async function toTimelineRows(tx: DbOrTx, items: readonly TimelineItem[], locale: Locale): Promise<TimelineRowView[]> {
-  const lookups = await loadLookups(tx, items);
+  const [lookups, factOf] = await Promise.all([loadLookups(tx, items), loadFacts(tx, items, locale)]);
   return items.map((item) => {
     const mode = (item.data as { mode?: unknown }).mode;
     const s = item.isSensitive ? { summary: t(locale, "crm.timeline.sensitive_note"), detail: null, isUnknown: false } : summaryOf(item, locale, lookups);
+    const fact = item.isSensitive ? null : factOf(item);
     const catKey = `crm.timeline.categories.${item.category}`;
     return {
       id: item.id,
@@ -162,7 +228,8 @@ export async function toTimelineRows(tx: DbOrTx, items: readonly TimelineItem[],
       category: item.category,
       categoryLabel: t.has(locale, catKey) ? t(locale, catKey) : item.category,
       summary: s.summary,
-      detail: s.detail,
+      detail: s.detail ?? fact?.detail ?? null,
+      href: fact?.href ?? null,
       modeLabel: typeof mode === "string" ? enumLabel(locale, "activity_mode", mode) : null,
       isSensitive: item.isSensitive,
       isUnknown: s.isUnknown,

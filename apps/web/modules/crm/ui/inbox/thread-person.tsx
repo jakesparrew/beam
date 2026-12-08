@@ -34,7 +34,8 @@ export function ThreadPerson({ threadId, person, canWrite, canBook, labels }: { 
               {labels.book}
             </Link>
           ) : null}
-          <Link href={`/admin/persons/${person.id}`} className={small}>
+          {/* The small client card, on top of the conversation. */}
+          <Link href={`/admin/persons/${person.id}?card`} className={small}>
             {labels.open}
           </Link>
         </span>

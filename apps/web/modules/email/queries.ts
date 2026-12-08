@@ -173,6 +173,8 @@ export const ListMessagesInput = z.object({
   kind: z.enum(MESSAGE_KINDS).optional(),
   q: z.string().trim().max(200).optional(),
   personId: z.uuid().optional(),
+  /** Leave newsletters out: the inbox shows the mails to one client. */
+  withoutCampaigns: z.boolean().optional(),
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
@@ -184,6 +186,8 @@ export type MessageListRow = {
   createdAt: Date;
   sentAt: Date | null;
   personId: string | null;
+  /** Only for staff who see addresses (`unmasked`). */
+  personName: string | null;
   email: string | null;
   subject: string | null;
   templateSlug: string | null;
@@ -198,7 +202,7 @@ const likePrefix = (q: string) => `${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
 
 /**
  * The message log of `/admin/email/messages`, newest first, 50 per page. `q` matches the
- * subject, a template slug or campaign name, and an address prefix only for staff who see addresses (`unmasked`);
+ * subject, a template slug or campaign name, and an address prefix or a name only for staff who see addresses (`unmasked`);
  * `personId` narrows to one person (the person history's "all messages" link).
  */
 export async function listMessages(
@@ -215,11 +219,12 @@ export async function listMessages(
       args.status ? sql`m.status = ${args.status}` : undefined,
       args.kind ? sql`m.kind = ${args.kind}` : undefined,
       args.personId ? sql`m.person_id = ${args.personId}::uuid` : undefined,
+      args.withoutCampaigns ? sql`m.kind <> 'campaign'` : undefined,
       args.from ? sql`m.created_at >= ${args.from.toISOString()}::timestamptz` : undefined,
       args.to ? sql`m.created_at < ${args.to.toISOString()}::timestamptz` : undefined,
       q
         ? opts.unmasked
-          ? sql`(lower(m.to_email) like ${likePrefix(q)} or t.slug like ${likePrefix(q)} or c.name ilike ${inside} or m.subject ilike ${inside})`
+          ? sql`(lower(m.to_email) like ${likePrefix(q)} or concat_ws(' ', p.first_name, p.last_name) ilike ${inside} or t.slug like ${likePrefix(q)} or c.name ilike ${inside} or m.subject ilike ${inside})`
           : sql`(t.slug like ${likePrefix(q)} or c.name ilike ${inside} or m.subject ilike ${inside})`
         : undefined,
     ].filter((x): x is NonNullable<typeof x> => !!x),
@@ -228,8 +233,9 @@ export async function listMessages(
   const rows = rowsOf<Record<string, unknown>>(
     await db.execute(sql`
       select m.id, m.created_at, m.sent_at, m.person_id, m.to_email, m.subject, m.kind::text as kind, m.status::text as status, m.error,
-        m.campaign_id, c.name as campaign_name, coalesce(t.slug, j.payload->>'template') as template_slug
+        m.campaign_id, c.name as campaign_name, coalesce(t.slug, j.payload->>'template') as template_slug, nullif(trim(concat_ws(' ', p.first_name, p.last_name)), '') as person_name
       from email_messages m
+      left join persons p on p.id = m.person_id
       left join email_template_versions v on v.id = m.template_version_id
       left join email_templates t on t.id = v.template_id
       left join campaigns c on c.id = m.campaign_id
@@ -243,6 +249,7 @@ export async function listMessages(
     createdAt: new Date(r.created_at as string),
     sentAt: r.sent_at ? new Date(r.sent_at as string) : null,
     personId: (r.person_id as string | null) ?? null,
+    personName: opts.unmasked ? ((r.person_name as string | null) ?? null) : null,
     email: opts.unmasked ? ((r.to_email as string | null) ?? null) : maskEmail((r.to_email as string | null) ?? null),
     subject: (r.subject as string | null) ?? null,
     templateSlug: (r.template_slug as string | null) ?? null,

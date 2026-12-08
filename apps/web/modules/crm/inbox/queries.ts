@@ -16,6 +16,8 @@ export type ThreadFilter = {
   userId?: string;
   channel?: InboxChannel | "all";
   escalatedOnly?: boolean;
+  /** Only conversations with a message from the client. */
+  receivedOnly?: boolean;
   /** Hide Instagram and Messenger threads (flag `ff_crm_inbox_meta` off). */
   hideMeta?: boolean;
   /** Words in the sender, the subject or a message. */
@@ -54,6 +56,7 @@ export async function listThreads(db: DbOrTx, filter: ThreadFilter = {}): Promis
       or concat_ws(' ', ${persons.firstName}, ${persons.lastName}) ilike ${like}
       or exists (select 1 from inbox_messages s where s.thread_id = inbox_threads.id and s.body ilike ${like}))`);
   }
+  if (filter.receivedOnly) where.push(isNotNull(inboxThreads.lastInboundAt));
   if (filter.escalatedOnly) where.push(isNotNull(inboxThreads.escalatedAt));
   if (filter.assignee === "unassigned") where.push(isNull(inboxThreads.assigneeUserId));
   else if (filter.assignee === "me" && filter.userId) where.push(eq(inboxThreads.assigneeUserId, filter.userId));

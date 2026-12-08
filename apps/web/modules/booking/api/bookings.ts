@@ -62,11 +62,12 @@ export async function getAvailability(
   return { ...a, sessionId: session.id, kind: session.kind, productId: session.productId, capacity: row.capacity, held: row.held, booked: row.booked, waiting: row.waiting };
 }
 
-/** Site `availability_preview` block: published day or night sessions in `[from, to)`. */
+/** Site calendars: published day or night sessions in `[from, to)`; without `to`, up to the booking horizon (R7). */
 export async function getAvailabilityPreview(
   db: DbOrTx,
-  input: { kind: "day" | "night"; from: Date; to: Date },
+  input: { kind: "day" | "night"; from: Date; to?: Date },
 ): Promise<Array<{ sessionId: string; startsAt: Date; band: AvailabilityBand }>> {
+  const to = input.to ?? new Date(Date.now() + (await getSetting(db, "booking_rules")).booking_horizon_days * 86_400_000);
   const rows = await db
     .select({ sessionId: vSessionAvailability.sessionId, startsAt: vSessionAvailability.startsAt, status: vSessionAvailability.status, general: vSessionAvailability.availableGeneral })
     .from(vSessionAvailability)
@@ -78,7 +79,7 @@ export async function getAvailabilityPreview(
         lte(sessions.publishedAt, sql`now()`),
         isNull(sessions.webinarId),
         gte(sessions.startsAt, input.from),
-        sql`${sessions.startsAt} < ${input.to}`,
+        sql`${sessions.startsAt} < ${to}`,
       ),
     )
     .orderBy(asc(sessions.startsAt));

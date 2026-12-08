@@ -20,7 +20,7 @@ const uuid = z.string().uuid();
 const isBlob = (v: unknown): v is Blob => typeof Blob !== "undefined" && v instanceof Blob;
 const XML_MIMES = ["application/xml", "text/xml", "application/rss+xml", ""];
 
-/** `https://www.beam.be/anything` -> `https://www.beam.be`; anything but an https URL is refused. */
+/** `https://beam.be/anything` -> `https://beam.be`; anything but an https URL is refused. */
 const SiteOrigin = z
   .string()
   .trim()

@@ -152,8 +152,8 @@ with a small, shaped result. Every call is stored with its input and output.
 | `booking_link` | Guide, Coach | a link into the booking flow with the session preselected; the widget renders it as a button |
 | `offer_contact_form` | Guide | tells the widget to show the contact card (section 5); the model does not collect details itself |
 | `handoff` | Guide, Coach | opens an inbox thread for staff and tells the visitor a person will answer |
-| `my_bookings` | Coach | the customer's upcoming and recent visits |
-| `my_balance` | Coach | credits, membership and expiry |
+| `my_bookings` | Coach, Guide when signed in | the customer's upcoming and recent visits |
+| `my_balance` | Coach, Guide when signed in | credits, membership and expiry |
 | `my_checkins` | Coach | check-in trend and the effect of visits; only with the consent of section 7 |
 
 The agent cannot book, cancel, charge or change anything. It hands over a link and the existing

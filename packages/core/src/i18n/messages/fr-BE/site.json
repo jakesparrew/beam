@@ -551,7 +551,12 @@
         "kindNight": "De nuit",
         "prevWeek": "Semaine précédente",
         "nextWeek": "Semaine suivante",
-        "closed": "Fermé"
+        "closed": "Fermé",
+        "view": "Affichage",
+        "viewWeek": "Semaine",
+        "viewMonth": "Mois",
+        "prevMonth": "Mois précédent",
+        "nextMonth": "Mois suivant"
       },
       "contact": {
         "address": "Adresse",
@@ -619,7 +624,8 @@
         "validityMonths": "{months, plural, one {Valable # mois} other {Valable # mois}}",
         "sessions": "{count, plural, one {# séance} other {# séances}}",
         "validity": "{days, plural, one {Valable # jour} other {Valable # jours}}",
-        "vatIncluded": "TVA comprise"
+        "vatIncluded": "TVA comprise",
+        "book": "Réserver"
       },
       "video": {
         "consentNote": "La vidéo se charge depuis YouTube lorsque vous appuyez sur lecture.",
@@ -927,9 +933,10 @@
         "experience": "Expérience",
         "moment": "Moment",
         "details": "Vos coordonnées",
-        "pay": "Paiement"
+        "pay": "Paiement",
+        "choice": "Votre choix"
       },
-      "stepOf": "Étape {n} sur 4",
+      "stepOf": "Étape {n} sur {total}",
       "metaTitle": "Réservez votre séance",
       "s1": {
         "title": "Comment souhaitez-vous vivre BEAM ?",
@@ -965,7 +972,9 @@
         "intro": "Choisissez un ou plusieurs moments, puis continuez.",
         "change": "Autre formule",
         "continue": "{count, plural, one {Continuer avec # séance} other {Continuer avec # séances}}",
-        "clear": "Effacer"
+        "clear": "Effacer",
+        "introPackage": "Choisissez votre premier moment, ou plusieurs à la fois. Vous réserverez le reste de votre forfait plus tard.",
+        "limit": "{count, plural, one {Vous pouvez choisir # moment ici.} other {Vous pouvez choisir jusqu'à # moments ici.}}"
       },
       "tips": {
         "title": "Bon à savoir",
@@ -1056,8 +1065,8 @@
         "payCredit": "Avec mon forfait",
         "payCreditHint": "{count, plural, one {Encore # séance} other {Encore # séances}}",
         "payPackage": "Acheter {name} pour {price}",
-        "payPackageSaving": "{per} la séance au lieu de {single} : vous économisez {pct} %. Cette réservation utilise une séance, le reste reste sur votre compte.",
-        "payPackageHint": "{per} la séance. Cette réservation utilise une séance, le reste reste sur votre compte.",
+        "payPackageSaving": "{per} la séance au lieu de {single} : vous économisez {pct} %. Cette réservation utilise {count, plural, one {une séance} other {# séances}}, le reste reste sur votre compte.",
+        "payPackageHint": "{per} la séance. Cette réservation utilise {count, plural, one {une séance} other {# séances}}, le reste reste sur votre compte.",
         "kidsTitle": "Vous venez avec des enfants ?",
         "kidsBody": "Les enfants viennent avec vous et occupent une place. Gratuit avant 12 ans, {youth} de 12 à 17 ans.",
         "kidFirstName": "Prénom de l'enfant {n}",
@@ -1100,12 +1109,16 @@
         "per": "{per} la séance",
         "save": "{pct} % de moins que {single}",
         "buyNamed": "Acheter {name} pour {price}",
-        "inFlow": "Vous pouvez aussi acheter un forfait en réservant un créneau : cette réservation utilise alors une de ses séances.",
+        "inFlow": "Vous choisissez tout de suite votre premier moment. Les autres séances restent sur votre compte.",
         "upTo": "Économisez jusqu'à {pct} %",
         "option": "{name} · {price}",
         "optionSave": "{name} · {price} (−{pct} %)",
         "choose": "Choisissez un forfait",
-        "buy": "Acheter ce forfait"
+        "buy": "Choisir ce forfait",
+        "chosen": "Votre forfait",
+        "change": "Autre forfait",
+        "later": "Pas encore de moment : acheter seulement le forfait",
+        "without": "Réserver plutôt une séance individuelle"
       }
     }
   }

@@ -4,7 +4,7 @@ import type { DbHandle } from "@beam/db";
 import { pageRoutes, pages, pageVersions, settings } from "@beam/db/schema";
 import { DEFAULT_SITE_SETTINGS } from "@beam/core/site";
 import { eq } from "@/lib/ctx";
-import { absoluteUrl, bookSessionPath, canonicalOrigin, checkoutPath, getEventPageUrl, getPageUrl, giftPath, portalUrl, stableEventPath } from "./urls";
+import { absoluteUrl, bookSessionPath, canonicalOrigin, buyPath, checkoutPath, getEventPageUrl, getPageUrl, giftPath, portalUrl, stableEventPath } from "./urls";
 
 let handle: DbHandle;
 let pageId: string;
@@ -28,9 +28,9 @@ afterAll(async () => {
 });
 
 describe("absolute URLs from canonical_origin", () => {
-  it("defaults to https://www.beam.be and follows settings.site", async () => {
-    expect(await canonicalOrigin(handle.db)).toBe("https://www.beam.be");
-    expect(await getPageUrl(handle.db, { pageId }, "nl-BE")).toBe("https://www.beam.be/nl/prijzen");
+  it("defaults to https://beam.be and follows settings.site", async () => {
+    expect(await canonicalOrigin(handle.db)).toBe("https://beam.be");
+    expect(await getPageUrl(handle.db, { pageId }, "nl-BE")).toBe("https://beam.be/nl/prijzen");
     await handle.db.insert(settings).values({ key: "site", value: { ...DEFAULT_SITE_SETTINGS, canonical_origin: "https://staging.example.com/" } });
     expect(await canonicalOrigin(handle.db)).toBe("https://staging.example.com");
     expect(await getPageUrl(handle.db, { slug: "pricing" }, "fr-BE")).toBe("https://staging.example.com/fr/tarifs");
@@ -64,6 +64,15 @@ describe("portal and commerce routes", () => {
   it("links buying to the guest checkout with sku and the page path, and gifts to /gift", () => {
     expect(checkoutPath("nl-BE", "PKG-5DAY", "/nl/prijzen")).toBe("/nl/checkout?sku=PKG-5DAY&from=%2Fnl%2Fprijzen");
     expect(giftPath("en")).toBe("/en/gift");
+  });
+
+  it("books single sessions, starts day and night packages in the booking flow and sells the rest in the checkout", () => {
+    const to = (kind: string, creditKind: string | null) => buyPath("nl-BE", { sku: "A B", kind, creditKind }, "/nl/sessies");
+    expect(to("session", null)).toBe("/nl/book?kind=day");
+    expect(to("night", null)).toBe("/nl/book?kind=night");
+    expect(to("package", "day")).toBe("/nl/book?kind=day&package=A%20B");
+    expect(to("package", "night")).toBe("/nl/book?kind=night&package=A%20B");
+    for (const [kind, credit] of [["package", "euro"], ["membership", "day"], ["voucher", null], ["item", null]] as const) expect(to(kind, credit)).toBe("/nl/checkout?sku=A+B&from=%2Fnl%2Fsessies");
   });
 });
 

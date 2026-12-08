@@ -45,7 +45,7 @@ export async function runEval(ctx: JobCtx, input: { run_key: string; model: stri
         system,
         context,
         history: [{ role: "user", content: c.question }],
-        toolCtx: { db: tx, locale, role, personId: null, contactKnown: false, checkins: "no_consent", now: ctx.now, effects: { contactOffered: false, handoff: null, unanswered: [], bookingLinks: 0, shownLinks: [] } },
+        toolCtx: { db: tx, locale, role, personId: null, customerId: null, contactKnown: false, checkins: "no_consent", now: ctx.now, effects: { contactOffered: false, handoff: null, unanswered: [], bookingLinks: 0, shownLinks: [] } },
         emit: () => {},
       });
       const cards = r.cards.map((card) => (card.type === "sessions" ? `[sessions: ${card.sessions.length}]` : card.type === "link" ? `[button: ${card.label}]` : `[${card.type} form]`));

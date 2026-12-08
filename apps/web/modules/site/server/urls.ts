@@ -9,7 +9,7 @@ import type { Locale } from "@beam/core/i18n";
 import { localePath, parseSiteSettings, portalPath, prefixFromLocale, type PortalRoute } from "@beam/core/site";
 import { and, eq } from "@/lib/ctx";
 
-/** `settings.site.canonical_origin` without trailing slash (default `https://www.beam.be`). */
+/** `settings.site.canonical_origin` without trailing slash (default `https://beam.be`). */
 export async function canonicalOrigin(db: DbOrTx): Promise<string> {
   const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "site"));
   return parseSiteSettings(row?.value).canonical_origin.replace(/\/+$/, "");
@@ -53,6 +53,19 @@ export function bookSessionPath(locale: Locale, sessionId: string): string {
 export function checkoutPath(locale: Locale, sku: string, fromPath: string): string {
   const query = new URLSearchParams({ sku, from: fromPath }).toString();
   return `/${prefixFromLocale(locale)}/checkout?${query}`;
+}
+
+/**
+ * Where a price card leads (owner, December 2026: buying and booking are one flow). A single session
+ * is booked, never bought loose, so it opens the moment step of its kind; a day or night package opens
+ * the same step with that package chosen; everything else goes to the guest checkout.
+ */
+export function buyPath(locale: Locale, product: { sku: string; kind: string; creditKind: string | null }, fromPath: string): string {
+  const book = (kind: "day" | "night", query = "") => `/${prefixFromLocale(locale)}/book?kind=${kind}${query}`;
+  if (product.kind === "session") return book("day");
+  if (product.kind === "night") return book("night");
+  if (product.kind === "package" && (product.creditKind === "day" || product.creditKind === "night")) return book(product.creditKind, `&package=${encodeURIComponent(product.sku)}`);
+  return checkoutPath(locale, product.sku, fromPath);
 }
 
 /** Site-relative gift voucher page (commerce). */

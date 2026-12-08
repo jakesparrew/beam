@@ -24,7 +24,7 @@ Stack, Google Search Console). Every step in the back-office needs `site.publish
    type). The import refuses a file over 10 MB (rule 65); split further by date range if a file is
    still too large.
 2. On `staging`, open **Website, More, WordPress import** (`/admin/site/imports`). Upload each file with
-   the old site address `https://www.beam.be` and the default language `Nederlands`. Upload the
+   the old site address `https://beam.be` and the default language `Nederlands`. Upload the
    **media file first**: pages then find their images in the media library.
 3. Wait for the status **Ready to map** (the screen refreshes itself). If the status is **Failed**
    with "The file could not be read (line n)", fix the export (usually a plugin that writes invalid
@@ -36,7 +36,7 @@ Stack, Google Search Console). Every step in the back-office needs `site.publish
    - Items without a language get the default language; set **Language** where that is wrong.
    - Old pages that should not come back (old promotions, test pages) get **Redirect only** with the
      new page they should lead to.
-5. **Apply import**. Media are fetched first (only from `https://www.beam.be` and the CDN host the
+5. **Apply import**. Media are fetched first (only from `https://beam.be` and the CDN host the
    file lists for `/wp-content/uploads/`), then every page and post becomes a **draft** with
    redirects from its old addresses, `/?page_id=` and `/?p=` links, attachment URLs, and `/feed`
    to `/nl/feed.xml`.
@@ -87,21 +87,23 @@ the rollback values.
 
 ### 3.3 Vercel domains and the DNS switch (week 8)
 
-1. In Vercel, **Project, Settings, Domains**: add `www.beam.be` as the **primary** domain and
-   `beam.be` with **redirect to `https://www.beam.be`** (308). Vercel shows the DNS records it needs.
+1. In Vercel, **Project, Settings, Domains**: add `beam.be` as the **primary** domain and
+   `www.beam.be` with **redirect to `https://beam.be`** (308), as the old site does. Vercel suggests
+   the other way round: do not accept that, or every address Google knows changes. Set `APP_URL` to
+   `https://beam.be` and check that **Main address** in `/admin/settings/site` says the same. Vercel shows the DNS records it needs.
 2. At the DNS provider: point the `www` CNAME to `cname.vercel-dns.com` and the apex A record of
    `beam.be` to `76.76.21.21` (use the values Vercel shows if they differ).
 3. Wait until Vercel shows both domains as valid and the certificate is issued (usually minutes with
    TTL 300).
-4. Check from a phone on mobile data and from a desktop: `https://beam.be` redirects to
-   `https://www.beam.be`, which shows the new site; the spot checks of 3.2 pass on `www.beam.be`.
+4. Check from a phone on mobile data and from a desktop: `https://www.beam.be` redirects to
+   `https://beam.be`, which shows the new site; the spot checks of 3.2 pass on `beam.be`.
 5. In **Google Search Console**: verify the domain property if needed, submit
-   `https://www.beam.be/sitemap.xml`, and request indexing of the home page in each language.
+   `https://beam.be/sitemap.xml`, and request indexing of the home page in each language.
 6. Raise the TTL back to 3600 s after 48 hours without rollback.
 
 ## 4. Monitoring
 
-- **Better Stack** HTTP monitor (site spec section 6): `GET https://www.beam.be/nl` every 60 s,
+- **Better Stack** HTTP monitor (site spec section 6): `GET https://beam.be/nl` every 60 s,
   expects status 200 and the keyword from `settings.company.trade_name`, alert after 2 failures to
   `#beam-alerts`, severity Critical (the public site is the booking entry). It counts towards the
   99.5 % monthly uptime target of the monthly report.

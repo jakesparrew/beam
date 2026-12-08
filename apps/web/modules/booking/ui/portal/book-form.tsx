@@ -65,7 +65,7 @@ export type BookFormProps = {
 const LEGEND = "font-display mb-1 text-xl";
 /** A choice as a card: the checked one gets the navy ring. */
 const OPTION =
-  "flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border-2 border-border bg-card p-4 transition hover:border-[#212842]/40 has-[:checked]:border-[#212842] has-[:checked]:bg-[#fffaef]";
+  "flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border-2 border-border bg-card p-4 transition hover:border-[#212842]/40 has-[input:checked]:border-[#212842] has-[input:checked]:bg-[#fffaef]";
 
 export function BookForm(p: BookFormProps) {
   const errId = "book-form-error";

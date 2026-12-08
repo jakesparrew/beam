@@ -19,6 +19,7 @@
  */
 import type { DbOrTx } from "@beam/db";
 import { featureFlags, persons, settings, users, type RoleKey } from "@beam/db/schema";
+import { BEAM_COMPANY } from "@beam/db/seed/site-facts";
 import type { Locale } from "@beam/core/i18n";
 import { generateRecoveryCodes, hashRecoveryCode } from "@beam/core/platform";
 import { eq, sql } from "@/lib/ctx";
@@ -64,16 +65,8 @@ export function demoPersons(): { email: string; firstName: string; lastName: str
 
 export const DEMO_CUSTOMER_USERS = 5;
 
-export const DEMO_COMPANY = {
-  legal_name: "Vibrant Lifestyle Collective BV",
-  trade_name: "BEAM",
-  vat_number: "BE0123456749",
-  enterprise_number: "0123.456.749",
-  address: { street: "Voorbeeldstraat 1", postal_code: "9000", city: "Gent", country: "BE" as const },
-  support_email: "hello@demo.beam.be",
-  phone: "+32 9 000 00 00",
-  website: "https://www.beam.be",
-};
+/** BEAM's own details (beam.be/contact and its legal pages), so the demo shows what goes live. */
+export const DEMO_COMPANY = BEAM_COMPANY;
 
 async function guard(db: DbOrTx, env: Readonly<Record<string, string | undefined>>): Promise<{ password: string; totp: string } | null> {
   if (env.APP_ENV === "production") throw new Error("platform demo seed refuses APP_ENV=production (PL-79)");

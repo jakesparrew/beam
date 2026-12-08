@@ -1,7 +1,8 @@
 /**
  * In-house renderer of `RichDoc` (rule 19): paragraphs, headings 2-4, lists, blockquote, bold,
  * italic, links and hard breaks become React elements; no HTML string is ever injected. External
- * links stay in the same tab with `rel="noopener"` (rule 20).
+ * links stay in the same tab with `rel="noopener"` (rule 20). A list of "**Label**: part · part"
+ * lines (opening hours, price lists) shows as rows with the label and its parts, not as running text.
  */
 import { Fragment, type ReactNode } from "react";
 import { externalLinkRel, isSafeHref, type RichBlockNode, type RichDoc, type RichInline, type RichListItem } from "@beam/core/site";
@@ -29,6 +30,46 @@ function listItem(item: RichListItem, key: number): ReactNode {
   return <li key={key}>{item.content.map((c, i) => block(c, i))}</li>;
 }
 
+type FactRow = { label: string; parts: RichInline[][] };
+
+/** The rows of a list whose lines all read "**Label**: part · part"; null for any other list. */
+export function factRows(items: readonly RichListItem[]): FactRow[] | null {
+  const rows = items.map((item): FactRow | null => {
+    const p = item.content.length === 1 && item.content[0]!.type === "paragraph" ? item.content[0]!.content : undefined;
+    const [label, next, ...rest] = p ?? [];
+    if (label?.type !== "text" || !label.marks?.some((m) => m.type === "bold") || next?.type !== "text" || !/^\s*:/.test(next.text)) return null;
+    const parts: RichInline[][] = [[]];
+    for (const n of [{ ...next, text: next.text.replace(/^\s*:\s*/, "") }, ...rest]) {
+      if (n.type !== "text") return null;
+      n.text.split(" · ").forEach((text, i) => {
+        if (i) parts.push([]);
+        if (text) parts.at(-1)!.push({ ...n, text });
+      });
+    }
+    return { label: label.text, parts: parts.filter((x) => x.length) };
+  });
+  return rows.length > 1 && rows.every((r) => r !== null) && rows.some((r) => r.parts.length > 1) ? rows : null;
+}
+
+function facts(rows: FactRow[], key: number): ReactNode {
+  return (
+    <dl key={key} className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card">
+      {rows.map((r, i) => (
+        <div key={i} className="grid gap-2 px-5 py-4 sm:grid-cols-[minmax(7rem,1fr)_2fr] sm:items-center sm:gap-6">
+          <dt className="text-base leading-snug font-semibold">{r.label}</dt>
+          <dd className="flex flex-wrap gap-2 text-sm leading-snug">
+            {r.parts.map((part, n) => (
+              <span key={n} className="rounded-full bg-[#f4ead3] px-3 py-1.5 text-[#212842] tabular-nums">
+                {inline(part)}
+              </span>
+            ))}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function block(node: RichBlockNode, key: number): ReactNode {
   switch (node.type) {
     case "paragraph":
@@ -39,12 +80,15 @@ function block(node: RichBlockNode, key: number): ReactNode {
       if (node.attrs.level === 3) return <h3 key={key}>{content}</h3>;
       return <h4 key={key}>{content}</h4>;
     }
-    case "bulletList":
+    case "bulletList": {
+      const rows = factRows(node.content);
+      if (rows) return facts(rows, key);
       return (
         <ul key={key} className="list-disc pl-6">
           {node.content.map(listItem)}
         </ul>
       );
+    }
     case "orderedList":
       return (
         <ol key={key} className="list-decimal pl-6" start={node.attrs?.start}>

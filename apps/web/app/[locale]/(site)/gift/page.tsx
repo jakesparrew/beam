@@ -89,7 +89,7 @@ export default async function GiftPage({ params, searchParams }: { params: Promi
     </div>
   );
   const describedBy = (id: string, hint: boolean) => [hint ? `${id}-hint` : null, fieldError(id) ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
-  const inputClass = "h-11 rounded-md border px-3";
+  const inputClass = "h-12 w-full rounded-xl border border-input bg-card px-4 text-base";
   const custom = vouchers.find((v) => v.isCustomAmount);
 
   return (
@@ -130,7 +130,7 @@ export default async function GiftPage({ params, searchParams }: { params: Promi
             <input id="recipientEmail" name="recipientEmail" type="email" maxLength={254} className={inputClass} aria-describedby={describedBy("recipientEmail", true)} />,
             tr("commerce.gift.recipient_hint"),
           )}
-          {field("message", tr("commerce.gift.message"), <textarea id="message" name="message" maxLength={500} rows={3} className="rounded-md border px-3 py-2" aria-describedby={describedBy("message", false)} />)}
+          {field("message", tr("commerce.gift.message"), <textarea id="message" name="message" maxLength={500} rows={3} className="rounded-xl border border-input bg-card px-4 py-3 text-base" aria-describedby={describedBy("message", false)} />)}
           {field(
             "deliverOn",
             tr("commerce.gift.deliver_on"),

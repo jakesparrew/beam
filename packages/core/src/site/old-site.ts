@@ -19,11 +19,14 @@ const PAGES: readonly (readonly [from: string, to: string, wpId: number])[] = [
   ["/corporate-reset-day", "/nl/corporate-reset-day", 4671],
   ["/corporate-venue", "/nl/corporate-venue", 4672],
   ["/discovery-experience", "/nl/discovery-experience", 4670],
+  ["/disclaimer", "/nl/disclaimer", 512],
+  ["/eeqube", "/nl/eeqube", 5100],
   ["/ervaringen", "/nl/ervaringen", 658],
   ["/faq", "/nl/faq", 470],
   ["/membership", "/nl/membership", 209],
   ["/omgeving", "/nl/omgeving", 141],
   ["/oprichters", "/nl/oprichters", 113],
+  ["/partners", "/nl/partners", 129],
   ["/sessies", "/nl/sessies", 173],
   ["/technologie", "/nl/technologie", 168],
 
@@ -35,12 +38,14 @@ const PAGES: readonly (readonly [from: string, to: string, wpId: number])[] = [
   ["/en/corporate-venue", "/en/corporate-venue", 5196],
   ["/en/corporates", "/en/corporates", 2089],
   ["/en/discovery-experience", "/en/discovery-experience", 5200],
+  ["/en/disclaimer", "/en/disclaimer", 1995],
   ["/en/environment", "/en/environment", 2025],
   ["/en/events", "/en/events", 2070],
   ["/en/experiences", "/en/experiences", 2068],
   ["/en/faq", "/en/faq", 2119],
   ["/en/founders", "/en/founders", 2103],
   ["/en/membership", "/en/membership", 2062],
+  ["/en/partners", "/en/partners", 2105],
   ["/en/sessions", "/en/sessions", 2056],
   ["/en/technology", "/en/technology", 2052],
 
@@ -57,8 +62,6 @@ const PAGES: readonly (readonly [from: string, to: string, wpId: number])[] = [
   ["/en/privacy-policy", "/en/privacy", 2114],
   ["/algemene-voorwaarden", "/nl/voorwaarden", 499],
   ["/en/terms-and-conditions", "/en/terms", 2107],
-  ["/disclaimer", "/nl/voorwaarden", 512],
-  ["/en/disclaimer", "/en/terms", 1995],
 
   // Past concerts, lectures and webinars, and their thank-you pages.
   ["/beam-internationale-concertreeks-alexander-mercks", "/nl/evenementen", 3291],
@@ -77,11 +80,6 @@ const PAGES: readonly (readonly [from: string, to: string, wpId: number])[] = [
   // Campaign pages with an introductory price: to the prices, unless BEAM rebuilds them.
   ["/eerste-beam-ervaring", "/nl/prijzen", 2677],
   ["/ervaar-beam", "/nl/prijzen", 4350],
-
-  // Pages still to be built at these addresses (404 until then).
-  ["/eeqube", "/nl/eeqube", 5100],
-  ["/partners", "/nl/partners", 129],
-  ["/en/partners", "/en/partners", 2105],
 ];
 
 /** Old addresses without a WordPress page id. */

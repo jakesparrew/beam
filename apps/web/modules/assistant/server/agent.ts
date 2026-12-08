@@ -79,7 +79,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
         system: input.system,
         context: input.context,
         messages,
-        tools: toolsFor(input.role),
+        tools: toolsFor(input.role, !!input.toolCtx.customerId),
         maxTokens: cfg.max_tokens,
         effort: cfg.effort,
         ...(input.signal ? { signal: input.signal } : {}),

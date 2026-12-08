@@ -112,8 +112,9 @@ export type GuestBookFormProps = {
 const FORM_ID = "guest-book-form";
 
 const LEGEND = "font-display mb-1 text-xl";
+/** `input:checked`, not `:checked`: the chosen line of the package dropdown is `:checked` too. */
 const OPTION =
-  "flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border-2 border-border bg-card p-4 transition hover:border-[#212842]/40 has-[:checked]:border-[#212842] has-[:checked]:bg-[#fffaef]";
+  "flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border-2 border-border bg-card p-4 transition hover:border-[#212842]/40 has-[input:checked]:border-[#212842] has-[input:checked]:bg-[#fffaef]";
 const INPUT =
   "h-12 w-full rounded-xl border border-input bg-card px-4 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-[invalid=true]:border-destructive";
 const SECTION = "rounded-2xl border border-border p-5";
@@ -280,7 +281,7 @@ export function GuestBookForm(p: GuestBookFormProps) {
         form={FORM_ID}
         disabled={pending}
         data-testid="guest-book-submit"
-        className="site-gold site-fill inline-flex min-h-14 w-full items-center justify-center text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+        className="site-gold inline-flex min-h-14 w-full items-center justify-center text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
       >
         {p.labels.submit}
       </button>
@@ -324,7 +325,7 @@ export function GuestBookForm(p: GuestBookFormProps) {
             <p className="text-sm text-[#212842]/75">{p.labels.signInBody}</p>
             <a
               href={p.loginHref}
-              className="inline-flex items-center justify-center justify-self-start rounded-full bg-[#212842] px-6 py-3 text-sm font-semibold text-[#fffaef] hover:bg-[#2b3354]"
+              className="inline-flex items-center justify-center justify-self-start rounded-full border border-[#212842] px-6 py-3 text-sm font-semibold hover:bg-[#212842]/5"
             >
               {p.labels.signIn}
             </a>

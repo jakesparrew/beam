@@ -580,15 +580,13 @@ export const getEventFacts = publicCache(loadEventFacts, "site:getEventFacts", {
 
 export type AvailabilityDay = { sessionId: string; startsAt: string; band: AvailabilityBand };
 
-async function loadAvailabilityPreview(kind: "day" | "night", days: number): Promise<AvailabilityDay[]> {
+async function loadAvailabilityPreview(kind: "day" | "night"): Promise<AvailabilityDay[]> {
   const db = await getAppDb();
-  const from = startOfBrusselsDay(new Date());
-  const to = new Date(from.getTime() + days * 86_400_000);
-  const rows = await getAvailabilityPreview(db, { kind, from, to });
+  const rows = await getAvailabilityPreview(db, { kind, from: startOfBrusselsDay(new Date()) });
   return rows.map((r) => ({ sessionId: r.sessionId, startsAt: iso(r.startsAt)!, band: r.band }));
 }
 
-/** Bands of the next `days` days for the `availability_preview` block (rule 30; revalidate 300). */
+/** Bands of every bookable day for the calendars of the pages and of `/book` (rule 30; revalidate 300). */
 export const getAvailabilityPreviewForSite = publicCache(loadAvailabilityPreview, "site:getAvailabilityPreview", {
   tags: () => ["site:events"],
   revalidate: DYNAMIC_REVALIDATE,
@@ -635,6 +633,8 @@ export type PricingRow = {
   sku: string;
   kind: string;
   name: string;
+  /** What the buyer gets, from the catalogue. */
+  description: string | null;
   publicCents: number;
   /** "Members: <amount>": the member price version or the public price minus the member discount. */
   memberCents: number | null;
@@ -647,7 +647,7 @@ async function loadPricingRows(productIds: string[], locale: Locale): Promise<Pr
   if (!productIds.length) return [];
   const db = await getAppDb();
   const rows = await db
-    .select({ id: products.id, sku: products.sku, kind: products.kind, name: products.name, creditKind: products.creditKind, creditUnits: products.creditUnits, validityDays: products.validityDays, memberDiscountPct: products.memberDiscountPct, isActive: products.isActive })
+    .select({ id: products.id, sku: products.sku, kind: products.kind, name: products.name, description: products.description, creditKind: products.creditKind, creditUnits: products.creditUnits, validityDays: products.validityDays, memberDiscountPct: products.memberDiscountPct, isActive: products.isActive })
     .from(products)
     .where(inArray(products.id, productIds));
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -663,6 +663,7 @@ async function loadPricingRows(productIds: string[], locale: Locale): Promise<Pr
       sku: p.sku,
       kind: p.kind,
       name: pickText(p.name, locale) ?? p.sku,
+      description: pickText(p.description, locale),
       publicCents: pub.amountCents,
       memberCents,
       creditKind: p.creditKind,

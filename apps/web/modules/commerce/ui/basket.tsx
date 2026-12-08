@@ -179,7 +179,7 @@ export function ErrorSummary({ locale, error }: { locale: Locale; error: BasketE
  * The checkout basket of the portal and the site (section 5.2): quote lines with quantities and
  * remove buttons, the promo code, the euro credit toggle, the company invoice box, the terms
  * checkbox and the Pay button. One plain form; "Update" and "Apply code" post to `updateAction`,
- * "Pay" to `placeAction`. The hidden `clientKey` makes a double submit return the same order.
+ * "Pay" to `placeAction`. Without `editable` the lines are fixed (a package on the site). The hidden `clientKey` makes a double submit return the same order.
  */
 export function Basket({
   locale,
@@ -188,6 +188,7 @@ export function Basket({
   updateAction,
   placeAction,
   termsUrl,
+  editable = true,
 }: {
   locale: Locale;
   view: CheckoutView;
@@ -195,6 +196,7 @@ export function Basket({
   updateAction: (fd: FormData) => Promise<void>;
   placeAction: (fd: FormData) => Promise<void>;
   termsUrl: string | null;
+  editable?: boolean;
 }) {
   const tr = translator(locale);
   const promoWarning = view.quote.warnings.find((w) => w.code.startsWith("promo_"))?.code ?? null;
@@ -215,12 +217,14 @@ export function Basket({
           {tr(`commerce.errors.${w.code}`)}
         </p>
       ))}
-      <QuoteLines locale={locale} lines={view.lines} quote={view.quote} editable updateAction={updateAction} />
-      <div className="flex justify-end">
-        <button type="submit" formAction={updateAction} formNoValidate className="min-h-11 rounded-md border px-4 text-sm font-medium">
-          {tr("commerce.checkout.update")}
-        </button>
-      </div>
+      <QuoteLines locale={locale} lines={view.lines} quote={view.quote} editable={editable} updateAction={updateAction} />
+      {editable ? (
+        <div className="flex justify-end">
+          <button type="submit" formAction={updateAction} formNoValidate className="min-h-11 rounded-md border px-4 text-sm font-medium">
+            {tr("commerce.checkout.update")}
+          </button>
+        </div>
+      ) : null}
       <PromoField locale={locale} defaultValue={view.promoCode} warning={promoWarning} applyAction={updateAction} />
       {!view.isGuest && view.euroBalanceCents > 0 ? (
         <div className="flex items-center gap-3">
@@ -307,7 +311,7 @@ export function OrderReturn({
           <li key={l.href}>
             <a
               href={l.href}
-              className={`inline-flex h-12 items-center rounded-full px-6 text-sm font-semibold ${i === 0 ? "bg-[#212842] text-[#fffaef] hover:bg-[#2b3354]" : "border border-border hover:bg-muted"}`}
+              className={`inline-flex h-12 items-center rounded-full px-6 text-sm font-semibold ${i === 0 ? "bg-[#d1a64a] text-[#212842] hover:opacity-90" : "border border-border hover:bg-muted"}`}
             >
               {l.label}
             </a>

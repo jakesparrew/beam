@@ -20,6 +20,11 @@ export type ToolCtx = {
   locale: Locale;
   role: "guide" | "coach";
   personId: string | null;
+  /**
+   * The signed-in customer. Only this id opens personal data (`my_*`): `personId` may come from an
+   * email address somebody typed in the contact form.
+   */
+  customerId: string | null;
   contactKnown: boolean;
   /** allowed: consent and BEAM's sensitive-processing switch; no_consent: the customer did not allow it; unavailable: BEAM has not switched it on. */
   checkins: "allowed" | "no_consent" | "unavailable";
@@ -168,8 +173,8 @@ export const TOOLS: readonly ToolDef[] = [
     inputSchema: { type: "object", properties: {} },
     roles: ["coach"],
     async run(ctx) {
-      if (!ctx.personId) return { result: { error: "not_signed_in" } };
-      const [upcoming, summary] = await Promise.all([listUpcomingBookingsForPerson(ctx.db, ctx.personId, 5), getPersonBookingSummary(ctx.db, ctx.personId)]);
+      if (!ctx.customerId) return { result: { error: "not_signed_in" } };
+      const [upcoming, summary] = await Promise.all([listUpcomingBookingsForPerson(ctx.db, ctx.customerId, 5), getPersonBookingSummary(ctx.db, ctx.customerId)]);
       return {
         result: {
           upcoming: upcoming.map((b) => ({ title: text(b.title, ctx.locale), kind: b.kind, when: when(b.startsAt, ctx.locale), guest: b.isGuest ? b.guestFirstName : null })),
@@ -188,8 +193,8 @@ export const TOOLS: readonly ToolDef[] = [
     inputSchema: { type: "object", properties: {} },
     roles: ["coach"],
     async run(ctx) {
-      if (!ctx.personId) return { result: { error: "not_signed_in" } };
-      return { result: await getPersonCreditSummary(ctx.db, ctx.personId) };
+      if (!ctx.customerId) return { result: { error: "not_signed_in" } };
+      return { result: await getPersonCreditSummary(ctx.db, ctx.customerId) };
     },
   },
   {
@@ -198,10 +203,10 @@ export const TOOLS: readonly ToolDef[] = [
     inputSchema: { type: "object", properties: {} },
     roles: ["coach"],
     async run(ctx) {
-      if (!ctx.personId) return { result: { error: "not_signed_in" } };
+      if (!ctx.customerId) return { result: { error: "not_signed_in" } };
       if (ctx.checkins === "no_consent") return { result: { available: false, note: "The customer has not allowed the coach to use check-ins. They can switch it on at the top of this chat." } };
       if (ctx.checkins === "unavailable") return { result: { available: false, note: "The customer allowed it, but BEAM has not switched on check-in use for the coach yet. Say so plainly; it is not the customer's doing." } };
-      const j = await getWellbeingJourney(ctx.db, ctx.personId, ctx.now);
+      const j = await getWellbeingJourney(ctx.db, ctx.customerId, ctx.now);
       const since = isoDay(new Date(ctx.now.getTime() - 14 * DAY));
       const avg = (rows: typeof j.checkins, k: "energy" | "sleep" | "calm" | "mood") => {
         const v = rows.map((r) => r[k]).filter((x): x is number => typeof x === "number");
@@ -223,12 +228,16 @@ export const TOOLS: readonly ToolDef[] = [
   },
 ];
 
-export function toolsFor(role: "guide" | "coach"): ChatTool[] {
-  return TOOLS.filter((t) => t.roles.includes(role)).map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
+/** What the website's guide may also use once the customer is signed in; check-ins stay with the coach. */
+const SIGNED_IN_GUIDE = new Set(["my_bookings", "my_balance"]);
+const mayUse = (t: ToolDef, role: "guide" | "coach", signedIn: boolean) => t.roles.includes(role) || (signedIn && SIGNED_IN_GUIDE.has(t.name));
+
+export function toolsFor(role: "guide" | "coach", signedIn: boolean): ChatTool[] {
+  return TOOLS.filter((t) => mayUse(t, role, signedIn)).map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
 }
 
 export async function runTool(ctx: ToolCtx, name: string, input: Record<string, unknown>): Promise<ToolOutcome> {
-  const tool = TOOLS.find((t) => t.name === name && t.roles.includes(ctx.role));
+  const tool = TOOLS.find((t) => t.name === name && mayUse(t, ctx.role, !!ctx.customerId));
   if (!tool) return { result: { error: `unknown_tool: ${name}` } };
   try {
     return await tool.run(ctx, input ?? {});

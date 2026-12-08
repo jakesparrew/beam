@@ -136,11 +136,11 @@ function refusal(locale: Locale, error: { code: string; message: string; fields?
  * (owner's review 8). A guest gives email, full name and phone; a signed-in client books as
  * themselves. Both choose how to pay: this session (Stripe Checkout offers Bancontact, card, ...),
  * their own day or night package, or a package bought now with its saving shown (owner's review
- * 3). Children come along on sessions that take them (owner's review 1). The submit holds the
+ * 3; `?package=<sku>` from the moment page has it chosen already). Children come along on sessions that take them (owner's review 1). The submit holds the
  * seat and leads to step 2, review and pay (`/checkout/pay/<orderId>` for a guest,
  * `/account/checkout/<orderId>` when signed in).
  */
-export default async function PublicBookSessionPage({ params, searchParams }: { params: Promise<{ locale: string; sessionId: string }>; searchParams: Promise<{ booked?: string; more?: string }> }) {
+export default async function PublicBookSessionPage({ params, searchParams }: { params: Promise<{ locale: string; sessionId: string }>; searchParams: Promise<{ booked?: string; more?: string; package?: string }> }) {
   const { locale: seg, sessionId } = await params;
   const locale = localeFromSegment(seg);
   if (!locale || !UUID.test(sessionId)) notFound();
@@ -179,7 +179,7 @@ export default async function PublicBookSessionPage({ params, searchParams }: { 
   const emergency = customer ? !!view?.needsEmergencyContact : card.kind === "night" && rules.require_emergency_contact_for_nights;
   const kidsAllowed = childrenAllowed({ kind: card.kind, startsAt: card.startsAt }) && rules.max_guests_per_booking > 0 && prices.childCents.child !== null && prices.childCents.youth !== null;
   // Owner decisions: extras, and the other sessions picked on the moment page (`?more=<id>,<id>`),
-  // kept only when they are bookable sessions of the next seven days.
+  // kept only when they are bookable sessions.
   const addOns = card.kind === "event" ? { extras: [], moreSessions: [] } : await getBookingAddOns(db, sessionId).catch(() => ({ extras: [], moreSessions: [] }));
   const dayFmt = fmt({ weekday: "long", day: "numeric", month: "long" });
   const hm = fmt({ hour: "2-digit", minute: "2-digit" });
@@ -212,6 +212,8 @@ export default async function PublicBookSessionPage({ params, searchParams }: { 
   }
   // Owner: one "buy a package" option with a dropdown of the packages and their saving.
   const bestPct = Math.max(0, ...prices.offers.map((o) => o.savingPct ?? 0));
+  // What a package bought here pays: every chosen session of its kind.
+  const count = 1 + moreSessions.filter((m) => m.kind === kind).length;
   const packages = prices.offers.length
     ? {
         title: bestPct ? tr("site.bookFlow.guest.payPackageChoice", { pct: bestPct }) : tr("site.bookFlow.guest.payPackageChoicePlain"),
@@ -226,8 +228,8 @@ export default async function PublicBookSessionPage({ params, searchParams }: { 
             label: o.savingPct ? tr("site.bookFlow.packages.optionSave", { name, price: money(o.priceCents), pct: o.savingPct }) : tr("site.bookFlow.packages.option", { name, price: money(o.priceCents) }),
             detail:
               o.savingPct !== null && prices.singleCents !== null
-                ? tr("site.bookFlow.guest.payPackageSaving", { per, single: money(prices.singleCents), pct: o.savingPct })
-                : tr("site.bookFlow.guest.payPackageHint", { per }),
+                ? tr("site.bookFlow.guest.payPackageSaving", { per, single: money(prices.singleCents), pct: o.savingPct, count })
+                : tr("site.bookFlow.guest.payPackageHint", { per, count }),
           };
         }),
       }
@@ -266,7 +268,11 @@ export default async function PublicBookSessionPage({ params, searchParams }: { 
     return { error: message, fields, values: form.values, n: prev.n + 1 };
   }
 
-  const prefill = customer ? undefined : Object.fromEntries(Object.entries(await knownVisitorDetails(db, session).catch(() => ({}))).filter((e): e is [string, string] => !!e[1]));
+  const known = customer ? {} : Object.fromEntries(Object.entries(await knownVisitorDetails(db, session).catch(() => ({}))).filter((e): e is [string, string] => !!e[1]));
+  const pkg = prices.offers.find((o) => o.sku === sp.package);
+  const prefill = pkg ? { ...known, pay: "package", packagePick: pkg.productId } : known;
+  // Signing in or changing the moment keeps the choices made so far.
+  const choices = new URLSearchParams({ ...(sp.more ? { more: String(sp.more) } : {}), ...(pkg ? { package: pkg.sku } : {}) }).toString();
   const moments = [
     { ...formSession, startsAt: card.startsAt },
     ...moreSessions.map((m) => ({ ...m, startsAt: addOns.moreSessions.find((x) => x.sessionId === m.sessionId)!.startsAt })),
@@ -300,9 +306,14 @@ export default async function PublicBookSessionPage({ params, searchParams }: { 
         <dl className="mt-6 grid gap-4 sm:grid-cols-2">
           <div>
             <dt className="text-xs tracking-widest text-[#fffaef]/60 uppercase">{tr("site.bookFlow.summary.where")}</dt>
-            <dd className="mt-1 font-medium">{card.location ?? (card.eventCategory === "webinar" ? tr("site.bookFlow.summary.online") : tr("site.bookFlow.summary.whereValue"))}</dd>
+            <dd className="mt-1 font-medium">{(card.kind === "event" && card.location) || (card.eventCategory === "webinar" ? tr("site.bookFlow.summary.online") : tr("site.bookFlow.summary.whereValue"))}</dd>
           </div>
-          {prices.singleCents !== null ? (
+          {pkg ? (
+            <div>
+              <dt className="text-xs tracking-widest text-[#fffaef]/60 uppercase">{tr("site.bookFlow.packages.chosen")}</dt>
+              <dd className="mt-1 text-2xl font-semibold tabular-nums">{tr("site.bookFlow.packages.option", { name: pick(pkg.name, locale), price: money(pkg.priceCents) })}</dd>
+            </div>
+          ) : prices.singleCents !== null ? (
             <div>
               <dt className="text-xs tracking-widest text-[#fffaef]/60 uppercase">{tr("site.bookFlow.summary.price")}</dt>
               <dd className="mt-1 text-2xl font-semibold tabular-nums">
@@ -317,7 +328,7 @@ export default async function PublicBookSessionPage({ params, searchParams }: { 
             </div>
           ) : null}
         </dl>
-        <a href={`${prefix}/book?kind=${kind}`} className="mt-6 inline-block text-sm text-[#fffaef]/80 underline underline-offset-4 hover:text-[#fffaef]">
+        <a href={`${prefix}/book?kind=${kind}${pkg ? `&package=${encodeURIComponent(pkg.sku)}` : ""}`} className="mt-6 inline-block text-sm text-[#fffaef]/80 underline underline-offset-4 hover:text-[#fffaef]">
           {tr("site.bookFlow.summary.change")}
         </a>
       </section>
@@ -369,7 +380,7 @@ export default async function PublicBookSessionPage({ params, searchParams }: { 
           clientKey={randomUUID()}
           locale={locale}
           signedIn={signedIn}
-          loginHref={`${prefix}/account/login?returnTo=${encodeURIComponent(here)}`}
+          loginHref={`${prefix}/account/login?returnTo=${encodeURIComponent(choices ? `${here}?${choices}` : here)}`}
           payOptions={payOptions}
           packages={packages}
           kids={kidsAllowed ? { max: Math.min(MAX_KIDS, rules.max_guests_per_booking) } : null}

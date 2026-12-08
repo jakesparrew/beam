@@ -3,13 +3,14 @@
  * number, with Book links into the portal (rule 31). Rendered as a week schedule from today: seven
  * columns per week (Europe/Brussels, closed days marked), a coloured dot per band (with the band
  * in text for screen readers) and a pager over the loaded weeks, in day style (light) or night
- * style (navy). Each time links straight to that session's booking page.
+ * style (navy), with a month view beside the week. Each time links straight to that session's
+ * booking page.
  */
 import type { Locale } from "@beam/core/i18n";
 import type { AvailabilityBand } from "@beam/core/site";
 import { bookSessionPath, portalUrl } from "../../../server/urls";
 import { ArrowBadge, goldButtonClass, type BlockContext, type BlockOf } from "../block-renderer";
-import { AvailabilityWeeks, type Week, type WeekDay } from "./availability-week";
+import { AvailabilityWeeks, type CalendarLabels, type Week, type WeekDay } from "./availability-week";
 import { bandLabel } from "./events-list";
 
 const TZ = "Europe/Brussels";
@@ -55,6 +56,12 @@ export function buildWeeks(slots: Slot[], locale: Locale, tr: BlockContext["tr"]
   });
 }
 
+/** The calendar's own texts, the same on every page that shows it. */
+export function calendarLabels(tr: BlockContext["tr"]): CalendarLabels {
+  const t = (k: string) => tr(`site.blocks.availability.${k}`);
+  return { prev: t("prevWeek"), next: t("nextWeek"), prevMonth: t("prevMonth"), nextMonth: t("nextMonth"), closed: t("closed"), view: t("view"), week: t("viewWeek"), month: t("viewMonth") };
+}
+
 export function AvailabilityPreviewBlockView({ block, ctx }: { block: BlockOf<"availability_preview">; ctx: BlockContext }) {
   const { tr, locale } = ctx;
   const slots = ctx.data.availability[block.id] ?? [];
@@ -69,7 +76,7 @@ export function AvailabilityPreviewBlockView({ block, ctx }: { block: BlockOf<"a
       ) : null}
       <div className="relative flex flex-col justify-between gap-6 md:flex-row md:items-end">
         <div className="space-y-2">
-          <p className={`text-xs font-semibold tracking-[0.3em] uppercase ${night ? "text-[#d1a64a]" : "text-[#d1a64a]"}`}>{night ? "☾" : "☀"} {tr(night ? "site.blocks.availability.kindNight" : "site.blocks.availability.kindDay")}</p>
+          <p className={`text-xs font-semibold tracking-[0.3em] uppercase text-[#d1a64a]`}>{night ? "☾" : "☀"} {tr(night ? "site.blocks.availability.kindNight" : "site.blocks.availability.kindDay")}</p>
           <h2 className="font-display text-3xl sm:text-4xl">{tr(night ? "site.blocks.availability.titleNight" : "site.blocks.availability.titleDay")}</h2>
           <ul className="flex flex-wrap gap-4 pt-1 text-xs text-muted-foreground">
             {(["available", "few", "full"] as const).map((b) => (
@@ -88,11 +95,7 @@ export function AvailabilityPreviewBlockView({ block, ctx }: { block: BlockOf<"a
       {slots.length === 0 ? (
         <p className="relative mt-8 text-muted-foreground">{tr("site.blocks.availability.none")}</p>
       ) : (
-        <AvailabilityWeeks
-          weeks={weeks}
-          night={night}
-          labels={{ prev: tr("site.blocks.availability.prevWeek"), next: tr("site.blocks.availability.nextWeek"), closed: tr("site.blocks.availability.closed") }}
-        />
+        <AvailabilityWeeks weeks={weeks} night={night} locale={locale} labels={calendarLabels(tr)} />
       )}
     </div>
   );

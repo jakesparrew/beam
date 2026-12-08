@@ -758,6 +758,15 @@ export async function getShopProduct(
   return p ?? null;
 }
 
+/**
+ * A `?sku=` link to a single session or night: those are booked on a moment, so the checkout sends
+ * the visitor to the booking flow of this kind (null for every other product).
+ */
+export async function bookingKindOfSku(db: DbOrTx, sku: string): Promise<"day" | "night" | null> {
+  const [row] = await db.select({ kind: products.kind }).from(products).where(eq(products.sku, sku));
+  return row?.kind === "session" ? "day" : row?.kind === "night" ? "night" : null;
+}
+
 export type CheckoutLineView = { productId: string; name: string; kind: string; quantity: number; unitCents: number; lineTotalCents: number; discountCents: number; vatRatePct: number; reason: string | null; item: CartItem };
 
 export type CheckoutView = {

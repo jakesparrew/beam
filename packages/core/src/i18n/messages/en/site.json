@@ -551,7 +551,12 @@
         "kindNight": "By night",
         "prevWeek": "Previous week",
         "nextWeek": "Next week",
-        "closed": "Closed"
+        "closed": "Closed",
+        "view": "View",
+        "viewWeek": "Week",
+        "viewMonth": "Month",
+        "prevMonth": "Previous month",
+        "nextMonth": "Next month"
       },
       "contact": {
         "address": "Address",
@@ -619,7 +624,8 @@
         "validityMonths": "{months, plural, one {Valid for # month} other {Valid for # months}}",
         "sessions": "{count, plural, one {# session} other {# sessions}}",
         "validity": "{days, plural, one {Valid for # day} other {Valid for # days}}",
-        "vatIncluded": "VAT included"
+        "vatIncluded": "VAT included",
+        "book": "Book"
       },
       "video": {
         "consentNote": "The video loads from YouTube when you press play.",
@@ -927,9 +933,10 @@
         "experience": "Experience",
         "moment": "Moment",
         "details": "Your details",
-        "pay": "Payment"
+        "pay": "Payment",
+        "choice": "Your choice"
       },
-      "stepOf": "Step {n} of 4",
+      "stepOf": "Step {n} of {total}",
       "metaTitle": "Book your session",
       "s1": {
         "title": "How would you like to experience BEAM?",
@@ -965,7 +972,9 @@
         "intro": "Pick one or more times, then continue.",
         "change": "Change experience",
         "continue": "{count, plural, one {Continue with # session} other {Continue with # sessions}}",
-        "clear": "Clear"
+        "clear": "Clear",
+        "introPackage": "Pick your first time, or several at once. You book the rest of your package later.",
+        "limit": "{count, plural, one {You can pick # time here.} other {You can pick up to # times together here.}}"
       },
       "tips": {
         "title": "Good to know",
@@ -1056,8 +1065,8 @@
         "payCredit": "Use my package",
         "payCreditHint": "{count, plural, one {# session left} other {# sessions left}}",
         "payPackage": "Buy {name} for {price}",
-        "payPackageSaving": "{per} a session instead of {single}: you save {pct}%. This booking uses one session, the rest stays in your account.",
-        "payPackageHint": "{per} a session. This booking uses one session, the rest stays in your account.",
+        "payPackageSaving": "{per} a session instead of {single}: you save {pct}%. This booking uses {count, plural, one {one session} other {# sessions}}, the rest stays in your account.",
+        "payPackageHint": "{per} a session. This booking uses {count, plural, one {one session} other {# sessions}}, the rest stays in your account.",
         "kidsTitle": "Bringing children?",
         "kidsBody": "Children come with you and take a place. Under 12 is free, 12 to 17 costs {youth}.",
         "kidFirstName": "First name of child {n}",
@@ -1100,12 +1109,16 @@
         "per": "{per} a session",
         "save": "{pct}% less than {single}",
         "buyNamed": "Buy {name} for {price}",
-        "inFlow": "You can also buy a package when you book a time: that booking then uses one of its sessions.",
+        "inFlow": "You pick your first time right away. The other sessions stay in your account.",
         "upTo": "Save up to {pct}%",
         "option": "{name} · {price}",
         "optionSave": "{name} · {price} (−{pct}%)",
         "choose": "Choose a package",
-        "buy": "Buy this package"
+        "buy": "Choose this package",
+        "chosen": "Your package",
+        "change": "Another package",
+        "later": "No time yet: buy only the package",
+        "without": "Book a single session instead"
       }
     }
   }

@@ -26,7 +26,9 @@ import {
   book, cards, chapter, cta, faq, hero, iconCards, imageText, per, portal, priceCards, reviews, rt, seedSiteMedia, statement, txt, videoStory,
   type Builder, type L3, type MediaKey, type MediaSeed, type PageMeta, type Part,
 } from "./site-kit";
+import { replaceSampleSettings } from "./site-facts";
 import { PAGE_MODULES } from "./site-pages";
+import { PAGE_SEO } from "./site-seo";
 
 /** Every photo of the seeded pages: the shared ones plus each page module's own. */
 const ALL_MEDIA: Record<string, MediaSeed> = Object.assign({}, SITE_MEDIA, ...Object.values(PAGE_MODULES).map((m) => m.media ?? {}));
@@ -47,6 +49,8 @@ type SeedPage = {
   legalKey?: "privacy_notice" | "terms" | "cookie_notice" | "accessibility_statement" | "guardian_consent";
   title: L3;
   path: L3;
+  /** What search engines show (`site-seo.ts`); `title` is the h1 and the menu label. */
+  seoTitle: L3;
   description: L3;
   sections: Section[];
   extra?: "hero" | "events" | "posts" | "contact" | "legal" | "booking";
@@ -61,36 +65,6 @@ const PLACEHOLDER: L3 = [
   "Deze tekst is een voorbeeld. BEAM schrijft de definitieve inhoud voor de lancering.",
   "Ce texte est un exemple. BEAM rédige le contenu définitif avant le lancement.",
   "This text is a placeholder. BEAM writes the final content before launch.",
-];
-
-const desc = (subject: L3): L3 => [
-  `${subject[0]} bij BEAM Vitality Center in Sint-Martens-Latem, een omgeving voor rust, herstel en energie.`,
-  `${subject[1]} au BEAM Vitality Center à Sint-Martens-Latem, un environnement de repos, de récupération et d'énergie.`,
-  `${subject[2]} at BEAM Vitality Center in Sint-Martens-Latem, an environment for rest, recovery and energy.`,
-];
-
-/** Rule 62: the chapters of the terms, as `h2` sections. */
-const TERMS_CHAPTERS: Section[] = [
-  { h: ["Algemene voorwaarden", "Conditions générales", "General conditions"], p: [PLACEHOLDER] },
-  { h: ["Huisregels", "Règlement intérieur", "House rules"], p: [PLACEHOLDER] },
-  {
-    h: ["Gezondheidsverklaring", "Déclaration de santé", "Health self-declaration"],
-    p: [[
-      "Ik heb geen medische reden om de sauna en de faciliteiten niet te gebruiken, of ik heb het aan mijn arts gevraagd.",
-      "Je n'ai aucune raison médicale de ne pas utiliser le sauna et les installations, ou j'ai consulté mon médecin.",
-      "I have no medical reason not to use the sauna and the facilities, or I asked my doctor.",
-    ]],
-  },
-  { h: ["Annuleringsbeleid", "Politique d'annulation", "Cancellation policy"], p: [PLACEHOLDER] },
-  {
-    h: ["Geen herroepingsrecht voor boekingen op een datum", "Pas de droit de rétractation pour les réservations datées", "No right of withdrawal for date-specific bookings"],
-    p: [[
-      "Voor vrijetijdsdiensten op een vaste datum geldt geen herroepingsrecht (Wetboek van economisch recht, art. VI.53, 12°). Voor aankopen zonder datum geldt een herroepingstermijn van 14 dagen.",
-      "Les services de loisirs à une date déterminée ne bénéficient pas du droit de rétractation (Code de droit économique, art. VI.53, 12°). Les achats sans date bénéficient d'un délai de rétractation de 14 jours.",
-      "Leisure services on a fixed date have no right of withdrawal (Belgian Code of Economic Law, art. VI.53, 12°). Purchases without a date have a 14-day withdrawal period.",
-    ]],
-  },
-  { h: ["Voorwaarden lidmaatschap", "Conditions d'abonnement", "Membership conditions"], p: [PLACEHOLDER] },
 ];
 
 // ---------------------------------------------------------------------------
@@ -449,56 +423,53 @@ const CONTACT: Builder = (i, c) => [
   { id: c.id("contact"), type: "contact_details", showAddress: false, showPhone: false, showEmail: false, showOpeningHours: true },
 ];
 
-const BASE_PAGES: readonly SeedPage[] = [
-  { slug: "home", kind: "home", title: ["BEAM Vitality Center", "BEAM Vitality Center", "BEAM Vitality Center"], path: ["", "", ""], description: ["BEAM Vitality Center bij Gent: Europa's grootste 48-unit EESystem-installatie in Sint-Martens-Latem. Dagsessies, nachtsessies en pakketten.", "BEAM Vitality Center près de Gand : la plus grande installation EESystem de 48 unités d'Europe à Sint-Martens-Latem. Séances de jour, de nuit et forfaits.", "BEAM Vitality Center near Ghent: Europe's largest 48-unit EESystem installation in Sint-Martens-Latem. Day sessions, night sessions and packages."], sections: [], build: HOME },
-  { slug: "about", kind: "standard", title: ["Over BEAM", "À propos de BEAM", "About BEAM"], path: ["beam", "beam", "beam"], description: desc(["Wie we zijn en waarom we BEAM bouwden", "Qui nous sommes et pourquoi BEAM", "Who we are and why we built BEAM"]), sections: [], build: ABOUT },
-  { slug: "environment", kind: "standard", title: ["De BEAM-omgeving", "L'environnement BEAM", "The BEAM environment"], path: ["omgeving", "environnement", "environment"], description: desc(["Een ruimte ontworpen voor herstel", "Un espace conçu pour la récupération", "A space designed for recovery"]), sections: [], build: ENVIRONMENT },
-  { slug: "technology", kind: "standard", title: ["De technologie", "La technologie", "The technology"], path: ["technologie", "technologie", "technology"], description: desc(["Het Energy Enhancement System met 48 units", "L'Energy Enhancement System de 48 unités", "The 48-unit Energy Enhancement System"]), sections: [], build: TECHNOLOGY },
-  { slug: "day-sessions", kind: "offer", title: ["Dagsessies", "Séances de jour", "Day sessions"], path: ["sessies", "seances", "sessions"], description: desc(["Dagsessies van 2 uur", "Des séances de jour de 2 heures", "2-hour day sessions"]), sections: [], build: DAY_SESSIONS },
-  { slug: "nights", kind: "offer", title: ["Nachtsessies", "Séances de nuit", "Night sessions"], path: ["nachtsessies", "seances-de-nuit", "night-sessions"], description: desc(["Nachtsessies van 12 uur", "Des séances de nuit de 12 heures", "12-hour night sessions"]), sections: [], build: NIGHTS },
-  { slug: "memberships", kind: "offer", title: ["Membership", "Membership", "Membership"], path: ["membership", "membership", "membership"], description: desc(["Het BEAM-lidmaatschap", "L'adhésion BEAM", "The BEAM membership"]), sections: [], build: MEMBERSHIP },
-  { slug: "pricing", kind: "pricing", title: ["Pakketten & prijzen", "Forfaits & tarifs", "Packages & prices"], path: ["prijzen", "tarifs", "prices"], description: desc(["Alle prijzen en pakketten", "Tous les tarifs et forfaits", "All prices and packages"]), sections: [], build: PRICING },
-  { slug: "experiences", kind: "standard", title: ["Ervaringen", "Témoignages", "Experiences"], path: ["ervaringen", "temoignages", "experiences"], description: desc(["Wat gasten over BEAM zeggen", "Ce que disent nos hôtes", "What guests say about BEAM"]), sections: [], build: EXPERIENCES },
-  { slug: "corporate", kind: "standard", title: ["Voor bedrijven", "Pour les entreprises", "For organisations"], path: ["bedrijven", "entreprises", "corporates"], description: desc(["BEAM voor teams en organisaties", "BEAM pour les équipes et organisations", "BEAM for teams and organisations"]), sections: [], build: CORPORATE },
-  { slug: "faq", kind: "standard", title: ["Veelgestelde vragen", "Questions fréquentes", "Frequently asked questions"], path: ["faq", "faq", "faq"], description: desc(["Antwoorden op je vragen", "Les réponses à vos questions", "Answers to your questions"]), sections: [], build: FAQ_PAGE },
-  { slug: "events", kind: "events_index", title: ["Events", "Événements", "Events"], path: ["evenementen", "evenements", "events"], description: desc(["Concerten, lezingen en webinars", "Concerts, conférences et webinaires", "Concerts, talks and webinars"]), sections: [], extra: "events" },
-  { slug: "blog", kind: "blog_index", title: ["Blog", "Blog", "Blog"], path: ["blog", "blog", "blog"], description: desc(["Nieuws en inzichten", "Actualités et réflexions", "News and insights"]), sections: [], extra: "posts" },
-  { slug: "contact", kind: "contact", title: ["Contact", "Contact", "Contact"], path: ["contact", "contact", "contact"], description: desc(["Contact, adres en openingsuren", "Contact, adresse et horaires", "Contact, address and opening hours"]), sections: [], build: CONTACT },
-  {
-    slug: "privacy",
-    kind: "legal",
-    legalKey: "privacy_notice",
-    title: ["Privacyverklaring", "Déclaration de confidentialité", "Privacy notice"],
-    path: ["privacy", "confidentialite", "privacy"],
-    description: desc(["Hoe we met uw gegevens omgaan", "Comment nous traitons vos données", "How we handle your data"]),
-    sections: [{
-      h: ["Verwerkingsverantwoordelijke", "Responsable du traitement", "Controller"],
-      p: [["De verwerkingsverantwoordelijke is Vibrant Lifestyle Collective BV.", "Le responsable du traitement est Vibrant Lifestyle Collective BV.", "The controller is Vibrant Lifestyle Collective BV."], PLACEHOLDER],
-    }],
-    extra: "legal",
-  },
-  { slug: "terms", kind: "legal", legalKey: "terms", title: ["Algemene voorwaarden", "Conditions générales", "Terms and conditions"], path: ["voorwaarden", "conditions", "terms"], description: desc(["De voorwaarden", "Les conditions", "The terms"]), sections: TERMS_CHAPTERS, extra: "legal" },
-  { slug: "cookies", kind: "legal", legalKey: "cookie_notice", title: ["Cookieverklaring", "Politique en matière de cookies", "Cookie notice"], path: ["cookies", "cookies", "cookies"], description: desc(["Cookies", "Les cookies", "Cookies"]), sections: [{ h: ["Welke cookies we gebruiken", "Les cookies que nous utilisons", "Which cookies we use"], p: [PLACEHOLDER] }], extra: "legal" },
+const BASE_PAGES: readonly Omit<SeedPage, "description" | "seoTitle">[] = [
+  { slug: "home", kind: "home", title: ["BEAM Vitality Center", "BEAM Vitality Center", "BEAM Vitality Center"], path: ["", "", ""], sections: [], build: HOME },
+  { slug: "about", kind: "standard", title: ["Over BEAM", "À propos de BEAM", "About BEAM"], path: ["beam", "beam", "beam"], sections: [], build: ABOUT },
+  { slug: "environment", kind: "standard", title: ["De BEAM-omgeving", "L'environnement BEAM", "The BEAM environment"], path: ["omgeving", "environnement", "environment"], sections: [], build: ENVIRONMENT },
+  { slug: "technology", kind: "standard", title: ["De technologie", "La technologie", "The technology"], path: ["technologie", "technologie", "technology"], sections: [], build: TECHNOLOGY },
+  { slug: "day-sessions", kind: "offer", title: ["Dagsessies", "Séances de jour", "Day sessions"], path: ["sessies", "seances", "sessions"], sections: [], build: DAY_SESSIONS },
+  { slug: "nights", kind: "offer", title: ["Nachtsessies", "Séances de nuit", "Night sessions"], path: ["nachtsessies", "seances-de-nuit", "night-sessions"], sections: [], build: NIGHTS },
+  { slug: "memberships", kind: "offer", title: ["Membership", "Membership", "Membership"], path: ["membership", "membership", "membership"], sections: [], build: MEMBERSHIP },
+  { slug: "pricing", kind: "pricing", title: ["Pakketten & prijzen", "Forfaits & tarifs", "Packages & prices"], path: ["prijzen", "tarifs", "prices"], sections: [], build: PRICING },
+  { slug: "experiences", kind: "standard", title: ["Ervaringen", "Témoignages", "Experiences"], path: ["ervaringen", "temoignages", "experiences"], sections: [], build: EXPERIENCES },
+  { slug: "corporate", kind: "standard", title: ["Voor bedrijven", "Pour les entreprises", "For organisations"], path: ["bedrijven", "entreprises", "corporates"], sections: [], build: CORPORATE },
+  { slug: "faq", kind: "standard", title: ["Veelgestelde vragen", "Questions fréquentes", "Frequently asked questions"], path: ["faq", "faq", "faq"], sections: [], build: FAQ_PAGE },
+  { slug: "events", kind: "events_index", title: ["Events", "Événements", "Events"], path: ["evenementen", "evenements", "events"], sections: [], extra: "events" },
+  { slug: "blog", kind: "blog_index", title: ["Blog", "Blog", "Blog"], path: ["blog", "blog", "blog"], sections: [], extra: "posts" },
+  { slug: "contact", kind: "contact", title: ["Contact", "Contact", "Contact"], path: ["contact", "contact", "contact"], sections: [], build: CONTACT },
+  { slug: "privacy", kind: "legal", legalKey: "privacy_notice", title: ["Privacyverklaring", "Déclaration de confidentialité", "Privacy notice"], path: ["privacy", "confidentialite", "privacy"], sections: [] },
+  { slug: "terms", kind: "legal", legalKey: "terms", title: ["Algemene voorwaarden", "Conditions générales", "Terms and conditions"], path: ["voorwaarden", "conditions", "terms"], sections: [] },
+  { slug: "cookies", kind: "legal", legalKey: "cookie_notice", title: ["Cookieverklaring", "Politique en matière de cookies", "Cookie notice"], path: ["cookies", "cookies", "cookies"], sections: [{ h: ["Welke cookies we gebruiken", "Les cookies que nous utilisons", "Which cookies we use"], p: [PLACEHOLDER] }], extra: "legal" },
   {
     slug: "accessibility",
     kind: "legal",
     legalKey: "accessibility_statement",
     title: ["Toegankelijkheidsverklaring", "Déclaration d'accessibilité", "Accessibility statement"],
     path: ["toegankelijkheid", "accessibilite", "accessibility"],
-    description: desc(["Toegankelijkheid", "L'accessibilité", "Accessibility"]),
     sections: [{ h: ["WCAG 2.1 AA", "WCAG 2.1 AA", "WCAG 2.1 AA"], p: [["Deze website streeft naar conformiteit met WCAG 2.1 niveau AA.", "Ce site vise la conformité aux WCAG 2.1 niveau AA.", "This website aims to conform to WCAG 2.1 level AA."], PLACEHOLDER] }],
     extra: "legal",
   },
-  { slug: "guardian-consent", kind: "legal", legalKey: "guardian_consent", title: ["Toestemming ouder of voogd", "Consentement parental", "Guardian consent"], path: ["toestemming-ouders", "consentement-parental", "guardian-consent"], description: desc(["Toestemming voor minderjarigen", "Le consentement pour les mineurs", "Consent for minors"]), sections: [{ h: ["Toestemming", "Consentement", "Consent"], p: [PLACEHOLDER] }], extra: "legal", noindex: true },
+  { slug: "guardian-consent", kind: "legal", legalKey: "guardian_consent", title: ["Toestemming ouder of voogd", "Consentement parental", "Guardian consent"], path: ["toestemming-ouders", "consentement-parental", "guardian-consent"], sections: [{ h: ["Toestemming", "Consentement", "Consent"], p: [PLACEHOLDER] }], extra: "legal", noindex: true },
 ];
 
-/** The seeded pages: a page module (`site-pages/`) replaces a page's builder, and adds the pages it brings `meta` for. */
+/**
+ * The seeded pages: a page module (`site-pages/`) replaces a page's builder, and adds the pages it
+ * brings `meta` for. Search title and description come from `site-seo.ts`.
+ */
 export const SITE_SEED_PAGES: readonly SeedPage[] = [
   ...BASE_PAGES.map((p) => (PAGE_MODULES[p.slug] ? { ...p, build: PAGE_MODULES[p.slug]!.build } : p)),
   ...Object.values(PAGE_MODULES)
     .filter((m) => m.meta && !BASE_PAGES.some((p) => p.slug === m.meta!.slug))
     .map((m) => ({ ...m.meta!, sections: [], build: m.build })),
-];
+].map((p) => {
+  const seo = PAGE_SEO[p.slug];
+  const description = seo?.description ?? PAGE_MODULES[p.slug]?.meta?.description;
+  if (!seo || !description) throw new Error(`site seed: ${p.slug} has no search title or description (site-seo.ts)`);
+  return { ...p, seoTitle: seo.title, description };
+});
+
+const seoOf = (page: SeedPage) => per<PageSeo>((i) => ({ title: page.seoTitle[i]!, description: page.description[i]!, ...(page.noindex ? { noindex: true } : {}) }));
 
 const text = (t: string) => [{ type: "text" as const, text: t }];
 
@@ -530,8 +501,8 @@ function blocksOf(
 
 /** Header sub-items per top-level slug (depth 2): five items on top, the rest in dropdowns. */
 const HEADER_CHILDREN: Record<string, { slug: string; label?: L3 }[]> = {
-  about: [{ slug: "about", label: ["Ons verhaal", "Notre histoire", "Our story"] }, { slug: "founders" }, { slug: "environment" }, { slug: "technology" }, { slug: "experiences" }],
-  "day-sessions": [{ slug: "day-sessions" }, { slug: "nights" }, { slug: "pricing" }, { slug: "memberships" }],
+  about: [{ slug: "about", label: ["Ons verhaal", "Notre histoire", "Our story"] }, { slug: "founders" }, { slug: "environment" }, { slug: "technology" }, { slug: "experiences" }, { slug: "partners" }],
+  "day-sessions": [{ slug: "day-sessions" }, { slug: "nights" }, { slug: "pricing" }, { slug: "memberships" }, { slug: "eeqube" }],
   corporate: [{ slug: "corporate", label: ["Overzicht", "Aperçu", "Overview"] }, { slug: "discovery-experience" }, { slug: "corporate-reset-day" }, { slug: "corporate-venue" }],
 };
 /** Shorter top-level labels than the page titles. */
@@ -544,7 +515,7 @@ const HEADER_LABELS: Record<string, L3> = {
 const MENUS: { key: "header" | "footer" | "legal"; slugs: string[] }[] = [
   { key: "header", slugs: ["about", "day-sessions", "events", "corporate", "contact"] },
   { key: "footer", slugs: ["nights", "memberships", "pricing", "faq", "blog", "corporate"] },
-  { key: "legal", slugs: ["privacy", "terms", "cookies", "accessibility", "guardian-consent"] },
+  { key: "legal", slugs: ["privacy", "terms", "disclaimer", "cookies", "accessibility", "guardian-consent"] },
 ];
 
 /** True where placeholder content may be seeded: not in production or staging (`APP_ENV`). */
@@ -583,7 +554,6 @@ export async function seedSiteContent(db: DbOrTx, opts: { now?: Date } = {}): Pr
   const created: string[] = [];
   for (const { page, id } of fresh) {
     const row = { id };
-    const seo = per<PageSeo>((i) => ({ title: page.title[i]!.slice(0, 70), description: page.description[i]!, ...(page.noindex ? { noindex: true } : {}) }));
     const [version] = await db
       .insert(pageVersions)
       .values({
@@ -593,7 +563,7 @@ export async function seedSiteContent(db: DbOrTx, opts: { now?: Date } = {}): Pr
         title: txt(page.title),
         paths: txt(page.path),
         blocks: per((i) => blocksOf(page, i, pageLink, product, media)),
-        seo,
+        seo: seoOf(page),
         locales: [...LOCALES],
         createdBy: "user",
         changeSummary: "Seed placeholder content",
@@ -681,7 +651,8 @@ async function catalogueLookup(db: DbOrTx): Promise<(sku: string) => string | un
 }
 
 /** Versions written by this seed (anything else was edited by staff and is never replaced). */
-const SEED_SUMMARIES = new Set(["Seed placeholder content", "Seed: catalogue prices"]);
+const REFRESHED = "Seed: current content";
+const SEED_SUMMARIES = new Set(["Seed placeholder content", "Seed: catalogue prices", REFRESHED]);
 
 /** JSON with sorted object keys: jsonb reorders keys, so plain `JSON.stringify` never matches a stored value. */
 function stableJson(value: unknown): string {
@@ -691,11 +662,12 @@ function stableJson(value: unknown): string {
 }
 
 /**
- * Seeded pages whose builder shows catalogue prices (`pricing_table`) once the demo catalogue
- * exists: when the live version is still a seed version and the rebuilt blocks differ, it publishes
- * the next version with them (routes follow). Pages staff edited are left alone. Idempotent.
+ * Brings the seeded pages up to date with the code: when the live version is still a seed version
+ * and its blocks (texts, or catalogue prices once the demo catalogue exists) or its search title
+ * and description differ, it publishes the next version (routes follow). Pages staff edited are
+ * left alone. Idempotent.
  */
-export async function refreshSeededCataloguePages(db: DbOrTx, now: Date): Promise<string[]> {
+export async function refreshSeededPages(db: DbOrTx, now: Date): Promise<string[]> {
   const product = await catalogueLookup(db);
   const media = await seedSiteMedia(db, ALL_MEDIA);
   const pageIds = new Map((await db.select({ id: pages.id, slug: pages.slug }).from(pages)).map((p) => [p.slug, p.id]));
@@ -703,7 +675,7 @@ export async function refreshSeededCataloguePages(db: DbOrTx, now: Date): Promis
   const refreshed: string[] = [];
   for (const page of SITE_SEED_PAGES) {
     const pageId = pageIds.get(page.slug);
-    if (!page.build || !pageId) continue;
+    if (!pageId) continue;
     const [live] = await db
       .select({ id: pageVersions.id, version: pageVersions.version, blocks: pageVersions.blocks, title: pageVersions.title, paths: pageVersions.paths, seo: pageVersions.seo, changeSummary: pageVersions.changeSummary })
       .from(pageVersions)
@@ -711,10 +683,11 @@ export async function refreshSeededCataloguePages(db: DbOrTx, now: Date): Promis
       .where(eq(pages.id, pageId));
     if (!live || !SEED_SUMMARIES.has(live.changeSummary ?? "")) continue;
     const blocks = per((i) => blocksOf(page, i, pageLink, product, media));
-    if (stableJson(blocks) === stableJson(live.blocks)) continue;
+    const seo = seoOf(page);
+    if (stableJson(blocks) === stableJson(live.blocks) && stableJson(seo) === stableJson(live.seo)) continue;
     const [version] = await db
       .insert(pageVersions)
-      .values({ pageId, version: live.version + 1, state: "published", title: live.title, paths: live.paths, blocks, seo: live.seo, locales: [...LOCALES], createdBy: "user", changeSummary: "Seed: catalogue prices", basedOnVersionId: live.id, publishedAt: now })
+      .values({ pageId, version: live.version + 1, state: "published", title: live.title, paths: live.paths, blocks, seo, locales: [...LOCALES], createdBy: "user", changeSummary: REFRESHED, basedOnVersionId: live.id, publishedAt: now })
       .onConflictDoNothing()
       .returning({ id: pageVersions.id });
     if (!version) continue;
@@ -723,6 +696,22 @@ export async function refreshSeededCataloguePages(db: DbOrTx, now: Date): Promis
     refreshed.push(page.slug);
   }
   return refreshed;
+}
+
+/**
+ * Everything the code says about the public site, put in an existing demo database (`pnpm
+ * site:refresh`): new pages, changed texts and search titles, menus, and BEAM's own details in
+ * place of the sample ones. What staff edited stays. Idempotent.
+ */
+export async function refreshSite(db: DbOrTx, now: Date): Promise<{ created: string[]; updated: string[]; menus: string[]; settings: string[]; keptAsEdited: string[] }> {
+  const created = await seedSiteContent(db, { now });
+  const updated = await refreshSeededPages(db, now);
+  const menus = await refreshSeededMenus(db);
+  const changed = await replaceSampleSettings(db);
+  const live = await db.select({ slug: pages.slug, summary: pageVersions.changeSummary }).from(pages).innerJoin(pageVersions, eq(pages.currentVersionId, pageVersions.id));
+  const seeded = new Set(SITE_SEED_PAGES.map((p) => p.slug));
+  const keptAsEdited = live.filter((p) => seeded.has(p.slug) && !SEED_SUMMARIES.has(p.summary ?? "")).map((p) => p.slug);
+  return { created, updated, menus, settings: changed, keptAsEdited };
 }
 
 /** The demo blog post (`demo` profile helper, called by `apps/web/modules/site/seed.ts`). */
@@ -735,7 +724,7 @@ export const DEMO_POST_SLUG = "welcome-to-beam";
 export async function seedSiteDemo(db: DbOrTx, opts: { now?: Date } = {}): Promise<{ postCreated: boolean }> {
   const now = opts.now ?? new Date();
   await seedSiteContent(db, { now });
-  await refreshSeededCataloguePages(db, now);
+  await refreshSeededPages(db, now);
   await refreshSeededMenus(db);
   const [row] = await db.insert(pages).values({ kind: "post", slug: DEMO_POST_SLUG, status: "draft" }).onConflictDoNothing().returning({ id: pages.id });
   if (!row) return { postCreated: false };

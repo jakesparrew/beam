@@ -24,7 +24,7 @@ import { createHash } from "node:crypto";
 import type { Tx } from "@beam/db";
 import { files, lightspeedImports, lightspeedSales, orders, payments, persons, products, users } from "@beam/db/schema";
 import { BEAM_SKUS, DEMO_SKUS, seedCommerceCatalogue } from "@beam/db/seed/commerce";
-import { refreshSeededCataloguePages } from "@beam/db/seed/site";
+import { refreshSeededPages } from "@beam/db/seed/site";
 import { businessDayRange, parseLightspeedCsv } from "@beam/core/commerce";
 import { and, asc, createCtx, eq } from "@/lib/ctx";
 import { storeFile } from "@/lib/files";
@@ -247,7 +247,7 @@ export const seed = {
     for (const [sku, id] of Object.entries(result.productIds)) s.ids.set(`commerce.product.${sku}`, id);
     for (const [code, id] of Object.entries(result.promotionIds)) s.ids.set(`commerce.promotion.${code}`, id);
     // The site's seeded pricing pages switch from text to catalogue price cards now that BEAM's products exist.
-    await refreshSeededCataloguePages(s.db, s.now);
+    await refreshSeededPages(s.db, s.now);
     await seedLightspeedDemo(s, await staffAuthor(s));
     await seedDemoCustomerOrders(s);
     await seedDemoPackageOrders(s);

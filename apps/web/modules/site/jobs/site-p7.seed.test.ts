@@ -34,7 +34,7 @@ describe("site seed content", () => {
   it("makes the terms and the guardian consent current legal versions", async () => {
     const terms = await getCurrentLegalVersion(h.db, "terms");
     expect(terms).toMatchObject({ version: 1, requiresReacceptance: false });
-    expect(terms!.text["en"]).toContain("House rules");
+    expect(terms!.text["en"]).toContain("Vibrant Lifestyle Collective BV");
     expect(terms!.urlByLocale["nl-BE"]).toMatch(/\/nl\/voorwaarden$/);
     expect(await getCurrentLegalVersion(h.db, "guardian_consent")).not.toBeNull();
   });

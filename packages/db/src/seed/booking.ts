@@ -2,7 +2,7 @@
  * booking seeds (booking-P2, booking spec 3.0, 3.0b, 9 and section 12).
  *
  * - `seed` (the `defaults` profile, also run in production): the settings rows `booking_rules`
- *   and `business_hours` with their defaults and the module's two `retention_policies` rows,
+ *   and `business_hours` (the default rules, BEAM's own hours) and the module's two `retention_policies` rows,
  *   all `on conflict (key) do nothing`. The retention rows are written only once ops has created
  *   `retention_policies`.
  * - `seedBookingDemo` (the `demo` profile helper): the demo schedule (four day blocks Tue-Sun
@@ -12,11 +12,12 @@
  *   calls it and then materialises the next 90 days; it never runs in the `defaults` profile.
  */
 import { and, eq, sql } from "drizzle-orm";
-import { DEFAULT_BOOKING_RULES, DEFAULT_BUSINESS_HOURS, addDays, brusselsDate, zonedTimeToUtc } from "@beam/core/booking";
+import { DEFAULT_BOOKING_RULES, addDays, brusselsDate, zonedTimeToUtc } from "@beam/core/booking";
 import type { DbOrTx } from "../client";
 import { sessionTemplates, sessions } from "../schema/booking";
 import { settings } from "../schema/platform";
 import type { DefaultSeed } from "./run";
+import { BEAM_BUSINESS_HOURS } from "./site-facts";
 
 /** Section 9 (cross-module D37): anchored on the session's `starts_at`, run by booking's `sweep`. */
 export const BOOKING_RETENTION_POLICIES = [
@@ -50,7 +51,7 @@ export async function seedBookingDefaults(db: DbOrTx): Promise<void> {
     .insert(settings)
     .values([
       { key: "booking_rules", value: DEFAULT_BOOKING_RULES },
-      { key: "business_hours", value: DEFAULT_BUSINESS_HOURS },
+      { key: "business_hours", value: BEAM_BUSINESS_HOURS },
     ])
     .onConflictDoNothing({ target: settings.key });
   if (!(await tableExists(db, "retention_policies"))) return;

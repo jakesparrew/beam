@@ -126,8 +126,8 @@ async function admit(tx: Tx, input: { req: Request; body: z.infer<typeof Body>; 
   return { token, visitor, conversation: conv, blocked: null, cannedMessageId: null };
 }
 
-/** A few lines about the customer for the coach (no sensitive data). */
-async function coachProfile(db: Db, personId: string, now: Date): Promise<string> {
+/** A few lines about the signed-in customer, for the coach and the website's guide (no sensitive data). */
+async function customerProfile(db: Db, personId: string, now: Date): Promise<string> {
   const [person, credits, next, summary] = await Promise.all([
     getPerson(db, personId),
     getPersonCreditSummary(db, personId).catch(() => null),
@@ -275,7 +275,7 @@ export async function handleChat(req: Request): Promise<Response> {
         const [knowledge, history, profile, allowed] = await Promise.all([
           knowledgeText(db, body.locale),
           historyOf(db, plan.conversation.id),
-          body.role === "coach" && sessionPerson ? coachProfile(db, sessionPerson, now) : Promise.resolve(null),
+          sessionPerson ? customerProfile(db, sessionPerson, now) : Promise.resolve(null),
           body.role === "coach" && sessionPerson ? checkinsState(db, sessionPerson) : Promise.resolve("no_consent" as const),
         ]);
         const system = systemPrompt(body.role, body.locale, settings.tone, knowledge);
@@ -297,7 +297,7 @@ export async function handleChat(req: Request): Promise<Response> {
           system,
           context,
           history,
-          toolCtx: { db, locale: body.locale, role: body.role, personId, contactKnown, checkins: allowed, now, effects },
+          toolCtx: { db, locale: body.locale, role: body.role, personId, customerId: sessionPerson, contactKnown, checkins: allowed, now, effects },
           emit: (event) => send(event),
           signal: req.signal,
         });

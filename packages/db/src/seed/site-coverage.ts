@@ -33,7 +33,7 @@ const DEFAULT_STOP = ["## Images on this page", "**Google reviews widget", "## B
 
 /** The text lines of a crawled page, from under its front matter up to the first stop marker. */
 export function sourceLines(file: string, opts: CoverageOptions = {}): string[] {
-  let body = readFileSync(path.join(repo, "docs/research/beam-be", file), "utf8").replace(/^---[\s\S]*?\n---\n/, "");
+  let body = readFileSync(path.join(repo, "docs/research/beam-be", file), "utf8").replace(/\r/g, "").replace(/^---[\s\S]*?\n---\n/, "");
   const stops = [...DEFAULT_STOP, ...(opts.stopAt ?? [])].map((m) => body.indexOf(m)).filter((n) => n >= 0);
   if (stops.length) body = body.slice(0, Math.min(...stops));
   for (const [typo, fix] of opts.corrected ?? []) body = body.replace(typo, fix);

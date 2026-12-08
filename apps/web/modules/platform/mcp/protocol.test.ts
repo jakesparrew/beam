@@ -308,7 +308,7 @@ describe("tools and the role", () => {
   });
 
   it("audits a write the same way: who, which client, which tool, never what was written", async () => {
-    const written = await legacy("tools/call", { name: "create_newsletter_draft", arguments: { name: "Audit probe 4471", purpose: "newsletter", subject: { en: "A subject line 4471" } } });
+    const written = await legacy("tools/call", { name: "create_newsletter_draft", arguments: { name: "Audit probe ZX4471", purpose: "newsletter", subject: { en: "A subject line ZX4471" } } });
     expect(written.rpc.result).toMatchObject({ isError: false });
     const row = (await lastCall())!;
     expect(row).toMatchObject({
@@ -318,14 +318,14 @@ describe("tools and the role", () => {
       actor: { kind: "staff", id: c.user.id, roleKey: "marketing" },
       newValue: { tool: "create_newsletter_draft", client_id: c.clientId, client_name: "Claude", ok: true },
     });
-    expect(JSON.stringify(row)).not.toContain("4471");
+    expect(JSON.stringify(row)).not.toContain("ZX4471");
     // The module's own audit row of that request carries the same request id and the staff member, like a save in the back-office.
     const sameRequest = await h.db.select().from(auditLog).where(eq(auditLog.requestId, row.requestId!));
     expect(sameRequest.map((r) => r.action).sort()).toEqual(["email.template_create", "mcp.tool_call"]);
     for (const r of sameRequest) expect(r.actor).toMatchObject({ kind: "staff", id: c.user.id });
 
     // A refused write is audited as not ok and leaves nothing behind.
-    const refused = await legacy("tools/call", { name: "update_newsletter_draft", arguments: { templateId: "00000000-0000-4000-8000-00000000abcd", subject: { en: "Nothing 4471" } } });
+    const refused = await legacy("tools/call", { name: "update_newsletter_draft", arguments: { templateId: "00000000-0000-4000-8000-00000000abcd", subject: { en: "Nothing ZX4471" } } });
     expect(refused.rpc.result).toMatchObject({ isError: true });
     expect(await lastCall()).toMatchObject({ newValue: { tool: "update_newsletter_draft", ok: false } });
   });

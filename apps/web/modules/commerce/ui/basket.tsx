@@ -93,13 +93,18 @@ export function billingDetailsFrom(fd: FormData): Record<string, unknown> | unde
   };
 }
 
-function Field({ id, label, error, errorText, ...rest }: { id: string; label: string; error?: boolean; errorText?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+const fieldClass = "h-11 w-full min-w-0 rounded-xl border border-input bg-card px-4 text-base";
+
+/** Where a company may be registered: our neighbours first, then the rest of the EU, the UK and Switzerland. */
+const BILLING_COUNTRIES = "BE NL FR LU DE GB CH AT BG CY CZ DK EE ES FI GR HR HU IE IT LT LV MT PL PT RO SE SI SK".split(" ");
+
+function Field({ id, label, error, errorText, className = "", ...rest }: { id: string; label: string; error?: boolean; errorText?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <div className="grid gap-1">
+    <div className={`grid min-w-0 content-start gap-1.5 ${className}`}>
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
-      <input id={id} name={id} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} className="h-11 rounded-md border px-3" {...rest} />
+      <input id={id} name={id} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} className={fieldClass} {...rest} />
       {error ? (
         <p id={`${id}-error`} className="text-sm text-red-700 dark:text-red-300">
           {errorText}
@@ -113,17 +118,29 @@ function Field({ id, label, error, errorText, ...rest }: { id: string; label: st
 export function CompanyInvoiceBox({ locale, error }: { locale: Locale; error: BasketError }) {
   const tr = translator(locale);
   const billingError = error?.field?.startsWith("billingDetails") ? tr("commerce.errors.billing_invalid") : undefined;
+  const countryName = new Intl.DisplayNames([locale], { type: "region" });
   return (
-    <details className="rounded-md border p-3" open={!!billingError}>
-      <summary className="min-h-11 cursor-pointer py-2 font-medium">{tr("commerce.checkout.company_toggle")}</summary>
-      <div className="mt-2 grid gap-3 sm:grid-cols-2">
-        <Field id="company_name" label={tr("commerce.checkout.company_name")} autoComplete="organization" maxLength={200} error={!!billingError} errorText={billingError} />
-        <Field id="vat_number" label={tr("commerce.checkout.vat_number")} maxLength={30} />
-        <Field id="address_line1" label={tr("commerce.checkout.address_line1")} autoComplete="address-line1" maxLength={200} />
-        <Field id="postal_code" label={tr("commerce.checkout.postal_code")} autoComplete="postal-code" maxLength={20} />
-        <Field id="city" label={tr("commerce.checkout.city")} autoComplete="address-level2" maxLength={100} />
-        <Field id="country" label={tr("commerce.checkout.country")} autoComplete="country" defaultValue="BE" maxLength={2} />
-        <Field id="billing_email" label={tr("commerce.checkout.billing_email")} type="email" autoComplete="email" maxLength={254} />
+    <details className="rounded-2xl border border-border px-5 py-2" open={!!billingError}>
+      <summary className="min-h-11 cursor-pointer py-2.5 font-medium">{tr("commerce.checkout.company_toggle")}</summary>
+      <div className="grid gap-4 pt-2 pb-4 sm:grid-cols-6">
+        <Field className="sm:col-span-3" id="company_name" label={tr("commerce.checkout.company_name")} autoComplete="organization" maxLength={200} error={!!billingError} errorText={billingError} />
+        <Field className="sm:col-span-3" id="vat_number" label={tr("commerce.checkout.vat_number")} maxLength={30} />
+        <Field className="sm:col-span-6" id="address_line1" label={tr("commerce.checkout.address_line1")} autoComplete="address-line1" maxLength={200} />
+        <Field className="sm:col-span-2" id="postal_code" label={tr("commerce.checkout.postal_code")} autoComplete="postal-code" maxLength={20} />
+        <Field className="sm:col-span-4" id="city" label={tr("commerce.checkout.city")} autoComplete="address-level2" maxLength={100} />
+        <div className="grid min-w-0 content-start gap-1.5 sm:col-span-2">
+          <label htmlFor="country" className="text-sm font-medium">
+            {tr("commerce.checkout.country")}
+          </label>
+          <select id="country" name="country" autoComplete="country" defaultValue="BE" className={fieldClass}>
+            {BILLING_COUNTRIES.map((code) => (
+              <option key={code} value={code}>
+                {countryName.of(code) ?? code}
+              </option>
+            ))}
+          </select>
+        </div>
+        <Field className="sm:col-span-4" id="billing_email" label={tr("commerce.checkout.billing_email")} type="email" autoComplete="email" maxLength={254} />
       </div>
     </details>
   );

@@ -219,7 +219,7 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
 
           <Panel title={d("history")} testId="company-history" className="flex-1" flush>
             {history.ok ? (
-              <ActivityList rows={history.value.map((r) => ({ id: r.id, occurredAt: r.occurredAt, time: r.timeLabel, category: r.categoryLabel, summary: r.summary }))} empty={d("history_empty")} />
+              <ActivityList rows={history.value.map((r) => ({ id: r.id, occurredAt: r.occurredAt, time: r.timeLabel, category: r.categoryLabel, summary: r.summary, detail: r.detail, href: r.href }))} empty={d("history_empty")} />
             ) : (
               <div className="px-5 py-4">
                 <NotAvailable label={na} />

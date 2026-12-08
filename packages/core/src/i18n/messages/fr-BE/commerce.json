@@ -525,7 +525,7 @@
       "address_line1": "Rue et numéro",
       "postal_code": "Code postal",
       "city": "Commune",
-      "country": "Code pays (BE)",
+      "country": "Pays",
       "billing_email": "E-mail pour la facture (facultatif)",
       "pay": "Payer {amount}",
       "price_changed": "Le prix a changé. Le nouveau total est de {amount}.",

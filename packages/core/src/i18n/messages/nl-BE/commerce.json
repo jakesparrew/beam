@@ -525,7 +525,7 @@
       "address_line1": "Straat en nummer",
       "postal_code": "Postcode",
       "city": "Gemeente",
-      "country": "Landcode (BE)",
+      "country": "Land",
       "billing_email": "E-mailadres voor de factuur (optioneel)",
       "pay": "Betaal {amount}",
       "price_changed": "De prijs is gewijzigd. Het nieuwe totaal is {amount}.",

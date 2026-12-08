@@ -15,7 +15,7 @@ import { createTestDb, makePerson, makeProduct, makeUser } from "@beam/db/testin
 import { ensureTermsVersion, makePaidOrder } from "@beam/db/testing/commerce-factories";
 import { makeCreditGrant, makeMembership } from "@beam/db/testing/credits-factories";
 import type { DbHandle } from "@beam/db";
-import { bookings, creditEntries, orderLines, orders, payments, persons, promotions, vouchers } from "@beam/db/schema";
+import { bookings, creditEntries, orderLines, orders, payments, persons, promotions, referralCodes, vouchers } from "@beam/db/schema";
 import { deriveVoucherCode, hashVoucherCode, voucherCodeLast4 } from "@beam/core/commerce";
 
 const jar = new Map<string, string>();
@@ -388,12 +388,15 @@ describe("campaign links (UTM)", () => {
   });
 
   it("credits the friend whose code the visitor came with", async () => {
-    jar.set("beam_ref", "ABCD2345");
+    const friend = await makePerson(h.db, { email: email("friend") });
+    await h.db.insert(referralCodes).values({ code: "ABCD2345", personId: friend.id });
     const input = guest({});
-    await checkout({ ...input, sessionId: (await daySession()).id });
-    jar.delete("beam_ref");
+    const { id: sessionId } = await daySession();
+    jar.clear();
+    jar.set("beam_ref", "ABCD2345");
+    expect((await bookAsGuest({ ...input, sessionId })).ok).toBe(true);
     const [person] = await h.db.select().from(persons).where(eq(persons.email, input.email));
-    expect(person!.acquisition).toMatchObject({ source: "referral", referral_code: "ABCD2345" });
+    expect(person!.acquisition).toMatchObject({ source: "referral", referral_code: "ABCD2345", referrer_person_id: friend.id });
   });
 
   it("never overwrites the acquisition of a person who already exists", async () => {

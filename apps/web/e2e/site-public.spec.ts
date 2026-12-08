@@ -1,8 +1,8 @@
 /**
  * The public site on beam_dev (site-P2): home in three locales with `lang`, header navigation to
  * an offer page, the locale switch, the pricing table with the seeded prices, events list to
- * event detail to "Get tickets" (portal sign-in with the return URL), "Buy" into commerce's guest
- * checkout, a legacy WordPress path, and the 404 and gone pages. Paths come from the seeded
+ * event detail to "Get tickets" (portal sign-in with the return URL), "Buy" into the booking
+ * page, a legacy WordPress path, and the 404 and gone pages. Paths come from the seeded
  * `page_routes` (read-only); the one row this spec writes is its own temporary redirect.
  */
 import { randomUUID } from "node:crypto";
@@ -64,13 +64,13 @@ test.describe("public site", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", "fr-BE");
   });
 
-  test("the pricing table shows the seeded prices and Buy opens the guest checkout", async ({ page }) => {
+  test("the pricing table shows the seeded prices and Buy of a package opens the booking page with it", async ({ page }) => {
     // The seeded pricing page holds placeholder text only (packages/db/src/seed/site.ts), so this
     // test publishes its own pricing page with a pricing_table of seeded catalogue products and
     // removes it afterwards; the prices still come from the seeded price versions.
     const priced = await e2eRows<{ id: string }>(sql`
       select p.id from products p
-      where p.is_active and exists (
+      where p.is_active and p.kind = 'package' and p.credit_kind = 'day' and exists (
         select 1 from price_versions pv where pv.product_id = p.id and pv.audience = 'public'
           and pv.valid_from_at <= now() and (pv.valid_to_at is null or pv.valid_to_at > now()))
       order by p.sort_order, p.sku limit 3`);
@@ -104,7 +104,7 @@ test.describe("public site", () => {
       await expectAccessible(page);
 
       await card.getByRole("link").last().click();
-      await expect(page).toHaveURL((url) => url.pathname === "/nl/checkout" && url.searchParams.get("sku") === sku && url.searchParams.get("from") === urlOf(pricing));
+      await expect(page).toHaveURL((url) => url.pathname === "/nl/book" && url.searchParams.get("kind") === "day" && url.searchParams.get("package") === sku);
     } finally {
       await db.delete(pageRoutes).where(eq(pageRoutes.pageId, pageId));
       await db.update(pages).set({ currentVersionId: null, status: "draft" }).where(eq(pages.id, pageId));

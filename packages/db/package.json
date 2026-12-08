@@ -18,6 +18,7 @@
     "generate": "pnpm -w gen:indexes && drizzle-kit generate",
     "migrate": "tsx scripts/migrate.ts",
     "check": "tsx scripts/check.ts",
+    "site-refresh": "tsx scripts/site-refresh.ts",
     "check-migrations": "tsx scripts/check-migrations.ts",
     "views": "tsx scripts/views-sql.ts",
     "append-only": "tsx scripts/append-only-sql.ts",

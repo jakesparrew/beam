@@ -28,9 +28,9 @@ afterAll(async () => {
 });
 
 describe("absolute URLs from canonical_origin", () => {
-  it("defaults to https://www.beam.be and follows settings.site", async () => {
-    expect(await canonicalOrigin(handle.db)).toBe("https://www.beam.be");
-    expect(await getPageUrl(handle.db, { pageId }, "nl-BE")).toBe("https://www.beam.be/nl/prijzen");
+  it("defaults to https://beam.be and follows settings.site", async () => {
+    expect(await canonicalOrigin(handle.db)).toBe("https://beam.be");
+    expect(await getPageUrl(handle.db, { pageId }, "nl-BE")).toBe("https://beam.be/nl/prijzen");
     await handle.db.insert(settings).values({ key: "site", value: { ...DEFAULT_SITE_SETTINGS, canonical_origin: "https://staging.example.com/" } });
     expect(await canonicalOrigin(handle.db)).toBe("https://staging.example.com");
     expect(await getPageUrl(handle.db, { slug: "pricing" }, "fr-BE")).toBe("https://staging.example.com/fr/tarifs");

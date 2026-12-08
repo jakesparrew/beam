@@ -90,7 +90,7 @@ export function ImportsTable({ rows, L, locale }: { rows: WordpressImportSummary
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="grid gap-1">
             <Label htmlFor="wp-origin">{lbl(L, "import.siteOrigin")}</Label>
-            <Input id="wp-origin" name="siteOrigin" type="url" inputMode="url" placeholder="https://www.beam.be" defaultValue="https://www.beam.be" required pattern="https://.*" />
+            <Input id="wp-origin" name="siteOrigin" type="url" inputMode="url" placeholder="https://beam.be" defaultValue="https://beam.be" required pattern="https://.*" />
           </div>
           <div className="grid gap-1">
             <Label htmlFor="wp-locale">{lbl(L, "import.defaultLocale")}</Label>

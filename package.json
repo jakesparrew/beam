@@ -22,6 +22,7 @@
     "db:append-only": "pnpm --filter @beam/db append-only",
     "db:migrate": "pnpm --filter @beam/db migrate",
     "db:check": "pnpm --filter @beam/db check",
+    "site:refresh": "pnpm --filter @beam/db site-refresh",
     "db:check-migrations": "pnpm --filter @beam/db check-migrations",
     "db:seed": "pnpm --filter @beam/web exec tsx --tsconfig tsconfig.scripts.json --import ./scripts/stub-server-only.mjs scripts/seed-demo.ts",
     "seed:demo": "pnpm db:seed --profile demo",

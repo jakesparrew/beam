@@ -37,7 +37,7 @@ describe("ProposalOutput", () => {
 describe("SiteSettings", () => {
   it("the defaults pass the schema and partial stored values fall back field by field", () => {
     expect(SiteSettings.safeParse(DEFAULT_SITE_SETTINGS).success).toBe(true);
-    expect(parseSiteSettings({ analytics_enabled: true, ga_measurement_id: "G-ABC123" })).toMatchObject({ analytics_enabled: true, ga_measurement_id: "G-ABC123", canonical_origin: "https://www.beam.be" });
+    expect(parseSiteSettings({ analytics_enabled: true, ga_measurement_id: "G-ABC123" })).toMatchObject({ analytics_enabled: true, ga_measurement_id: "G-ABC123", canonical_origin: "https://beam.be" });
     expect(parseSiteSettings({ ga_measurement_id: "UA-1" })).toEqual(DEFAULT_SITE_SETTINGS);
     expect(parseSiteSettings(null)).toEqual(DEFAULT_SITE_SETTINGS);
   });

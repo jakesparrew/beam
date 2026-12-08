@@ -53,7 +53,8 @@ describe("site defaults seed", () => {
     expect(await liveLegal("guardian_consent")).not.toBeNull();
     const [terms] = await h.db.select().from(pageVersions).innerJoin(pages, eq(pages.id, pageVersions.pageId)).where(eq(pages.slug, "terms"));
     const nl = JSON.stringify(terms!.page_versions.blocks["nl-BE"]);
-    for (const chapter of ["Huisregels", "Gezondheidsverklaring", "Annuleringsbeleid", "VI.53", "Voorwaarden lidmaatschap"]) expect(nl).toContain(chapter);
+    for (const chapter of ["1. Definities", "huisregels", "Gezondheidsverklaring", "annuleringsbeleid", "VI.53", "Voorwaarden lidmaatschap"]) expect(nl).toContain(chapter);
+    expect(nl).not.toContain("Deze tekst is een voorbeeld");
     const [privacy] = await h.db.select().from(pageVersions).innerJoin(pages, eq(pages.id, pageVersions.pageId)).where(eq(pages.slug, "privacy"));
     for (const l of ["nl-BE", "fr-BE", "en"] as const) expect(JSON.stringify(privacy!.page_versions.blocks[l])).toContain("Vibrant Lifestyle Collective BV");
   });
@@ -61,7 +62,7 @@ describe("site defaults seed", () => {
   it("seeds the three menus and the site settings once", async () => {
     const menus = await h.db.select().from(navMenus);
     expect(menus.map((m) => m.key).sort()).toEqual(["footer", "header", "legal"]);
-    expect(menus.find((m) => m.key === "legal")!.items).toHaveLength(5);
+    expect(menus.find((m) => m.key === "legal")!.items).toHaveLength(6);
     expect(await h.db.select().from(settings).where(eq(settings.key, "site"))).toHaveLength(1);
     expect(seedUuid("x")).toBe(seedUuid("x"));
     expect(seedUuid("x")).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);

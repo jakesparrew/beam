@@ -12,7 +12,7 @@ to go back when something is wrong. The rules are PL-76 to PL-79 in
 | Local | `http://localhost:3000` (`pnpm dev`) | A developer's checkout | `beam_dev` or a personal Neon branch | Demo seed | Fakes or test keys; email goes to one test mailbox (`EMAIL_SINK`) |
 | Preview | One Vercel URL per pull request | The pull request | Neon branch `preview/pr-<n>` | Demo seed | Test mode |
 | Staging | Vercel environment `staging` | Git branch `staging` | Neon branch `staging` (before week 7: the `main` deployment on `beam_dev`) | Demo seed until go-live, then an anonymised copy refreshed monthly | Mollie test key, Billit sandbox, `EMAIL_SINK` |
-| Production | `www.beam.be` | Git branch `main` | Neon branch `production`, database `neondb` | Real data, only after the go-live gate | Live keys only |
+| Production | `beam.be` | Git branch `main` | Neon branch `production`, database `neondb` | Real data, only after the go-live gate | Live keys only |
 
 `APP_ENV` says which environment the code runs in (`local`, `preview`, `staging`, `production`).
 Outside production, every email goes to the sink mailbox, payments run in test mode, Billit uses

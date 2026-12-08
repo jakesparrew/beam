@@ -3364,7 +3364,7 @@ Top-level snake_case keys (check `^[a-z_]+$`), every field inside snake_case (Co
 | `automation_rules` | automation | R2 | owner's screen | conflict rules, quiet hours, `webhook_hosts` |
 | `retention_defaults` | ops | V1 | owner's screen | thresholds of the eight retention lists, `webinar_lead_window_days` |
 | `ads` | ops | R3 | generic editor | `meta_account_ids: string[]`, `google_customer_ids: string[]` |
-| `site` | site | V1 | owner's screen | `canonical_origin` `https://www.beam.be`, `analytics_enabled` false, `ga_measurement_id`, `default_og_image_media_id`, `social_links`, `brand_voice`, R3 `google_ads_conversion_id`, `meta_pixel_id` |
+| `site` | site | V1 | owner's screen | `canonical_origin` `https://beam.be`, `analytics_enabled` false, `ga_measurement_id`, `default_og_image_media_id`, `social_links`, `brand_voice`, R3 `google_ads_conversion_id`, `meta_pixel_id` |
 | `inbox` | crm | R3 | generic editor | `escalation_hours` 24, `stale_pending_days` 14, `default_assignee_role` `customer_service`, `meta_enabled` false (DM-10) |
 
 ### 5.5 Feature flag catalogue (`feature_flags.key`)
@@ -4064,7 +4064,7 @@ export function readReferralCode(cookies: { get(name: string): { value: string }
 
 `PortalSiteChrome({ locale })` is internal (`M/ui/portal/site-chrome.tsx`) and used only by site's own portal layout, which wraps `PortalShell` with it, so it is not exported from `api.ts` and platform's layout never mounts it (cross-module D65). Module names are the owners' published ones: forms' `FormEmbed`, webinar's `WebinarSignup`.
 
-`SiteSettings` (`settings` key `site`, snake_case like every settings value): `{ canonical_origin: string (default 'https://www.beam.be'); analytics_enabled: boolean (false); ga_measurement_id: string | null (/^G-[A-Z0-9]{4,12}$/); default_og_image_media_id: string | null; social_links: { instagram?, facebook?, linkedin?, youtube? } (https URLs); brand_voice: string (<= 4000); google_ads_conversion_id: string | null (R3, /^AW-[0-9]{6,12}$/); meta_pixel_id: string | null (R3, /^[0-9]{10,20}$/) }`. It is written only through platform's `updateSetting` (`settings.write`, PL-41) on `/admin/settings/site`; the trade name and legal identity come from `settings.company`, never from `site`.
+`SiteSettings` (`settings` key `site`, snake_case like every settings value): `{ canonical_origin: string (default 'https://beam.be'); analytics_enabled: boolean (false); ga_measurement_id: string | null (/^G-[A-Z0-9]{4,12}$/); default_og_image_media_id: string | null; social_links: { instagram?, facebook?, linkedin?, youtube? } (https URLs); brand_voice: string (<= 4000); google_ads_conversion_id: string | null (R3, /^AW-[0-9]{6,12}$/); meta_pixel_id: string | null (R3, /^[0-9]{10,20}$/) }`. It is written only through platform's `updateSetting` (`settings.write`, PL-41) on `/admin/settings/site`; the trade name and legal identity come from `settings.company`, never from `site`.
 
 ### 6.12 `webinar` (`apps/web/modules/webinar/api.ts`)
 

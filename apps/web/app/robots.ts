@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const isProduction = isProductionEnv();
-  let origin = "https://www.beam.be";
+  let origin = "https://beam.be";
   if (isProduction) {
     try {
       origin = await canonicalOrigin(await getAppDb());

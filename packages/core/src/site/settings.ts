@@ -20,7 +20,8 @@ export const SiteSettings = z.object({
 export type SiteSettings = z.infer<typeof SiteSettings>;
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
-  canonical_origin: "https://www.beam.be",
+  // Without www, as the old site: its links and its place in the search results stay on one address.
+  canonical_origin: "https://beam.be",
   analytics_enabled: false,
   ga_measurement_id: null,
   default_og_image_media_id: null,

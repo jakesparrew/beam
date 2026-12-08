@@ -9,7 +9,7 @@ import type { Locale } from "@beam/core/i18n";
 import { localePath, parseSiteSettings, portalPath, prefixFromLocale, type PortalRoute } from "@beam/core/site";
 import { and, eq } from "@/lib/ctx";
 
-/** `settings.site.canonical_origin` without trailing slash (default `https://www.beam.be`). */
+/** `settings.site.canonical_origin` without trailing slash (default `https://beam.be`). */
 export async function canonicalOrigin(db: DbOrTx): Promise<string> {
   const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "site"));
   return parseSiteSettings(row?.value).canonical_origin.replace(/\/+$/, "");

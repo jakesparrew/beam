@@ -31,6 +31,7 @@ import { rowsOf } from "@/lib/sensitive";
 import { FLAGS } from "@/registry/flags.generated";
 import { PERMISSION_MODULE, PERMISSIONS } from "@/registry/permissions.generated";
 import { SETTINGS } from "@/registry/settings.generated";
+import { MCP_SCOPE } from "./oauth/server";
 
 export const PAGE_SIZE = 50;
 
@@ -56,8 +57,8 @@ export async function listSessions(tx: DbOrTx, userId: string) {
 export type ConnectionRow = { grantId: string; clientName: string; redirectHost: string; userId: string; userName: string; connectedAt: Date; lastUsedAt: Date | null };
 
 /**
- * Live connections of the Claude connector (a grant that is not revoked and still holds an
- * unused, unexpired refresh token), newest first: of one staff member, or of everyone.
+ * Live connections of the Claude connector (a grant of today's scope that is not revoked and still
+ * holds an unused, unexpired refresh token), newest first: of one staff member, or of everyone.
  */
 export async function listConnections(tx: DbOrTx, input: { userId?: string } = {}): Promise<ConnectionRow[]> {
   const rows = rowsOf<{ grant_id: string; client_name: string; redirect_uri: string; user_id: string; user_name: string; created_at: string | Date; last_used_at: string | Date | null }>(
@@ -66,7 +67,7 @@ export async function listConnections(tx: DbOrTx, input: { userId?: string } = {
       from oauth_grants g
       join oauth_clients c on c.id = g.client_id
       join users u on u.id = g.user_id
-      where g.revoked_at is null
+      where g.revoked_at is null and g.scope = ${MCP_SCOPE}
         and exists (select 1 from oauth_tokens t where t.grant_id = g.id and t.kind = 'refresh' and t.used_at is null and t.expires_at > now())
         ${input.userId ? sql`and g.user_id = ${input.userId}` : sql``}
       order by g.created_at desc

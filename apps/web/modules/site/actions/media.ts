@@ -4,17 +4,18 @@
  * updateMedia, deleteMedia (`site.edit`). Uploads are JPEG, PNG, WebP or GIF up to 10 MB; the type
  * and the dimensions come from the file header (`imageSize`), so SVG, AVIF and renamed files are
  * refused. Bytes are stored through platform's `storeFile(ctx, { kind: 'image', isPublic: true })`.
- * An image used by a draft, a proposal or a live version cannot be deleted (`conflict`).
+ * The intake itself is `server/media.ts`, shared with platform's Claude connector. An image used by
+ * a draft, a proposal or a live version, an email, an event or a product cannot be deleted (`conflict`).
  */
 import { z } from "zod";
 import { files, mediaAssets } from "@beam/db/schema";
 import { LocalizedTextSchema } from "@beam/core/i18n";
-import { imageSize } from "@beam/core/site";
 import { action, type ActionResult } from "@/lib/action";
 import { ConflictError, eq, NotFoundError, ValidationError } from "@/lib/ctx";
-import { IMAGE_MIMES, MAX_FILE_BYTES, storeFile } from "@/lib/files";
+import { MAX_FILE_BYTES } from "@/lib/files";
 import { getSiteSettings } from "../server/settings";
 import { MEDIA_TAGS, revalidateSite } from "../server/cache";
+import { addImageRecord, isFileUsedElsewhere } from "../server/media";
 import { versionsUsingMedia } from "../server/refs";
 
 const isBlob = (v: unknown): v is Blob => typeof Blob !== "undefined" && v instanceof Blob;
@@ -46,27 +47,14 @@ const uploadImpl = action(
   async (ctx, input): Promise<{ mediaId: string; fileId: string }> => {
     const file = input.file;
     if (file.size > MAX_FILE_BYTES) throw new ValidationError("file_too_large", { file: "too_large" });
-    const declared = file.type || "application/octet-stream";
-    if (!(IMAGE_MIMES as readonly string[]).includes(declared)) throw new ValidationError("type_not_allowed", { file: "type_not_allowed" });
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const size = imageSize(bytes);
-    if (!size || size.mime !== declared) throw new ValidationError("not_an_image", { file: "not_an_image" });
-    const name = (file as Blob & { name?: string }).name || `image.${size.mime.split("/")[1]}`;
-    const stored = await storeFile(ctx, { kind: "image", name, mime: size.mime, bytes, isPublic: true });
-    const [row] = await ctx.tx
-      .insert(mediaAssets)
-      .values({
-        fileId: stored.fileId,
-        alt: input.alt,
-        isDecorative: input.isDecorative,
-        width: size.width,
-        height: size.height,
-        source: "upload",
-        uploadedByUserId: ctx.actor.kind === "staff" ? ctx.actor.userId : null,
-      })
-      .returning({ id: mediaAssets.id });
-    await ctx.audit({ action: "site.media.upload", entityType: "media_asset", entityId: row!.id, newValue: { fileId: stored.fileId, name, mime: size.mime, width: size.width, height: size.height, sizeBytes: bytes.byteLength } });
-    return { mediaId: row!.id, fileId: stored.fileId };
+    const { mediaId, fileId } = await addImageRecord(ctx, {
+      bytes: new Uint8Array(await file.arrayBuffer()),
+      mime: file.type || "application/octet-stream",
+      name: (file as Blob & { name?: string }).name,
+      alt: input.alt,
+      isDecorative: input.isDecorative,
+    });
+    return { mediaId, fileId };
   },
 );
 
@@ -96,7 +84,7 @@ const deleteImpl = action(
     const [row] = await ctx.tx.select().from(mediaAssets).where(eq(mediaAssets.id, input.mediaId)).for("update");
     if (!row) throw new NotFoundError("media_not_found");
     const users = await versionsUsingMedia(ctx.tx, row.id);
-    if (users.length) throw new ConflictError("media_in_use");
+    if (users.length || (await isFileUsedElsewhere(ctx.tx, row.fileId))) throw new ConflictError("media_in_use");
     const settings = await getSiteSettings(ctx.tx);
     if (settings.default_og_image_media_id === row.id) throw new ConflictError("media_in_use");
     try {

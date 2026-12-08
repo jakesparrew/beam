@@ -41,6 +41,7 @@ const { resetRuntime } = await import("@/lib/testing");
 const server = await import("./server");
 const { authorizeParams, connect, newClient, pkce, REDIRECT, setConnectorFlag, staffWith, tokenForm } = await import("./test-helpers");
 const { default: AuthorizePage } = await import("@/app/(admin-auth)/admin/oauth/authorize/page");
+const { default: ConnectPage } = await import("@/app/(admin)/admin/connect/page");
 const asMetadata = await import("@/app/.well-known/oauth-authorization-server/route");
 const prMetadata = await import("@/app/.well-known/oauth-protected-resource/[[...path]]/route");
 const registerRoute = await import("@/app/api/oauth/register/route");
@@ -276,7 +277,7 @@ describe("approve and deny", () => {
     expect(code.length).toBeGreaterThanOrEqual(43);
 
     const [grant] = await grantsOf(r.clientId);
-    expect(grant).toMatchObject({ userId: user.id, resource: "https://beam.test/api/mcp", scope: "newsletters", redirectUri: REDIRECT });
+    expect(grant).toMatchObject({ userId: user.id, resource: "https://beam.test/api/mcp", scope: "prepare", redirectUri: REDIRECT });
     expect(grant!.codeHash).not.toBe(code);
     const audit = await lastAudit("oauth.approve");
     expect(audit).toMatchObject({ entityType: "oauth_grants", entityId: grant!.id, actor: { kind: "staff", id: user.id }, newValue: { client_name: "Claude", redirect_host: "claude.ai" } });
@@ -338,5 +339,49 @@ describe("disconnecting", () => {
     expect(all).toEqual(expect.arrayContaining([a.grantId, b.grantId]));
     await server.revokeGrant(h.db, b.grantId);
     expect((await listConnections(h.db)).map((c) => c.grantId)).not.toContain(b.grantId);
+    // Made when the consent screen said less: it no longer works, so it is not shown as connected.
+    await h.db.update(oauthGrants).set({ scope: "newsletters" }).where(eq(oauthGrants.id, a.grantId));
+    expect(await listConnections(h.db, { userId: a.user.id })).toEqual([]);
+  });
+});
+
+describe("/admin/connect", () => {
+  const page = async () => renderToStaticMarkup(await ConnectPage());
+
+  it("gives the address, the steps and the start prompt, and says when one is connected", async () => {
+    const user = await staffWith(h.db, ["email.write"], "reception");
+    await signIn(user);
+    const before = await page();
+    expect(before).toContain("https://beam.test/api/mcp");
+    expect(before).toMatch(/data-testid="connector-prompt"[\s\S]*whoami/);
+    expect(before).not.toContain("connector-connected");
+    expect(before).not.toContain('data-testid="connections"');
+
+    const mine = await connect(h.db, ["email.write"], "marketing");
+    const theirs = await connect(h.db, ["email.write"], "sales");
+    await signIn(mine.user);
+    const after = await page();
+    expect(after).toContain("connector-connected");
+    // One's own only; the list of everyone needs users.manage.
+    expect(after.match(/<tr/g)).toHaveLength(2);
+    await signIn(await staffWith(h.db, ["users.manage"], "technical_admin"));
+    const admin = await page();
+    expect(admin).toContain('data-testid="connections"');
+    expect(admin).not.toContain("connector-connected");
+    expect(admin).not.toContain("connector-prompt");
+    await server.revokeGrant(h.db, theirs.grantId);
+  });
+
+  it("off: explains it and who switches it on, with a link for those who may; without a permission it does not exist", async () => {
+    await setConnectorFlag(h.db, "off");
+    await signIn(await staffWith(h.db, ["email.write"]));
+    const html = await page();
+    expect(html).toContain("connector-off");
+    expect(html).not.toContain("/admin/settings/flags");
+    expect(html).not.toContain("connector-prompt");
+    await signIn(await staffWith(h.db, ["email.write", "flags.manage"]));
+    expect(await page()).toContain("/admin/settings/flags");
+    await signIn(await staffWith(h.db, ["bookings.read"]));
+    await expect(page()).rejects.toThrow("NOT_FOUND");
   });
 });

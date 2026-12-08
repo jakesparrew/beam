@@ -46,11 +46,9 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { automationEnrolments, automationGroups, automations, automationVersions, persons, segments } from "@beam/db/schema";
 import {
-  AUTOMATION_PURPOSES,
   BuilderGraphSchema,
   graphToDefinition,
   isPublishable,
-  SLUG_RE,
   type BuilderGraph,
   type Definition,
   type DefinitionIssue,
@@ -66,47 +64,8 @@ import { enrol, loadAutomations, PERSON_LOCK, type EngineAutomation } from "./en
 import { endEnrolmentWith } from "./engine/exits";
 import { stepJobKey, stepJobPriority } from "./engine/step";
 import type { AutomationRulesValue } from "./config";
+import { auditAutomation, CreateAutomationInput, createAutomationRecord, Description, lockAutomation, Name, Priority, SaveDraftInput, writeDraft, type AutomationRow } from "./drafts";
 import { definitionHash, draftIssues } from "./queries";
-
-const Purpose = z.enum(AUTOMATION_PURPOSES);
-const Slug = z.string().trim().min(2).max(80).regex(SLUG_RE, "slug");
-const Name = z.string().trim().min(1).max(160);
-const Description = z.string().trim().max(2000);
-const GroupKey = z.string().trim().min(1).max(60);
-const Priority = z.number().int().min(0).max(1000);
-
-type AutomationRow = typeof automations.$inferSelect;
-
-/** The working copy a new automation starts with: a manual trigger and one email step at +0 (spec 5). */
-function starterDefinition(): Record<string, unknown> {
-  return {
-    schema_version: 1,
-    trigger: { manual: true },
-    anchor: "enrolment",
-    re_entry: "never",
-    exit_on: [],
-    steps: [{ key: "email_1", type: "email", template: "", at: { from: "enrolment", minutes: 0 } }],
-  };
-}
-
-async function lockAutomation(tx: Tx, id: string): Promise<AutomationRow> {
-  const [row] = await tx.select().from(automations).where(eq(automations.id, id)).for("update");
-  if (!row) throw new NotFoundError("automation_not_found");
-  return row;
-}
-
-async function groupByKey(tx: Tx, key: string): Promise<typeof automationGroups.$inferSelect> {
-  const [g] = await tx.select().from(automationGroups).where(eq(automationGroups.key, key));
-  if (!g) throw new ValidationError("group_unknown", { groupKey: "group_unknown" });
-  return g;
-}
-
-const hashOrNull = (def: unknown) => (def === null || def === undefined ? null : definitionHash(def));
-
-/** One audit row per staff action, entity type `automation` (spec 7). */
-async function auditAutomation(ctx: Ctx, actionName: string, id: string, oldValue: unknown, newValue: unknown): Promise<void> {
-  await ctx.audit({ action: actionName, entityType: "automation", entityId: id, oldValue, newValue });
-}
 
 /** A-5a: `conflict` with `dpia_not_approved:<key>` while the DPIA gate of the automation is closed. */
 async function assertDpiaGate(tx: Tx, a: AutomationRow): Promise<void> {
@@ -125,117 +84,7 @@ function issueFields(issues: readonly { path: string; code: string; severity: st
 // createAutomation, saveDraft
 // ---------------------------------------------------------------------------
 
-const CreateAutomationInput = z
-  .object({
-    slug: Slug,
-    name: Name,
-    description: Description.optional(),
-    groupKey: GroupKey,
-    isMarketing: z.boolean(),
-    purpose: Purpose.optional(),
-    priority: Priority.optional(),
-    duplicateOfId: z.uuid().optional(),
-  })
-  .refine((i) => !i.isMarketing || i.purpose !== undefined, { path: ["purpose"], message: "purpose_required" });
-
-export const createAutomation = action(
-  { name: "automation.create", audience: "staff", permission: "automations.write", input: CreateAutomationInput, audit: false },
-  async (ctx, input): Promise<{ id: string }> => {
-    const tx = ctx.tx;
-    const group = await groupByKey(tx, input.groupKey);
-    let draft: unknown = starterDefinition();
-    let gates: { requiresDpia: string | null; requiresFlag: string | null } = { requiresDpia: null, requiresFlag: null };
-    if (input.duplicateOfId) {
-      const [src] = await tx
-        .select({ draft: automations.draftDefinition, current: automationVersions.definition, requiresDpia: automations.requiresDpia, requiresFlag: automations.requiresFlag })
-        .from(automations)
-        .leftJoin(automationVersions, eq(automationVersions.id, automations.currentVersionId))
-        .where(eq(automations.id, input.duplicateOfId));
-      if (!src) throw new NotFoundError("automation_not_found");
-      draft = src.draft ?? src.current ?? draft;
-      // A-5: the duplicate copies the seed-only gates, so duplicating never removes a DPIA or flag gate.
-      gates = { requiresDpia: src.requiresDpia, requiresFlag: src.requiresFlag };
-    }
-    const userId = ctx.actor.kind === "staff" ? ctx.actor.userId : null;
-    const [row] = await tx
-      .insert(automations)
-      .values({
-        slug: input.slug,
-        name: input.name,
-        description: input.description ?? null,
-        groupId: group.id,
-        priority: input.priority ?? 100,
-        status: "draft",
-        isMarketing: input.isMarketing,
-        purpose: input.purpose ?? null,
-        draftDefinition: draft,
-        draftUpdatedAt: ctx.now,
-        draftUpdatedByUserId: userId,
-        requiresDpia: gates.requiresDpia,
-        requiresFlag: gates.requiresFlag,
-        createdByUserId: userId,
-      })
-      .onConflictDoNothing({ target: automations.slug })
-      .returning({ id: automations.id });
-    if (!row) throw new ConflictError("slug_taken");
-    await auditAutomation(ctx, "automation.create", row.id, null, {
-      slug: input.slug,
-      group: input.groupKey,
-      isMarketing: input.isMarketing,
-      purpose: input.purpose ?? null,
-      duplicateOfId: input.duplicateOfId ?? null,
-      draftHash: hashOrNull(draft),
-    });
-    return { id: row.id };
-  },
-);
-
-const SaveDraftInput = z.object({
-  automationId: z.uuid(),
-  definition: z.unknown(),
-  name: Name.optional(),
-  description: Description.nullable().optional(),
-  groupKey: GroupKey.optional(),
-  priority: Priority.optional(),
-  isMarketing: z.boolean().optional(),
-  purpose: Purpose.nullable().optional(),
-});
-
-type DraftWrite = Omit<z.infer<typeof SaveDraftInput>, "definition"> & { definition: unknown };
-
-/** The shared path of `saveDraft` and `saveBuilderGraph`: lock, write the working copy, collect its issues, audit. */
-async function writeDraft(ctx: Ctx, input: DraftWrite): Promise<{ issues: DefinitionIssue[] }> {
-  const tx = ctx.tx;
-  const a = await lockAutomation(tx, input.automationId);
-  if (a.status === "archived") throw new ConflictError("automation_archived");
-  const group = input.groupKey ? await groupByKey(tx, input.groupKey) : null;
-  const isMarketing = input.isMarketing ?? a.isMarketing;
-  const purpose = input.purpose === undefined ? a.purpose : input.purpose;
-  if (isMarketing && purpose === null) throw new ValidationError("purpose_required", { purpose: "purpose_required" });
-  const definition = input.definition === undefined ? a.draftDefinition : input.definition;
-  const patch = {
-    name: input.name ?? a.name,
-    description: input.description === undefined ? a.description : input.description,
-    groupId: group?.id ?? a.groupId,
-    priority: input.priority ?? a.priority,
-    isMarketing,
-    purpose,
-    draftDefinition: definition ?? null,
-    draftUpdatedAt: ctx.now,
-    draftUpdatedByUserId: ctx.actor.kind === "staff" ? ctx.actor.userId : null,
-    updatedAt: ctx.now,
-  };
-  await tx.update(automations).set(patch).where(eq(automations.id, a.id));
-  const { issues } = await draftIssues(tx, { id: a.id, slug: a.slug, isMarketing, purpose, groupId: patch.groupId }, definition);
-  await auditAutomation(
-    ctx,
-    "automation.update_draft",
-    a.id,
-    { name: a.name, groupId: a.groupId, priority: a.priority, isMarketing: a.isMarketing, purpose: a.purpose, draftHash: hashOrNull(a.draftDefinition) },
-    { name: patch.name, groupId: patch.groupId, priority: patch.priority, isMarketing, purpose, draftHash: hashOrNull(definition), issues: issues.length },
-  );
-  return { issues };
-}
+export const createAutomation = action({ name: "automation.create", audience: "staff", permission: "automations.write", input: CreateAutomationInput, audit: false }, createAutomationRecord);
 
 /** Saves the working copy (even with issues) and returns every issue of it (A-1, A-3, A-4). */
 export const saveDraft = action(

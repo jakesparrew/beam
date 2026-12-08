@@ -2,10 +2,11 @@
  * The tools of the Claude connector (see `registry.ts` for the three rules every tool keeps).
  * This file holds the reads of the first set (who is connected, segments, campaigns, templates,
  * the block format) and gathers the others: `newsletter.ts` (platform content, drafts, preview,
- * a test mail to oneself), `audience.ts` (the rule language, estimates, dynamic segments),
- * `campaign.ts` (draft campaigns and their check) and `automation.ts` (reads). Other modules are
- * reached through their `api.ts`. To add a tool, add an entry to one of the lists; `tools/list`,
- * `tools/call`, the permission check and the audit row follow from it.
+ * a test mail to oneself), `images.ts` (the media library), `audience.ts` (the rule language,
+ * estimates, dynamic segments), `campaign.ts` (draft campaigns and their check), `automation.ts`,
+ * `website.ts`, `forms.ts` and `centre.ts` (events, products, totals). Other modules are reached
+ * through their `api.ts`. To add a tool, add an entry to one of the lists and to
+ * `allow-list.test.ts`; `tools/list`, `tools/call`, the permission check and the audit row follow.
  */
 import { z } from "zod";
 import {
@@ -31,9 +32,13 @@ import { getRoleLabel } from "../queries";
 import { audienceTools } from "./audience";
 import { automationTools } from "./automation";
 import { campaignTools } from "./campaign";
+import { centreTools } from "./centre";
+import { formTools } from "./forms";
+import { imageTools } from "./images";
 import { newsletterTools } from "./newsletter";
 import { defineTool, type McpTool } from "./registry";
 import { CONTENT_BUDGET, fit, namesPerson, NO_SENDING, NONE, page, paged, purposesOf, reachability, ruleCount, SMALL_AUDIENCE, SMALL_AUDIENCE_NOTE, withoutPersonIds } from "./shared";
+import { websiteTools } from "./website";
 
 /** A dynamic segment's stored count under the small-audience rule; a static one (a list staff picked) as it is. */
 const segmentCount = (s: { kind: "dynamic" | "static"; lastCount: number | null }) =>
@@ -69,14 +74,38 @@ const WORKFLOW = [
   "1. whoami: what this staff member may do.",
   "2. search_content: what BEAM has to write about (events, sessions, products, webinars) and the ids blocks need.",
   "3. Audience: list_segments and get_segment for existing ones; describe_segment_rules, then estimate_audience to try a rule and create_segment to save it.",
-  "4. Newsletter: describe_email_blocks, then create_newsletter_draft (or get_template and update_newsletter_draft), in every language the audience reads.",
-  "5. preview_newsletter to read it as a recipient, then send_test_to_me so the staff member sees the real mail.",
-  "6. create_campaign_draft with the template and the segment, then check_campaign until nothing blocks.",
-  "7. Hand over: give the staff member the campaign link. They review, schedule and send in BEAM.",
+  "4. Images: list_images for what the library has; add_image_from_url, or create_upload_link so the person can send photos from a phone.",
+  "5. Newsletter: describe_email_blocks, then create_newsletter_draft (or get_template and update_newsletter_draft), in every language the audience reads.",
+  "6. preview_newsletter to read it as a recipient, then send_test_to_me so the staff member sees the real mail.",
+  "7. create_campaign_draft with the template and the segment, then check_campaign until nothing blocks.",
+  "8. Hand over: give the staff member the campaign link. They review, schedule and send in BEAM.",
+];
+
+/** The other work, each with its own order; every one ends with a link for the staff member. */
+const OTHER_WORK = [
+  "Website page: list_pages and get_page, describe_page_blocks, then create_page_draft or update_page_draft. get_booking_links gives the address of a Book button.",
+  "Event: list_sessions and get_session, then create_event_draft or update_event_draft.",
+  "Form: list_forms and get_form, describe_form_fields, then create_form_draft or update_form_draft.",
+  "Automation: list_automations and get_automation, describe_automation_steps, then create_automation_draft or update_automation_draft.",
+  "Product text: list_products and get_product, then update_product_description, which shows in the shop at once: ask first.",
+  "How things are going: get_figures for a period, list_campaigns and get_campaign for newsletters, list_sessions for places.",
+];
+
+/** What stays with a person, for the answer to "what can you not do". */
+const ONLY_STAFF = [
+  "send or schedule a newsletter, and publish its template",
+  "put a page, a form or an event live, or take one offline",
+  "switch an automation on or off",
+  "book, move or cancel a booking",
+  "see, add, change or delete a customer",
+  "anything with money: prices, VAT, orders, payments, refunds, credits, vouchers, memberships, invoices",
+  "change staff accounts, roles and settings",
+  "delete anything for good",
 ];
 
 const LIMITS = [
-  "Nothing can be sent, scheduled, published or cancelled through this connector. The only mail it causes is a test mail to the signed-in staff member's own address.",
+  "Nothing can be sent, scheduled, published or cancelled through this connector, and nothing can be booked, sold, priced or deleted for good. The only mail it causes is a test mail to the signed-in staff member's own address.",
+  "Everything it makes is a draft, except two texts that change at once: the alt text of an image and the description of a product. Show the staff member those before you change them.",
   `No tool returns a customer: results are counts, breakdowns and content. An audience of fewer than ${SMALL_AUDIENCE} people that a rule defines gets no counts, and no group that small (a campaign's recipients, an automation's people) gets a breakdown.`,
   "Every call runs with this staff member's permissions and is written to BEAM's audit trail.",
 ];
@@ -86,7 +115,7 @@ export const TOOLS: readonly McpTool[] = [
     name: "whoami",
     title: "Who is connected",
     description:
-      "The BEAM staff member this connection acts as: name, role and what that role may do with newsletters, plus the usual order of work (find content, build the audience, draft, preview, test, set up the campaign, hand over) and the limits that always hold. Call it first to learn which other tools will work.",
+      "The BEAM staff member this connection acts as: name, role and what that role may do here, plus the usual order of work for a newsletter and for pages, events, forms and automations, what only a person can do, and the limits that always hold. Call it first to learn which other tools will work.",
     input: NONE,
     permissions: [],
     access: "read",
@@ -105,11 +134,23 @@ export const TOOLS: readonly McpTool[] = [
           read_and_prepare_templates: has("email.write"),
           prepare_campaign_drafts: has("email.write"),
           send_test_mail_to_self: has("email.write"),
+          use_image_library: has("email.write") || has("site.edit"),
+          read_and_prepare_pages: has("site.edit"),
           read_automations: has("automations.write") || has("reports.read"),
+          prepare_automations: has("automations.write"),
+          read_forms: has("forms.write") || has("reports.read"),
+          prepare_forms: has("forms.write"),
+          read_sessions_and_events: has("bookings.read"),
+          prepare_events: has("bookings.override"),
+          read_products: has("pricing.write") || has("commerce.sell"),
+          change_product_descriptions: has("pricing.write"),
+          read_figures: has("reports.read"),
           may_publish_templates_in_beam: has("email.send"),
           may_send_campaigns_in_beam: has("campaigns.send"),
         },
         workflow: WORKFLOW,
+        otherWork: OTHER_WORK,
+        onlyStaffInBeam: ONLY_STAFF,
         limits: LIMITS,
         note: NO_SENDING,
       };
@@ -342,7 +383,7 @@ export const TOOLS: readonly McpTool[] = [
           "'dynamic' shows the first variant whose condition holds for the reader (their status, or an assessment outcome), else 'fallback'. It may not contain 'dynamic'.",
           "A 'text' block holds Markdown in its 'markdown' field.",
           `A button or image link ('href') matches ${BUTTON_HREF_PATTERN.source}: an https URL, or a URL that starts with a token such as {{portal_url}}.`,
-          "'image.fileId', 'product.productId', 'event.sessionId' and 'webinar.webinarId' are ids of things that exist in BEAM; never invent one. search_content finds products, events, sessions and webinars. Images are uploaded by a staff member in BEAM's editor: reuse a fileId from an existing template, or leave the image out and say so.",
+          "'image.fileId', 'product.productId', 'event.sessionId' and 'webinar.webinarId' are ids of things that exist in BEAM; never invent one. search_content finds products, events, sessions and webinars. list_images gives the 'fileId' of a picture; add_image_from_url adds one from the web, and create_upload_link gives the person a link to send their own photos.",
         ],
         jsonSchema: z.toJSONSchema(BlockDocumentSchema, { reused: "ref" }),
       },
@@ -360,4 +401,8 @@ export const TOOLS: readonly McpTool[] = [
   ...audienceTools,
   ...campaignTools,
   ...automationTools,
+  ...imageTools,
+  ...websiteTools,
+  ...formTools,
+  ...centreTools,
 ];

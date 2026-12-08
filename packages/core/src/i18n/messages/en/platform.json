@@ -235,7 +235,7 @@
       "email_templates": "Email templates",
       "bookings": "Bookings",
       "orders": "Orders & payments",
-      "connections": "Claude connector"
+      "connect": "Connect Claude"
     },
     "report": {
       "title": "Report a problem",
@@ -351,7 +351,8 @@
       "sessions_unknown": "Unknown device",
       "revoke": "Sign out",
       "sign_out_others": "Sign out on all other devices",
-      "signed_out_others": "Signed out on {count, plural, one {# other device} other {# other devices}}."
+      "signed_out_others": "Signed out on {count, plural, one {# other device} other {# other devices}}.",
+      "connect_link": "Connect your own Claude to BEAM, or disconnect it"
     },
     "jobs": {
       "title": "Background jobs",
@@ -573,11 +574,7 @@
           "ai": "Monthly budget, daily cap, model prices and sensitive processing.",
           "assistant": "Roles, models, spend caps and visitor limits of the assistant.",
           "ads": "The ad accounts whose figures are pulled every day.",
-          "platform_connections": "Who connected Claude to BEAM, and disconnecting."
-        },
-        "soon": "Coming soon",
-        "soon_desc": {
-          "platform_connections": "Connect your own Claude to BEAM to prepare newsletters and audiences."
+          "platform_connect": "Let your own Claude prepare newsletters and more, and see who is connected."
         }
       }
     },
@@ -1097,17 +1094,47 @@
       "no": "No"
     },
     "connector": {
-      "title": "Claude connector",
-      "intro": "Connect Claude to BEAM to read and prepare newsletters. Claude works as the staff member who connects it and can never send anything to customers.",
-      "own_intro": "Connect Claude to BEAM to read and prepare newsletters as you. Claude can never send anything to customers.",
+      "title": "Connect Claude",
+      "intro": "Let your own Claude work in BEAM: newsletters with photos, campaigns, pages, forms and events. It prepares, within the limits of your own role; sending and publishing is always done by you.",
       "url_label": "Connector address",
       "copy": "Copy",
       "copied": "Copied",
-      "steps_title": "Add BEAM in Claude",
-      "step_1": "In Claude, open Connectors and choose “Add custom connector”. On a Team or Enterprise plan an owner of the Claude organisation does this once for everyone.",
-      "step_2": "Name it BEAM, paste the connector address and leave the other settings as they are.",
+      "connected": "Connected",
+      "off": "The connection is switched off. An administrator switches it on under Feature flags.",
+      "off_action": "Open feature flags",
+      "step_address": "Copy the address",
+      "step_add": "Add it in Claude",
+      "tab_web": "On the web",
+      "tab_desktop": "Desktop app",
+      "tab_code": "Claude Code",
+      "web_1": "Open claude.ai and choose Customize, Connectors, “+ Add” and then “Add custom connector”.",
+      "desktop_1": "Open the Claude app and choose Customize, Connectors, “+ Add” and then “Add custom connector”. Already added on the web? Then it is here too.",
+      "step_2": "Paste the address and choose Continue. Name it BEAM, leave the rest as it is and choose Add.",
       "step_3": "Choose Connect, sign in with your BEAM login and choose Allow.",
-      "claude_code": "In Claude Code, run this command and then type /mcp to sign in:",
+      "team_note": "With Claude for Team or Enterprise, an owner first adds it once for everyone under Organization settings, Connectors. You then only do the last step.",
+      "code_1": "Run this command in a terminal:",
+      "code_2": "Start Claude Code, type /mcp and choose beam.",
+      "code_3": "Sign in with your BEAM login and choose Allow.",
+      "step_start": "Paste this into a new chat",
+      "start_prompt": "This chat is connected to BEAM, the back-office of our centre. First call the BEAM tool whoami.\nThen tell me in plain words, in a few short lines, what you can make for me in BEAM and what only I can do there.\nAfter that, ask me what I want to make and give three suggestions.\nKeep what you make as a draft: I check it and send or publish it myself in BEAM.",
+      "examples_title": "Or ask something like this",
+      "example_1": "Make a newsletter about our sessions of next week, with a photo from the library, in Dutch, French and English.",
+      "example_2": "Give me a link to add photos from my phone and put them in the newsletter.",
+      "example_3": "Which newsletters of the past three months were opened most, and what can we learn from that?",
+      "example_4": "Make an audience of clients who have not come for two months and prepare a campaign for them.",
+      "example_5": "Make a short form to ask for feedback after an event.",
+      "can_title": "Claude can",
+      "can_1": "Write newsletters and campaigns, add photos and send a test to your own address",
+      "can_2": "Make audiences and say how many people are in them",
+      "can_3": "Prepare website pages, forms, automations and events as drafts",
+      "can_4": "Improve product and image descriptions (visible at once)",
+      "can_5": "Look up sessions, free places, products and figures",
+      "only_title": "Only you can",
+      "only_1": "Send or schedule a newsletter",
+      "only_2": "Publish a page, form or event, or switch on an automation",
+      "only_3": "Book, move or cancel a session",
+      "only_4": "See, add, change or delete clients",
+      "only_5": "Change prices, orders, payments, credits, vouchers, invoices, users and settings",
       "connections_title": "Connections",
       "connections_all_intro": "Every app a staff member connected. Disconnecting ends its access at once.",
       "col_client": "App",
@@ -1116,14 +1143,13 @@
       "col_last_used": "Last used",
       "never_used": "Not used yet",
       "revoke": "Disconnect",
-      "empty": "Nothing is connected.",
       "consent_title": "Connect {client} to BEAM?",
       "consent_intro": "{client} asks to work in BEAM as you, {name}.",
-      "consent_can": "It can read segments, campaigns, automations and email templates. It can create, change and archive segments, and prepare newsletters and campaigns as drafts. It can send a test email to your own address.",
-      "consent_cannot": "It cannot send or schedule anything to customers, and it cannot publish. It gets no customer data: only counts and content.",
+      "consent_can": "It can read newsletters, audiences, automations, pages, forms, sessions, products and figures, as far as your own role allows. It can prepare newsletters, campaigns, pages, forms, automations and events as drafts, change audiences and add photos. Changes to product and image descriptions are visible at once. It can send a test email to your own address.",
+      "consent_cannot": "It cannot send, schedule, publish or switch on anything for customers, cannot book or cancel, and cannot change clients, prices, orders or payments. It gets no customer data: only counts and content.",
       "consent_redirect": "After your choice you go back to {host}. Only continue if you started this yourself in Claude.",
       "consent_loopback": "This app runs on your own computer.",
-      "consent_revoke_hint": "You can disconnect at any time under My account.",
+      "consent_revoke_hint": "You can disconnect at any time under Connect Claude.",
       "allow": "Allow",
       "deny": "Deny",
       "working": "One moment…",
@@ -1131,8 +1157,21 @@
       "error_title": "This connection cannot be made",
       "error_unknown_client": "BEAM does not know this app. Remove the connector in Claude and add it again.",
       "error_invalid_redirect_uri": "The app asked to return to an address it did not register. Nothing was connected.",
-      "error_no_permission": "Your BEAM role cannot use the Claude connector. Ask an owner for access to email.",
-      "soon_intro": "Soon you can connect your own Claude to BEAM. Claude will prepare newsletters, audiences and campaigns for you; sending is always done by you in BEAM."
+      "error_no_permission": "Your BEAM role cannot use the Claude connector. Ask an owner for access to email."
+    },
+    "photos": {
+      "title": "Add photos",
+      "intro": "The photos go into the BEAM media library, where Claude can use them. The link works for half an hour.",
+      "left": "{count, plural, one {You can add # photo.} other {You can add # photos.}}",
+      "choose": "Choose photos",
+      "busy": "Adding…",
+      "added": "Added",
+      "done": "Done. Go back to Claude and say that the photos are there.",
+      "failed": "Not added, try again",
+      "failed_type": "Not added: use a JPG, PNG, WebP or GIF",
+      "failed_size": "Not added: the photo is too large",
+      "failed_limit": "Not added: the limit for today is reached",
+      "invalid": "This link no longer works. Ask Claude for a new one."
     }
   }
 }

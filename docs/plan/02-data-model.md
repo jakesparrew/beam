@@ -301,7 +301,7 @@ Constraints and indexes: unique index `users_email_lower_uq` on `lower(email)`; 
 Indexes: `auth_sessions_user_idx (user_id)`, `auth_sessions_expires_idx (expires_at)`. Check `absolute_expires_at >= created_at`.
 
 ##### `auth_verification_tokens` (Auth.js adapter)
-`identifier text not null`, `token text not null` (Auth.js stores sha256(token + AUTH_SECRET)), `expires_at timestamptz not null` (property `expires`), `created_at timestamptz not null default now()`. Primary key `(identifier, token)`. Identifiers: plain lower-cased email for customer magic links (15 min), `staff-invite:<user_id>` (72 h), `password-reset:<user_id>` (1 h). Index on `expires_at`.
+`identifier text not null`, `token text not null` (Auth.js stores sha256(token + AUTH_SECRET)), `expires_at timestamptz not null` (property `expires`), `created_at timestamptz not null default now()`. Primary key `(identifier, token)`. Identifiers: plain lower-cased email for customer magic links (15 min), `staff-invite:<user_id>` (72 h), `password-reset:<user_id>` (1 h), `connector-photo:<grant_id>:<n>` (30 min; one row per photo a Claude connector upload link still takes, `token` = sha256 of `connector-photo:` + code). Index on `expires_at`.
 
 ##### `roles`
 `id uuid pk`, `key roles_key not null unique`, `name jsonb not null` (LocalizedText), `description jsonb not null default '{}'`, `permissions text[] not null default '{}'`, `seeded_permissions text[] not null default '{}'` (every permission a seed has ever granted, so a seed never re-grants one the owner removed), `is_system boolean not null default true`, `updated_by_user_id uuid` FK `users.id`, `created_at`, `updated_at`. Check `roles_owner_all_ck`: `key <> 'owner' or permissions = '{*}'`. Invariant: `'*'` appears only on `owner` and means every permission in `registry/permissions.generated.ts`, including ones added later. All nine rows are seeded; roles are not created or deleted in V1.
@@ -3383,7 +3383,7 @@ Format `ff_<module>_<name>` (check `^ff_[a-z]+_[a-z0-9_]+$`). Declared in the ow
 | `ff_ops_retention` | ops | R2 | retention lists and B2C pipeline screens |
 | `ff_ops_marketing` | ops | R3 | ads and marketing dashboards |
 | `ff_ops_ai` | ops | R4 | NL questions, custom dashboards, weekly summary |
-| `ff_platform_mcp_connector` | platform | R4 | Claude connector: the MCP endpoint, its OAuth sign-in for staff and the connection pages. Only `on` enables it (`testers` counts as off) |
+| `ff_platform_mcp_connector` | platform | R4 | Claude connector: the MCP endpoint, its OAuth sign-in for staff and the photo upload links. `/admin/connect` explains it while it is off. Only `on` enables it (`testers` counts as off) |
 | `ff_webinar_portal` | webinar | R2 | portal webinars pages |
 
 No other flag exists (`ff_ops_custom_dashboards` and `ff_automation_builder` do not).

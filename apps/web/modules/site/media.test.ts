@@ -6,8 +6,8 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DbHandle } from "@beam/db";
-import { auditLog, files, mediaAssets, pages, pageVersions } from "@beam/db/schema";
-import { createTestDb } from "@beam/db/testing";
+import { auditLog, files, mediaAssets, pages, pageVersions, sessions } from "@beam/db/schema";
+import { createTestDb, makeSession } from "@beam/db/testing";
 
 const jar = new Map<string, string>();
 vi.mock("next/headers", () => ({
@@ -81,6 +81,14 @@ describe("uploadMedia", () => {
 });
 
 describe("updateMedia and deleteMedia", () => {
+  it("refuses to delete an image that an event shows", async () => {
+    const m = await makeMedia(h.db);
+    const event = await makeSession(h.db, { kind: "event", imageFileId: m.fileId });
+    expect(await deleteMedia({ mediaId: m.id })).toMatchObject({ ok: false, error: { code: "conflict", message: "media_in_use" } });
+    await h.db.update(sessions).set({ imageFileId: null }).where(eq(sessions.id, event.id));
+    expect(await deleteMedia({ mediaId: m.id })).toMatchObject({ ok: true });
+  });
+
   it("updates alt, decorative, caption and credit", async () => {
     const m = await makeMedia(h.db, {});
     expect(await updateMedia({ mediaId: m.id, alt: { en: "Pool" }, isDecorative: true, caption: { en: "The pool" }, credit: "Photo: BEAM" })).toMatchObject({ ok: true });

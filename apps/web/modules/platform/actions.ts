@@ -1420,6 +1420,17 @@ export const denyConnection = action(
   },
 );
 
+/** One photo from a connector upload link (`/admin/photos/[code]`). No session: the code in the form is the key. */
+export const uploadLinkPhoto = action(
+  { name: "oauth.upload_link_photo", audience: "public", input: z.instanceof(FormData), audit: false, rateLimit: (_input, { ip }) => ({ route: "api", ip }) },
+  async (ctx, form): Promise<{ left: number }> => {
+    const [code, file] = [form.get("code"), form.get("file")];
+    if (typeof code !== "string" || !(file instanceof Blob)) throw new AppError("validation", "file_required", { file: "required" });
+    const { storeLinkPhoto } = await import("./mcp/upload-link");
+    return storeLinkPhoto(ctx, { code, file, name: (file as Blob & { name?: string }).name ?? "photo" });
+  },
+);
+
 /** Ends a connection at once. One's own for every staff member; another's needs `users.manage`. */
 export const revokeConnection = action(
   { name: "oauth.revoke", audience: "staff", input: z.object({ grantId: z.string().uuid() }), audit: false },

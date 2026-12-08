@@ -1,13 +1,13 @@
 /**
- * The automation tools of the Claude connector, read only: the list, and one automation with its
- * trigger, steps and the templates its email steps send. The permission, an unknown id, and no
- * person in a result: counts of enrolments, never who is enrolled, and no person id or webhook
- * secret from a definition.
+ * The automation tools of the Claude connector: the list, and one automation with its trigger,
+ * steps and the templates its email steps send. The permission, an unknown id, and no person in a
+ * result: counts of enrolments, never who is enrolled, and no person id or webhook secret from a
+ * definition. And the drafts: nothing is switched on, and the version that runs is never written.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTestDb, makePerson } from "@beam/db/testing";
 import type { DbHandle } from "@beam/db";
-import { automationEnrolments, automations, emailTemplates } from "@beam/db/schema";
+import { automationEnrolments, automations, automationVersions, emailTemplates } from "@beam/db/schema";
 import type { Definition } from "@beam/core/automation";
 
 process.env.APP_URL = "https://beam.test";
@@ -18,7 +18,7 @@ const { resetRuntime } = await import("@/lib/testing");
 const { publishedTemplate } = await import("@/modules/email/email-p6.fixtures");
 const { def, makeAutomation, makeGroup } = await import("@/modules/automation/engine/automation-p2.fixtures");
 const { connectStaff, expectNoPerson, toolRunner } = await import("./test-helpers");
-const { describeTool, mayUse } = await import("./registry");
+const { mayUse } = await import("./registry");
 const { TOOLS } = await import("./tools");
 
 const UNKNOWN = "00000000-0000-4000-8000-00000000abcd";
@@ -81,12 +81,50 @@ describe("permissions", () => {
     }
     const builder = await connectStaff(h.db, ["email.write", "automations.write"], "management");
     expect(await t.run("list_automations", {}, builder.identity)).toHaveProperty("automations");
+    // Reading reports does not open the drafts.
+    expect(TOOLS.filter((tool) => tool.access === "write" && mayUse(me.identity.actor, tool)).map((tool) => tool.name)).not.toContain("create_automation_draft");
+    expect(await t.raw("update_automation_draft", { automationId: id.welcome, name: "x" })).toBeNull();
+  });
+});
+
+describe("drafts", () => {
+  const manual = () => def({ trigger: { manual: true } });
+  let builder: Awaited<ReturnType<typeof connectStaff>>;
+  let groupKey = "";
+  beforeAll(async () => {
+    builder = await connectStaff(h.db, ["email.write", "automations.write"], "management");
+    groupKey = (await makeGroup(h.db, { name: "Drafts" })).key;
+  });
+  const rowOf = async (automationId: unknown) => (await h.db.select().from(automations).where(eq(automations.id, String(automationId))))[0]!;
+
+  it("a new journey is switched off and has no version that could run", async () => {
+    const format = await t.run("describe_automation_steps", {}, builder.identity);
+    expect(JSON.stringify(format)).toContain(groupKey);
+    const made = await t.run("create_automation_draft", { name: "Win back", slug: "mcp-win-back", groupKey, isMarketing: true, purpose: "newsletter", definition: manual() }, builder.identity);
+    expect(await rowOf(made.id)).toMatchObject({ status: "draft", currentVersionId: null, purpose: "newsletter" });
+    expect(made).toMatchObject({ state: "draft", link: `https://beam.test/admin/automations/${String(made.id)}` });
+    await t.run("update_automation_draft", { automationId: made.id, name: "Come back" }, builder.identity);
+    expect(await rowOf(made.id)).toMatchObject({ name: "Come back", status: "draft", currentVersionId: null, draftDefinition: { trigger: { manual: true } } });
+    expect(await t.refused("create_automation_draft", { name: "Bad", slug: "mcp-bad", groupKey, isMarketing: false, definition: { steps: "all" } }, builder.identity)).toMatch(/describe_automation_steps/);
+    expect(await t.refused("create_automation_draft", { name: "On", slug: "mcp-on", groupKey, isMarketing: false, definition: manual(), status: "active" }, builder.identity)).toMatch(/Invalid arguments/);
   });
 
-  it("both tools read, and no tool changes an automation", () => {
-    const names = TOOLS.filter((tool) => /automation/.test(tool.name)).map((tool) => tool.name);
-    expect(names.sort()).toEqual(["get_automation", "list_automations"]);
-    for (const tool of TOOLS.filter((x) => names.includes(x.name))) expect(describeTool(tool).annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false, openWorldHint: false });
+  it("a change to one that runs stays in the working copy; its name and purpose would change at once", async () => {
+    const running = await makeAutomation(h.db, { slug: "mcp-running", group: await makeGroup(h.db, { name: "Running" }) });
+    const versions = () => h.db.select().from(automationVersions).where(eq(automationVersions.automationId, running.id));
+    const before = await versions();
+    await t.run("update_automation_draft", { automationId: running.id, definition: manual() }, builder.identity);
+    expect(await versions()).toEqual(before);
+    expect(await rowOf(running.id)).toMatchObject({ status: "active", currentVersionId: running.versionId, draftDefinition: { trigger: { manual: true } } });
+    expect(await t.run("get_automation", { automationId: running.id }, builder.identity)).toMatchObject({ definitionSource: "published", definition: { trigger: { event: "test.happened" } } });
+    for (const meta of [{ name: "x" }, { isMarketing: false }, { purpose: "events" }, { groupKey }]) expect(await t.refused("update_automation_draft", { automationId: running.id, ...meta }, builder.identity)).toMatch(/would change at once/);
+  });
+
+  it("no step that calls another address and no rule about one person, and no change to one that has them", async () => {
+    const webhook = def({ steps: [{ key: "tell", type: "webhook", url: "https://hooks.example.com/in" }] });
+    const person = def({ trigger: { event: "booking.confirmed", where: { "data.owner_person_id": UNKNOWN } } });
+    for (const definition of [webhook, person]) expect(await t.refused("create_automation_draft", { name: "No", slug: "mcp-no", groupKey, isMarketing: false, definition }, builder.identity)).toMatch(/only a staff member changes it/);
+    expect(await t.refused("update_automation_draft", { automationId: id.welcome, definition: manual() }, builder.identity)).toMatch(/only a staff member changes it/);
   });
 });
 

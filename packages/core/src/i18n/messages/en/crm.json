@@ -786,7 +786,9 @@
       "webinar_poll_answered": "Answered a poll",
       "webinar_cta_clicked": "Clicked the button in the webinar",
       "webinar_question_asked": "Asked a question in the webinar",
-      "webinar_chat_posted": "Wrote in the webinar chat"
+      "webinar_chat_posted": "Wrote in the webinar chat",
+      "via_mail": "via email “{mail}”",
+      "via_mail_button": "via email “{mail}”, button “{button}”"
     },
     "duplicates": {
       "title": "Possible duplicates",

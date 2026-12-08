@@ -239,6 +239,17 @@ export async function getSegmentRef(tx: DbOrTx, segmentId: string): Promise<{ id
   return row ?? null;
 }
 
+/** The oldest saved dynamic segment with exactly this rule and no exclusions (jsonb equality: key order does not count). */
+export async function findSegmentByRule(tx: DbOrTx, definition: unknown): Promise<string | null> {
+  const [row] = await tx
+    .select({ id: segments.id })
+    .from(segments)
+    .where(and(eq(segments.isArchived, false), eq(segments.kind, "dynamic"), sql`${segments.definition} = ${JSON.stringify(definition)}::jsonb`, sql`cardinality(${segments.excludeSegmentIds}) = 0`))
+    .orderBy(asc(segments.createdAt))
+    .limit(1);
+  return row?.id ?? null;
+}
+
 /** platform's Claude connector: one segment's own row (rule, exclusions, stored count). Never a member. */
 export async function getSegmentDetail(tx: DbOrTx, segmentId: string) {
   const [row] = await tx

@@ -61,6 +61,7 @@ export { applyTag, listTagKeys, removeTag } from "./tags/api";
 export {
   countSegmentRefreshErrors,
   createStaticSegment,
+  findSegmentByRule,
   getSegmentAggregates,
   getSegmentDetail,
   getSegmentRef,

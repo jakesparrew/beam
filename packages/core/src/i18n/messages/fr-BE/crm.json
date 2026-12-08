@@ -786,7 +786,9 @@
       "webinar_poll_answered": "A répondu à un sondage",
       "webinar_cta_clicked": "A cliqué sur le bouton du webinaire",
       "webinar_question_asked": "A posé une question au webinaire",
-      "webinar_chat_posted": "A écrit dans le chat du webinaire"
+      "webinar_chat_posted": "A écrit dans le chat du webinaire",
+      "via_mail": "via l’e-mail « {mail} »",
+      "via_mail_button": "via l’e-mail « {mail} », bouton « {button} »"
     },
     "duplicates": {
       "title": "Doublons possibles",

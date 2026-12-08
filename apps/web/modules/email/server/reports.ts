@@ -45,7 +45,8 @@ export type ReportStats = {
   unsubscribeRate: number | null;
 };
 
-export type LinkClicks = { linkIndex: number; url: string | null; uniqueClicks: number; clicks: number };
+/** `name`: the text on the button, added when the report is read. */
+export type LinkClicks = { linkIndex: number; url: string | null; uniqueClicks: number; clicks: number; name?: string | null };
 export type LocaleCounts = { locale: string; recipients: number; sent: number; delivered: number; uniqueOpens: number; uniqueClicks: number };
 export type TimelineBucket = { at: string; sent: number };
 export type BounceRow = { emailMessageId: string; personId: string | null; email: string | null; kind: "hard" | "soft" | "complaint"; at: Date | null };

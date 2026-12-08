@@ -604,7 +604,77 @@
       "segment_new": "Nouvelle audience",
       "estimate_pick": "Choisissez une audience pour voir combien de personnes le reçoivent.",
       "reachable_of": "personnes sur {total} le reçoivent",
-      "recipients_search": "Chercher par nom ou e-mail"
+      "recipients_search": "Chercher par nom ou e-mail",
+      "mode_filters": "Filtres",
+      "mode_saved": "Audience enregistrée",
+      "filters_title": "Filtrez vos clients",
+      "segment_none": "Pas encore d'audience enregistrée",
+      "sample_more": "et {count} autres",
+      "presets": {
+        "everyone": "Tout le monde",
+        "members": "Membres",
+        "lapsed": "Absents depuis 60 jours",
+        "leads": "Jamais venus",
+        "credits": "Séances restantes",
+        "events": "Participants aux événements"
+      },
+      "filters": {
+        "any": "Tout",
+        "language": {
+          "label": "Langue"
+        },
+        "member": {
+          "label": "Abonnement",
+          "yes": "Membre",
+          "no": "Pas membre"
+        },
+        "last_visit": {
+          "label": "Dernière visite",
+          "month": "Ces 30 derniers jours",
+          "quarter": "Ces 90 derniers jours",
+          "lapsed": "Il y a plus de 60 jours",
+          "long": "Il y a plus de 6 mois",
+          "never": "Jamais venu"
+        },
+        "visits": {
+          "label": "Nombre de visites",
+          "one": "1 visite",
+          "few": "2 à 5 visites",
+          "many": "Plus de 5 visites"
+        },
+        "upcoming": {
+          "label": "Réservation à venir",
+          "yes": "A réservé",
+          "no": "Rien de prévu"
+        },
+        "credits": {
+          "label": "Séances restantes",
+          "any": "Jour ou nuit",
+          "day": "Séances de jour",
+          "night": "Séances de nuit",
+          "none": "Plus de séances"
+        },
+        "spent": {
+          "label": "Dépensé",
+          "some": "À partir de 100 €",
+          "more": "À partir de 500 €",
+          "most": "À partir de 1 000 €"
+        },
+        "events": {
+          "label": "Événements",
+          "yes": "Déjà venu à un événement",
+          "no": "Pas encore d'événement"
+        },
+        "engaged": {
+          "label": "E-mails, 90 derniers jours",
+          "clicked": "A cliqué sur un lien",
+          "opened": "A ouvert un e-mail",
+          "quiet": "N'a rien ouvert"
+        },
+        "tag": {
+          "label": "Étiquette"
+        }
+      }
     },
     "report": {
       "frozen": "Chiffres figés le {date}",
@@ -624,7 +694,7 @@
       "reason_skipped_consent": "Pas de consentement",
       "reason_skipped_translation": "Traduction manquante",
       "reason_skipped_unreachable": "Injoignable",
-      "links_title": "Clics par lien",
+      "links_title": "Clics par bouton",
       "links_empty": "Pas encore de clics.",
       "locales_title": "Par langue",
       "bounces_title": "Non remis ou signalé comme spam",
@@ -642,7 +712,16 @@
       "row_opened": "Ouvert",
       "row_clicked": "Cliqué",
       "revenue_orders": "{orders} commandes, dont {first} premiers achats",
-      "locale_opened": "{opened} sur {sent} ouverts"
+      "locale_opened": "{opened} sur {sent} ouverts",
+      "row_booked": "Réservé",
+      "bookings_title": "Réservations grâce à cette newsletter",
+      "bookings_hint": "Réservé par le client dans les {days} jours après un clic dans cette newsletter ; le dernier clic compte.",
+      "bookings_empty": "Personne n'a encore réservé après un clic.",
+      "bookings_more": "et {count} autres réservations",
+      "via_button": "via « {button} »",
+      "kind_day": "Séance de jour",
+      "kind_night": "Nuit",
+      "kind_event": "Événement"
     },
     "deliverability": {
       "title": "E-mail",

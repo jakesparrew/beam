@@ -96,6 +96,19 @@ export async function getAudienceEstimate(db: DbOrTx, input: AudienceInput): Pro
   return out;
 }
 
+/** The first names of the people who would get it, for the Audience step. */
+export async function getAudienceSample(db: DbOrTx, input: AudienceInput, limit = 8): Promise<{ id: string; name: string }[]> {
+  const persons =
+    "audience" in input ? reachabilityOf(sql`select distinct a.person_id from (${input.audience}) a`, input.purpose) : reachabilitySql(input.segmentId, input.excludeSegmentIds ?? [], input.purpose);
+  return rowsOf<{ id: string; name: string }>(
+    await db.execute(sql`
+      select p.id, concat_ws(' ', p.first_name, p.last_name) as name
+      from (${persons}) x join persons p on p.id = x.person_id
+      where x.is_reachable and concat_ws(' ', p.first_name, p.last_name) <> ''
+      order by p.last_name nulls last, p.first_name nulls last, p.id limit ${limit}`),
+  );
+}
+
 /** The locales with at least one reachable person (rule 26: the template must be complete for them). */
 export function audienceLocales(estimate: AudienceEstimate): Locale[] {
   return LOCALES.filter((l) => estimate.byLocale[l] > 0);

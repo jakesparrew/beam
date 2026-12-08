@@ -493,7 +493,7 @@ export function ActivityList({
             className="mt-1.5 size-1.5 rounded-full bg-border"
           />
           <span className="grid min-w-0 leading-snug">
-            <span className="truncate">
+            <span className="line-clamp-3">
               {r.href ? (
                 <Link href={r.href as never} className="font-medium after:absolute after:inset-0 after:content-['']">
                   {r.summary}

@@ -6,17 +6,18 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb } from "@beam/db/testing";
-import { makePerson } from "@beam/db/testing/factories";
+import { makePerson, makeSession } from "@beam/db/testing/factories";
 import { makeOrder, makePaidOrder } from "@beam/db/testing/commerce-factories";
 import type { DbHandle } from "@beam/db";
-import { automationEnrolments, automationGroups, automations, automationVersions, emailMessages, orders, vEmailAttribution } from "@beam/db/schema";
+import { automationEnrolments, automationGroups, automations, automationVersions, bookings, emailEvents, emailMessages, orders, vEmailAttribution } from "@beam/db/schema";
 import { eq, sql } from "@/lib/ctx";
 import { resetRuntime } from "@/lib/testing";
 import { getCampaignAttribution as apiGetCampaignAttribution } from "../api";
 import { campaignRow, staff } from "../email-p6.fixtures";
 import { templateVersion } from "../email-p7.fixtures";
 import { getCampaignReport } from "../queries";
-import { campaignAttributionTotals, getCampaignAttribution } from "./attribution";
+import { automationMailStats, campaignAttributionTotals, getCampaignAttribution, linkName, linkNames, mailBookings, mailSources } from "./attribution";
+import { appOrigin } from "./merge-fields";
 
 let h: DbHandle;
 let versionId: string;
@@ -206,5 +207,50 @@ describe("v_email_attribution and getCampaignAttribution", () => {
     const report = await getCampaignReport(h.db, c.id);
     expect(report?.attribution).toEqual({ orders: 1, revenueCents: 7_500, firstPurchases: 1 });
     expect(await getCampaignReport(h.db, crypto.randomUUID())).toBeNull();
+  });
+});
+
+describe("bookings after a click", () => {
+  const click = (messageId: string, occurredAt: Date, url: string) => h.db.insert(emailEvents).values({ emailMessageId: messageId, type: "clicked", source: "tracking", url, linkIndex: 0, occurredAt });
+  const book = async (personId: string, createdAt: Date, o: Partial<typeof bookings.$inferInsert> = {}) => {
+    const session = await makeSession(h.db, { startsAt: at(30), endsAt: new Date(at(30).getTime() + 7_200_000) });
+    const [b] = await h.db.insert(bookings).values({ sessionId: session.id, personId, status: "confirmed", paidWith: "free", source: "site", createdAt, ...o }).returning();
+    return b!;
+  };
+
+  it("counts a booking made within 7 days of the last click, for the mail of that click only", async () => {
+    const [first, second] = [await campaign("Booking news 1"), await campaign("Booking news 2")];
+    const p = await makePerson(h.db, { firstName: "Els", lastName: "Peeters" });
+    const m1 = await message(p.id, { campaignId: first.id, clickedAt: at(0) });
+    const m2 = await message(p.id, { campaignId: second.id, clickedAt: at(1) });
+    await click(m1.id, at(0), "https://beam.be/nl/a");
+    await click(m2.id, at(1), "https://beam.be/nl/b");
+    const b = await book(p.id, at(2));
+    const late = await book(p.id, at(12));
+    const byStaff = await book(p.id, at(2), { source: "admin" });
+    const cancelled = await book(p.id, at(2), { status: "cancelled", cancelledAt: at(3), cancelReasonCode: "customer" });
+
+    expect(await mailBookings(h.db, { campaignId: first.id })).toEqual([]);
+    expect(await mailBookings(h.db, { campaignId: second.id })).toMatchObject([{ bookingId: b.id, personName: "Els Peeters", name: "Booking news 2", url: "https://beam.be/nl/b" }]);
+    const sources = await mailSources(h.db, { bookingIds: [b.id, late.id, byStaff.id, cancelled.id], orderIds: [] });
+    expect([...sources.keys()].sort()).toEqual([b.id, cancelled.id].sort());
+    expect(await getCampaignReport(h.db, second.id, { unmasked: false })).toMatchObject({ bookedPersons: 1, bookings: [{ bookingId: b.id, personName: "", button: "beam.be/nl/b" }] });
+  });
+
+  it("counts a second click on an older mail, and bookings from an automation", async () => {
+    const p = await makePerson(h.db);
+    const e = await enrolment(p.id, "Booking journey");
+    const m = await message(p.id, { enrolmentId: e.enrolmentId, clickedAt: at(0) });
+    await click(m.id, at(0), "https://beam.be/nl/a");
+    await click(m.id, at(20), "https://beam.be/nl/a");
+    const b = await book(p.id, at(21));
+    expect(await mailBookings(h.db, { automationId: e.automationId })).toMatchObject([{ bookingId: b.id, name: "Booking journey" }]);
+    expect([...(await automationMailStats(h.db, e.automationId)).values()]).toEqual([{ sent: 1, tracked: 1, opened: 0, clicked: 1 }]);
+  });
+
+  it("names a link by its button, its picture or its text, else by the page", () => {
+    const names = linkNames({ locales: { "nl-BE": [{ type: "columns", columns: [{ blocks: [{ type: "button", label: "Schrijf je in", href: "https://x.be/in" }, { type: "image", alt: "Zaal", href: "https://x.be/zaal" }] }] }, { type: "text", markdown: "Lees [meer hier](https://x.be/meer)." }, { type: "button", label: "Boek nu", href: "{{portal_url}}" }], en: [{ type: "button", label: "Book now", href: "{{portal_url}}" }] } });
+    expect(["nl", "en"].map((l) => linkName(`${appOrigin()}/${l}/account`, names))).toEqual(["Boek nu", "Book now"]);
+    expect(["https://x.be/in", "https://x.be/zaal", "https://x.be/meer", "https://www.beam.be/nl/events/?utm=1"].map((u) => linkName(u, names))).toEqual(["Schrijf je in", "Zaal", "meer hier", "beam.be/nl/events"]);
   });
 });

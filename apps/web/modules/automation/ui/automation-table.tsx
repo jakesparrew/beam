@@ -64,21 +64,22 @@ export function AutomationHeader({
   );
 }
 
-/** The stats tiles of `v_automation_stats`. */
-export function StatTiles({ stats, l }: { stats: Record<"activeCount" | "completedCount" | "entered7d" | "sent7d" | "failed7d", number>; l: Labels }) {
-  const tiles = [
+/** How it is going, on one line: the people in it (`v_automation_stats`), its mails and the bookings they brought; failures only when there are any. */
+export function StatLine({ stats, mails, bookings, l, locale }: { stats: Record<"activeCount" | "completedCount" | "failed7d", number>; mails: Record<"sent" | "tracked" | "opened" | "clicked", number> | null; bookings: number; l: Labels; locale: string }) {
+  const pct = (n: number, of: number) => new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(n / of);
+  const items: [string, string | number][] = [
     ["stat_active", stats.activeCount],
     ["stat_completed", stats.completedCount],
-    ["stat_entered_7d", stats.entered7d],
-    ["stat_sent_7d", stats.sent7d],
-    ["stat_failed_7d", stats.failed7d],
-  ] as const;
+    ...(mails ? ([["stat_mails", mails.sent]] as [string, number][]) : []),
+    ...(mails?.tracked ? ([["stat_opened", pct(mails.opened, mails.tracked)], ["stat_clicked", pct(mails.clicked, mails.tracked)], ["stat_bookings", bookings]] as [string, number | string][]) : []),
+    ...(stats.failed7d ? ([["stat_failed_7d", stats.failed7d]] as [string, number][]) : []),
+  ];
   return (
-    <dl className="grid grid-cols-2 divide-border rounded-xl border border-border bg-card sm:grid-cols-5 sm:divide-x" data-testid="automation-stats">
-      {tiles.map(([key, n]) => (
-        <div key={key} className="grid content-start gap-0.5 px-5 py-3">
-          <dt className="text-[0.75rem] font-medium text-muted-foreground">{l[`detail.${key}`]}</dt>
-          <dd className={`text-[1.375rem] leading-tight font-semibold tracking-[-0.02em] tabular-nums ${key === "stat_failed_7d" && n > 0 ? "text-[var(--status-bad)]" : ""}`}>{n}</dd>
+    <dl className="flex flex-wrap gap-x-6 gap-y-1.5 text-[0.8125rem]" data-testid="automation-stats">
+      {items.map(([key, n]) => (
+        <div key={key} className="flex items-baseline gap-1.5">
+          <dd className={`order-first font-semibold tabular-nums ${key === "stat_failed_7d" ? "text-[var(--status-bad)]" : ""}`}>{n}</dd>
+          <dt className="text-muted-foreground">{l[`detail.${key}`]}</dt>
         </div>
       ))}
     </dl>
@@ -114,15 +115,19 @@ export function describeTrigger(def: Definition, l: Labels, segmentNames: Record
   return where ? `${base}, ${fill(l["detail.trigger_where"], { conditions: where })}` : base;
 }
 
-/** A step offset in words: "+1 d 2 h after the enrolment", "-7 d from the event date at 10:00". */
-export function describeAt(at: At | undefined, l: Labels): string {
-  if (!at) return l["editor.at_none"] ?? "";
-  const sign = at.minutes < 0 ? "-" : "+";
-  const m = Math.abs(at.minutes);
-  const d = Math.floor(m / 1440);
-  const h = Math.floor((m % 1440) / 60);
-  const min = m % 60;
-  const parts = [d ? `${d} d` : "", h ? `${h} h` : "", min || (!d && !h) ? `${min} min` : ""].filter(Boolean).join(" ");
-  const from = l[`editor.at_${at.from}`] ?? at.from;
-  return `${sign}${parts} · ${from}${at.snap_to ? ` · ${at.snap_to}` : ""}`;
+/** Minutes in words: "7 dagen", "1 dag 2 uur". */
+export function duration(minutes: number, locale: string): string {
+  const m = Math.abs(minutes);
+  const parts = [["day", Math.floor(m / 1440)], ["hour", Math.floor((m % 1440) / 60)], ["minute", m % 60]] as const;
+  return parts
+    .filter(([, n]) => n)
+    .map(([unit, n]) => new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" }).format(n))
+    .join(" ");
+}
+
+/** When a step runs, in words: "7 dagen voor de datum, om 10:00", "Meteen na de start". */
+export function describeAt(at: At, l: Labels, locale: string): string {
+  const side = at.minutes === 0 ? "now" : at.minutes < 0 ? "before" : "after";
+  const words = fill(l[`detail.at_${at.from}_${side}`], { time: duration(at.minutes, locale) });
+  return at.snap_to ? fill(l["detail.at_snap"], { when: words, time: at.snap_to }) : words;
 }

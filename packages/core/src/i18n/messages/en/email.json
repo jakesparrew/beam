@@ -604,7 +604,77 @@
       "segment_new": "New audience",
       "estimate_pick": "Choose an audience to see how many people get this.",
       "reachable_of": "of {total} people get this",
-      "recipients_search": "Search by name or email"
+      "recipients_search": "Search by name or email",
+      "mode_filters": "Filters",
+      "mode_saved": "Saved audience",
+      "filters_title": "Filter your customers",
+      "segment_none": "No saved audiences yet",
+      "sample_more": "and {count} more",
+      "presets": {
+        "everyone": "Everyone",
+        "members": "Members",
+        "lapsed": "Not seen for 60 days",
+        "leads": "Never visited",
+        "credits": "Sessions left",
+        "events": "Event visitors"
+      },
+      "filters": {
+        "any": "Any",
+        "language": {
+          "label": "Language"
+        },
+        "member": {
+          "label": "Membership",
+          "yes": "Member",
+          "no": "Not a member"
+        },
+        "last_visit": {
+          "label": "Last visit",
+          "month": "In the last 30 days",
+          "quarter": "In the last 90 days",
+          "lapsed": "More than 60 days ago",
+          "long": "More than 6 months ago",
+          "never": "Never visited"
+        },
+        "visits": {
+          "label": "Number of visits",
+          "one": "1 visit",
+          "few": "2 to 5 visits",
+          "many": "More than 5 visits"
+        },
+        "upcoming": {
+          "label": "Upcoming booking",
+          "yes": "Has a booking",
+          "no": "Nothing planned"
+        },
+        "credits": {
+          "label": "Sessions left",
+          "any": "Day or night",
+          "day": "Day sessions",
+          "night": "Night sessions",
+          "none": "No sessions left"
+        },
+        "spent": {
+          "label": "Spent",
+          "some": "€100 or more",
+          "more": "€500 or more",
+          "most": "€1,000 or more"
+        },
+        "events": {
+          "label": "Events",
+          "yes": "Has been to an event",
+          "no": "No event yet"
+        },
+        "engaged": {
+          "label": "Emails, last 90 days",
+          "clicked": "Clicked a link",
+          "opened": "Opened an email",
+          "quiet": "Opened nothing"
+        },
+        "tag": {
+          "label": "Tag"
+        }
+      }
     },
     "report": {
       "frozen": "Numbers frozen on {date}",
@@ -624,7 +694,7 @@
       "reason_skipped_consent": "No consent",
       "reason_skipped_translation": "Translation missing",
       "reason_skipped_unreachable": "Unreachable",
-      "links_title": "Clicks per link",
+      "links_title": "Clicks per button",
       "links_empty": "No clicks yet.",
       "locales_title": "Per language",
       "bounces_title": "Not delivered or reported as spam",
@@ -642,7 +712,16 @@
       "row_opened": "Opened",
       "row_clicked": "Clicked",
       "revenue_orders": "{orders} orders, {first} of them first purchases",
-      "locale_opened": "{opened} of {sent} opened"
+      "locale_opened": "{opened} of {sent} opened",
+      "row_booked": "Booked",
+      "bookings_title": "Bookings from this newsletter",
+      "bookings_hint": "Booked by the client within {days} days of a click in this newsletter; the last click counts.",
+      "bookings_empty": "Nobody has booked after a click yet.",
+      "bookings_more": "and {count} more bookings",
+      "via_button": "via “{button}”",
+      "kind_day": "Day session",
+      "kind_night": "Night",
+      "kind_event": "Event"
     },
     "deliverability": {
       "title": "Email",

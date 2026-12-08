@@ -5,16 +5,16 @@
  * box joined by arrows: delays as dashed boxes, conditions and branches in amber with their "Yes"
  * and "No" lanes side by side, actions with the builder's colour per block. With `builderHref`,
  * every box links to the visual builder with that step selected (`?step=<key>`), where it is
- * edited. Pure HTML and CSS over `definitionToGraph`; every string arrives through `l`.
+ * edited; with `selectedMail`, an email step shows its mail beside the flow instead. Pure HTML and CSS over `definitionToGraph`; every string arrives through `l`.
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { definitionToGraph, type BranchLane, type BuilderNode, type Definition } from "@beam/core/automation";
-import { describeAt } from "./automation-table";
+import { describeAt, duration } from "./automation-table";
 import { ACCENT, blockOf, blockSummary } from "./builder/block";
 import { fill, type Labels } from "./outcome-badge";
 
-type Ctx = { l: Labels; href?: (stepKey?: string) => string };
+type Ctx = { l: Labels; locale: string; href?: (stepKey?: string) => string; selectedMail?: string };
 
 const LANE_COLOUR = {
   then: "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-100",
@@ -36,8 +36,22 @@ function Arrow({ label }: { label?: string }) {
 }
 
 /** A box; a link to the builder when the viewer may edit. */
-function Box({ children, className, stepKey, ctx, testId }: { children: ReactNode; className: string; stepKey?: string; ctx: Ctx; testId: string }) {
-  const cls = `block w-full max-w-sm rounded-md border bg-card px-3 py-2 text-left text-sm shadow-sm ${className}`;
+function Box({ children, className, stepKey, ctx, testId, isMail = false }: { children: ReactNode; className: string; stepKey?: string; ctx: Ctx; testId: string; isMail?: boolean }) {
+  const cls = `block w-full max-w-sm rounded-lg border bg-card px-3.5 py-2.5 text-left text-[0.8125rem] leading-snug transition-shadow ${className}`;
+  if (isMail && ctx.selectedMail && stepKey) {
+    const on = stepKey === ctx.selectedMail;
+    return (
+      <Link
+        href={`?step=${encodeURIComponent(stepKey)}` as never}
+        scroll={false}
+        aria-current={on ? "true" : undefined}
+        className={`${cls} outline-none focus-visible:ring-2 focus-visible:ring-ring ${on ? "ring-2 ring-[var(--bo-gold)]" : "hover:ring-2 hover:ring-primary/30"}`}
+        data-testid={testId}
+      >
+        {children}
+      </Link>
+    );
+  }
   if (!ctx.href) return <div className={cls} data-testid={testId}>{children}</div>;
   return (
     <Link href={ctx.href(stepKey) as never} className={`${cls} outline-none hover:ring-2 hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-ring`} data-testid={testId}>
@@ -53,23 +67,22 @@ function Terminal({ text }: { text: string }) {
 function NodeBox({ node, ctx }: { node: BuilderNode; ctx: Ctx }) {
   const { l } = ctx;
   const block = blockOf(node);
-  const summary = blockSummary(node, l);
-  const at = node.step.at ? describeAt(node.step.at, l) : "";
   const isDelay = block === "delay";
+  const isMail = node.step.type === "email";
+  const summary = node.step.type === "wait" ? duration(node.step.minutes, ctx.locale) : blockSummary(node, l);
+  const at = node.step.at ? describeAt(node.step.at, l, ctx.locale) : "";
   const isQuestion = node.kind !== "step";
   return (
     <Box
       ctx={ctx}
       stepKey={node.step.key}
       testId={`flow-step-${node.step.key}`}
+      isMail={isMail}
       className={isDelay ? "border-dashed bg-muted/30" : isQuestion ? "border-amber-500 bg-amber-50 dark:bg-amber-950/30" : `border-l-4 ${ACCENT[block]}`}
     >
-      <span className="flex items-center gap-2 font-semibold">
-        <span aria-hidden="true">{isDelay ? "⏱" : isQuestion ? "◆" : "▸"}</span>
-        {l[`builder.block.${block}`] ?? block}
-      </span>
-      {summary ? <span className="block text-muted-foreground">{isQuestion ? `${summary}?` : summary}</span> : null}
-      {at ? <span className="block text-xs text-muted-foreground">{at}</span> : null}
+      {/* A mail is known by its subject, a wait by how long: the kind of step is the small line. */}
+      <span className="block text-[0.6875rem] font-medium text-muted-foreground">{[l[`builder.block.${block}`] ?? block, at].filter(Boolean).join(" · ")}</span>
+      {summary ? <span className="block font-semibold">{isQuestion ? `${summary}?` : summary}</span> : null}
     </Box>
   );
 }
@@ -111,21 +124,21 @@ function Flow({ blocks, ctx }: { blocks: BuilderNode[]; ctx: Ctx }) {
   );
 }
 
-export function AutomationFlowchart({ definition, triggerText, l, builderHref }: { definition: Definition; triggerText: string; l: Labels; builderHref?: string }) {
+export function AutomationFlowchart({ definition, triggerText, l, locale = "nl-BE", builderHref, selectedMail }: { definition: Definition; triggerText: string; l: Labels; locale?: string; builderHref?: string; selectedMail?: string }) {
   const graph = definitionToGraph(definition);
-  const ctx: Ctx = { l, href: builderHref ? (key) => (key ? `${builderHref}?step=${encodeURIComponent(key)}` : builderHref) : undefined };
+  const ctx: Ctx = { l, locale, selectedMail, href: builderHref ? (key) => (key ? `${builderHref}?step=${encodeURIComponent(key)}` : builderHref) : undefined };
   return (
-    <figure className="grid gap-2" aria-label={l["detail.flow_title"]} data-testid="automation-flowchart">
-      <div className="flex flex-col items-center overflow-x-auto rounded-lg border bg-muted/10 p-4">
-        <Box ctx={ctx} testId="flow-trigger" className="rounded-full border-primary text-center">
-          <span className="block text-xs font-semibold uppercase tracking-wide text-primary">{l["detail.flow_when"]}</span>
-          <span className="block">{triggerText}</span>
+    <figure className="grid content-start gap-2" aria-label={l["detail.flow_title"]} data-testid="automation-flowchart">
+      <div className="flex flex-col items-center overflow-x-auto rounded-xl border border-border bg-card p-5 shadow-[var(--bo-shadow)]">
+        <Box ctx={ctx} testId="flow-trigger" className="border-primary bg-primary! text-primary-foreground">
+          <span className="block text-[0.6875rem] font-medium opacity-70">{l["detail.flow_when"]}</span>
+          <span className="block font-semibold">{triggerText}</span>
         </Box>
         <Flow blocks={graph.blocks} ctx={ctx} />
         <Arrow />
         <Terminal text={l["detail.flow_end"] ?? ""} />
       </div>
-      {builderHref ? <figcaption className="text-xs text-muted-foreground">{l["detail.flow_hint"]}</figcaption> : null}
+      {builderHref ? <figcaption className="text-xs text-muted-foreground">{l[selectedMail ? "detail.flow_hint_mail" : "detail.flow_hint"]}</figcaption> : null}
     </figure>
   );
 }

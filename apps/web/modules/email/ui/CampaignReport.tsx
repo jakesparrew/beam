@@ -2,7 +2,7 @@
 /**
  * The results of a newsletter on `/admin/campaigns/[id]` (email spec rule 61, section 5), from
  * `v_campaign_stats` (the frozen snapshot when present, rule 62): sent, delivered, opened and
- * clicked as bars; the revenue it brought (last click within 7 days) with who did not get it or
+ * clicked and booked as bars; who booked after a click, each opening its booking; the revenue it brought (last click within 7 days) with who did not get it or
  * left; clicks per link; per language when there is more than one; bounces and complaints when
  * there are any; "Export CSV" (ids, statuses, open and click times).
  *
@@ -10,6 +10,7 @@
  * person history; `persons.write`) and `CancelScheduledButton` (`email.send`).
  */
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert, AlertDescription, Button, cn, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@beam/ui";
 import { cancelScheduledMessage, exportCampaignReport, resendMessage } from "../actions";
@@ -27,6 +28,7 @@ const errorText = (labels: Labels, error: { code: string; message?: string }) =>
 
 const card = "grid min-w-0 content-start gap-4 rounded-xl border border-border bg-card p-5 shadow-[var(--bo-shadow)]";
 const heading = "text-[0.9375rem] font-semibold";
+const BOOKINGS_SHOWN = 8;
 
 /** One line of the results: what, how many, the share, and the bar of that share. */
 function Bar({ id, label, value, share, width, title }: { id: string; label: string; value: string; share?: string; width: number; title?: string }) {
@@ -91,6 +93,7 @@ export function CampaignReport(props: { report: Report; locale: string; labels: 
               title={s.privacyProxyOpens ? lab(labels, "tile_privacy_opens", { count: n(s.privacyProxyOpens) }) : undefined}
             />
             <Bar id="unique_clicks" label={lab(labels, "row_clicked")} value={n(s.uniqueClicks)} share={rate(s.clickRate)} width={(s.clickRate ?? 0) * 100} />
+            <Bar id="booked" label={lab(labels, "row_booked")} value={n(r.bookedPersons)} share={pct(r.bookedPersons, s.uniqueClicks)} width={part(r.bookedPersons, s.uniqueClicks)} title={lab(labels, "bookings_hint", { days: 7 })} />
           </ol>
           {r.frozenAt ? <p className="text-[0.75rem] text-muted-foreground">{lab(labels, "frozen", { date: time.format(new Date(r.frozenAt)) })}</p> : null}
         </section>
@@ -121,13 +124,39 @@ export function CampaignReport(props: { report: Report; locale: string; labels: 
         </section>
       </div>
 
-      <div className={cn("grid gap-4", locales.length > 1 && "md:grid-cols-2")}>
+      <div className="grid gap-4 md:grid-cols-2">
+        <section className={card} data-testid="report-bookings">
+          <h2 className="flex items-baseline justify-between gap-3 text-[0.9375rem] font-semibold" title={lab(labels, "bookings_hint", { days: 7 })}>
+            {lab(labels, "bookings_title")}
+            <span className="tabular-nums">{n(r.bookings.length)}</span>
+          </h2>
+          {r.bookings.length ? (
+            <ul className="-mx-2 grid text-[0.8125rem]">
+              {r.bookings.slice(0, BOOKINGS_SHOWN).map((b) => (
+                <li key={b.bookingId}>
+                  <Link href={`/admin/bookings/${b.bookingId}`} className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-[var(--bo-row-hover)]">
+                    <span className="grid min-w-0 leading-snug">
+                      <span className="truncate font-medium">{b.personName || lab(labels, `kind_${b.sessionKind}`)}</span>
+                      {b.button ? <span className="truncate text-[0.75rem] text-muted-foreground">{lab(labels, "via_button", { button: b.button })}</span> : null}
+                    </span>
+                    <span className="shrink-0 text-right text-[0.75rem] text-muted-foreground tabular-nums">
+                      {lab(labels, `kind_${b.sessionKind}`)} · {time.format(new Date(b.startsAt))}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+              {r.bookings.length > BOOKINGS_SHOWN ? <li className="px-2 pt-1.5 text-[0.75rem] text-muted-foreground">{lab(labels, "bookings_more", { count: n(r.bookings.length - BOOKINGS_SHOWN) })}</li> : null}
+            </ul>
+          ) : (
+            <p className="text-[0.8125rem] text-muted-foreground">{lab(labels, "bookings_empty")}</p>
+          )}
+        </section>
         <section className={card}>
           <h2 className={heading}>{lab(labels, "links_title")}</h2>
           {r.clicksByLink.length ? (
             <ol className="grid gap-3.5" data-testid="report-links">
               {r.clicksByLink.map((l) => (
-                <Bar key={l.linkIndex} id={`link_${l.linkIndex}`} label={l.url?.replace(/^https?:\/\/(www\.)?/, "") ?? "–"} title={l.url ?? undefined} value={n(l.uniqueClicks)} width={part(l.uniqueClicks, topClicks)} />
+                <Bar key={l.linkIndex} id={`link_${l.linkIndex}`} label={l.name ?? l.url?.replace(/^https?:\/\/(www\.)?/, "") ?? "–"} title={l.url ?? undefined} value={n(l.uniqueClicks)} width={part(l.uniqueClicks, topClicks)} />
               ))}
             </ol>
           ) : (

@@ -786,7 +786,9 @@
       "webinar_poll_answered": "Antwoordde op een poll",
       "webinar_cta_clicked": "Klikte op de knop in het webinar",
       "webinar_question_asked": "Stelde een vraag in het webinar",
-      "webinar_chat_posted": "Schreef in de chat van het webinar"
+      "webinar_chat_posted": "Schreef in de chat van het webinar",
+      "via_mail": "via mail “{mail}”",
+      "via_mail_button": "via mail “{mail}”, knop “{button}”"
     },
     "duplicates": {
       "title": "Mogelijke dubbels",

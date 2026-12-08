@@ -604,7 +604,77 @@
       "segment_new": "Nieuwe doelgroep",
       "estimate_pick": "Kies een doelgroep om te zien hoeveel mensen dit krijgen.",
       "reachable_of": "van {total} mensen krijgen dit",
-      "recipients_search": "Zoek op naam of e-mail"
+      "recipients_search": "Zoek op naam of e-mail",
+      "mode_filters": "Filters",
+      "mode_saved": "Bewaarde doelgroep",
+      "filters_title": "Filter je klanten",
+      "segment_none": "Nog geen bewaarde doelgroepen",
+      "sample_more": "en nog {count}",
+      "presets": {
+        "everyone": "Iedereen",
+        "members": "Leden",
+        "lapsed": "60 dagen niet gezien",
+        "leads": "Nog nooit geweest",
+        "credits": "Beurten over",
+        "events": "Eventbezoekers"
+      },
+      "filters": {
+        "any": "Alles",
+        "language": {
+          "label": "Taal"
+        },
+        "member": {
+          "label": "Lidmaatschap",
+          "yes": "Lid",
+          "no": "Geen lid"
+        },
+        "last_visit": {
+          "label": "Laatste bezoek",
+          "month": "In de laatste 30 dagen",
+          "quarter": "In de laatste 90 dagen",
+          "lapsed": "Meer dan 60 dagen geleden",
+          "long": "Meer dan 6 maanden geleden",
+          "never": "Nog nooit geweest"
+        },
+        "visits": {
+          "label": "Aantal bezoeken",
+          "one": "1 bezoek",
+          "few": "2 tot 5 bezoeken",
+          "many": "Meer dan 5 bezoeken"
+        },
+        "upcoming": {
+          "label": "Komende boeking",
+          "yes": "Heeft iets geboekt",
+          "no": "Niets gepland"
+        },
+        "credits": {
+          "label": "Beurten over",
+          "any": "Dag of nacht",
+          "day": "Dagbeurten",
+          "night": "Nachtbeurten",
+          "none": "Geen beurten meer"
+        },
+        "spent": {
+          "label": "Besteed",
+          "some": "Vanaf € 100",
+          "more": "Vanaf € 500",
+          "most": "Vanaf € 1.000"
+        },
+        "events": {
+          "label": "Events",
+          "yes": "Kwam al naar een event",
+          "no": "Nog geen event"
+        },
+        "engaged": {
+          "label": "E-mails, laatste 90 dagen",
+          "clicked": "Klikte op een link",
+          "opened": "Opende een mail",
+          "quiet": "Opende niets"
+        },
+        "tag": {
+          "label": "Label"
+        }
+      }
     },
     "report": {
       "frozen": "Cijfers vastgelegd op {date}",
@@ -624,7 +694,7 @@
       "reason_skipped_consent": "Geen toestemming",
       "reason_skipped_translation": "Vertaling ontbreekt",
       "reason_skipped_unreachable": "Onbereikbaar",
-      "links_title": "Kliks per link",
+      "links_title": "Kliks per knop",
       "links_empty": "Nog geen kliks.",
       "locales_title": "Per taal",
       "bounces_title": "Niet aangekomen of als spam gemeld",
@@ -642,7 +712,16 @@
       "row_opened": "Geopend",
       "row_clicked": "Geklikt",
       "revenue_orders": "{orders} bestellingen, waarvan {first} eerste aankopen",
-      "locale_opened": "{opened} van {sent} geopend"
+      "locale_opened": "{opened} van {sent} geopend",
+      "row_booked": "Geboekt",
+      "bookings_title": "Boekingen uit deze nieuwsbrief",
+      "bookings_hint": "Zelf geboekt binnen {days} dagen na een klik in deze nieuwsbrief; de laatste klik telt.",
+      "bookings_empty": "Nog niemand boekte na een klik.",
+      "bookings_more": "en nog {count} boekingen",
+      "via_button": "via “{button}”",
+      "kind_day": "Dagsessie",
+      "kind_night": "Nacht",
+      "kind_event": "Event"
     },
     "deliverability": {
       "title": "E-mail",

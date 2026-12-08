@@ -213,6 +213,7 @@ test("a campaign to a 3-person segment: remove one recipient, test send, send, t
 
   // Audience: the segment; the estimate counts three reachable persons.
   await page.goto(`/admin/campaigns/${campaignId}?step=audience`);
+  await page.locator('[data-mode="saved"]').click();
   await page.locator("#campaign-segment").selectOption(segment!.id);
   await expect(page.getByTestId("estimate-reachable")).toHaveText("3");
   await clickAndWait(page, () => page.getByTestId("audience-save").click());

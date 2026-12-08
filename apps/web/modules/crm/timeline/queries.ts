@@ -6,7 +6,8 @@
  * automation items through `crm.timeline.automation_item`, and any other kind as its raw kind
  * string. A sensitive note never carries a body here: its row shows the placeholder only.
  * A purchase, booking, invoice, email or message also says what it is about and links to it
- * (`loadFacts`; owner, December 2026).
+ * (`loadFacts`; owner, December 2026); a booking or purchase made after a click in a newsletter or
+ * automation mail names that mail, a click names the button.
  */
 import type { DbOrTx } from "@beam/db";
 import { companies, companyContacts, persons, segments, tasks } from "@beam/db/schema";
@@ -14,6 +15,7 @@ import { formatCustomerNumber, type TimelineCategory, type TimelineItem, type Ti
 import { formatDateTime, formatMoney, t, type Locale, type LocalizedText } from "@beam/core/i18n";
 import { eq, inArray, sql } from "@/lib/ctx";
 import { rowsOf } from "@/lib/sensitive";
+import { linkName, mailSources, versionLinkNames } from "@/modules/email/api";
 import type { TimelineRowView } from "../ui/timeline/event-row";
 import { AUTOMATION_ITEM_PREFIX, listTimeline } from "./api";
 
@@ -161,13 +163,15 @@ async function loadFacts(tx: DbOrTx, items: readonly TimelineItem[], locale: Loc
   const list = (ids: readonly string[], cast: "uuid" | "bigint") => sql.join(ids.map((id) => (cast === "uuid" ? sql`${id}::uuid` : sql`${id}::bigint`)), sql`, `);
   const orderIds = [...new Set(items.filter((i) => PURCHASE.test(i.kind)).map((i) => uuid(i.data.order_id)).filter((v): v is string => !!v))];
   const mailEvents = items.filter((i) => i.kind.startsWith("email.")).map((i) => i.id);
-  const [lines, mails] = await Promise.all([
+  const bookingIds = [...new Set(items.filter((i) => i.kind === "booking.confirmed").map((i) => uuid(i.data.booking_id)).filter((v): v is string => !!v))];
+  const [lines, mails, sources] = await Promise.all([
     orderIds.length
       ? tx.execute(sql`select l.order_id::text as order_id, l.description, l.quantity, o.total_cents from order_lines l join orders o on o.id = l.order_id where l.order_id in (${list(orderIds, "uuid")}) order by l.order_id, l.line_no`)
       : null,
     mailEvents.length
-      ? tx.execute(sql`select a.id::text as event_id, m.id::text as message_id, m.subject from activity_events a join email_messages m on m.id::text = a.ref_id where a.id in (${list(mailEvents, "bigint")})`)
+      ? tx.execute(sql`select a.id::text as event_id, m.id::text as message_id, m.subject, m.template_version_id::text as version_id from activity_events a join email_messages m on m.id::text = a.ref_id where a.id in (${list(mailEvents, "bigint")})`)
       : null,
+    mailSources(tx, { bookingIds, orderIds: items.some((i) => i.kind === "order.paid") ? orderIds : [] }),
   ]);
   const orders = new Map<string, { names: string[]; totalCents: number }>();
   for (const r of lines ? rowsOf<{ order_id: string; description: LocalizedText; quantity: number; total_cents: number | string }>(lines) : []) {
@@ -175,7 +179,16 @@ async function loadFacts(tx: DbOrTx, items: readonly TimelineItem[], locale: Loc
     order.names.push(`${Number(r.quantity) > 1 ? `${r.quantity} × ` : ""}${textOf(r.description, locale)}`);
     orders.set(r.order_id, order);
   }
-  const subjects = new Map((mails ? rowsOf<{ event_id: string; message_id: string; subject: string | null }>(mails) : []).map((r) => [r.event_id, r]));
+  const subjects = new Map((mails ? rowsOf<{ event_id: string; message_id: string; subject: string | null; version_id: string | null }>(mails) : []).map((r) => [r.event_id, r]));
+  const clicked = new Set(items.filter((i) => i.kind === "email.clicked").map((i) => i.id));
+  const buttons = await versionLinkNames(tx, [...[...subjects.values()].filter((m) => clicked.has(m.event_id)).map((m) => m.version_id), ...[...sources.values()].map((s) => s.templateVersionId)]);
+  /** "via e-mail “December nieuwsbrief”, knop “Schrijf je in”". */
+  const via = (id: string | null): string | null => {
+    const source = id ? sources.get(id) : undefined;
+    if (!source) return null;
+    const button = linkName(source.url, buttons.get(source.templateVersionId ?? ""));
+    return button ? t(locale, "crm.timeline.via_mail_button", { mail: source.name, button }) : t(locale, "crm.timeline.via_mail", { mail: source.name });
+  };
 
   return ({ id, kind, data: d }) => {
     const join = (...parts: (string | null)[]) => parts.filter(Boolean).join(" · ") || null;
@@ -184,7 +197,7 @@ async function loadFacts(tx: DbOrTx, items: readonly TimelineItem[], locale: Loc
     if (PURCHASE.test(kind)) {
       const orderId = uuid(d.order_id);
       const order = orderId ? orders.get(orderId) : undefined;
-      return order ? { detail: join(order.names.join(", "), formatMoney(order.totalCents, locale)), href: `/admin/orders/${orderId}` } : { detail: cents, href: null };
+      return order ? { detail: join(order.names.join(", "), formatMoney(order.totalCents, locale), kind === "order.paid" ? via(orderId) : null), href: `/admin/orders/${orderId}` } : { detail: cents, href: null };
     }
     if (kind.startsWith("invoice.") || kind.startsWith("credit_note.")) {
       const invoiceId = uuid(d.invoice_id) ?? uuid(d.credit_note_id);
@@ -193,11 +206,12 @@ async function loadFacts(tx: DbOrTx, items: readonly TimelineItem[], locale: Loc
     if (kind.startsWith("booking.")) {
       const bookingId = uuid(d.booking_id);
       const startsAt = str(d.starts_at);
-      return { detail: join(label(`booking.kind.${str(d.session_kind) ?? ""}`), startsAt ? formatDateTime(new Date(startsAt), locale, "short") : null), href: bookingId ? `/admin/bookings/${bookingId}` : null };
+      return { detail: join(label(`booking.kind.${str(d.session_kind) ?? ""}`), startsAt ? formatDateTime(new Date(startsAt), locale, "short") : null, kind === "booking.confirmed" ? via(bookingId) : null), href: bookingId ? `/admin/bookings/${bookingId}` : null };
     }
     if (kind.startsWith("email.")) {
       const mail = subjects.get(id);
-      return mail ? { detail: mail.subject, href: `/admin/email/messages/${mail.message_id}` } : { detail: null, href: null };
+      const button = mail && kind === "email.clicked" ? linkName(str(d.url), buttons.get(mail.version_id ?? "")) : null;
+      return mail ? { detail: join(button ? `“${button}”` : null, mail.subject), href: `/admin/email/messages/${mail.message_id}` } : { detail: null, href: null };
     }
     if (kind.startsWith("inbox.")) {
       const threadId = uuid(d.thread_id);

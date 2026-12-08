@@ -33,15 +33,15 @@ import {
   type ListCampaignsInput as ListCampaignsArgs,
   type ListTemplatesInput as ListTemplatesArgs,
 } from "@beam/core/email";
-import { emailEvents, emailMessages, emailTemplates, users, vMarketingReachability } from "@beam/db/schema";
+import { campaigns, emailEvents, emailMessages, emailTemplates, emailTemplateVersions, users, vMarketingReachability } from "@beam/db/schema";
 import { MESSAGES, type Locale } from "@beam/core/i18n";
-import { asc, eq, sql } from "@/lib/ctx";
+import { asc, eq, inArray, sql } from "@/lib/ctx";
 import { brusselsDayBounds, warmupCap, warmupWeek } from "@beam/core/email";
 import { readFile } from "@/lib/files";
 import { rowsOf } from "@/lib/sensitive";
 import { getSetting } from "@/lib/settings";
 import { listAiDraftRows, type AiDraftListRow } from "./server/ai-draft";
-import { campaignAttributionTotals, type AttributionTotals } from "./server/attribution";
+import { campaignAttributionTotals, linkName, mailBookings, versionLinkNames, type AttributionTotals } from "./server/attribution";
 import type { ComplaintState } from "./server/complaints";
 import { getCampaignReport as baseCampaignReport, type CampaignReport as BaseCampaignReport } from "./server/reports";
 import type { DeliveryCheck, EmailHealth } from "./server/delivery-watch";
@@ -92,6 +92,17 @@ export function listTemplateModules(db: DbOrTx): Promise<string[]> {
 
 export function getTemplate(db: DbOrTx, templateId: string): Promise<TemplateDetail | null> {
   return loadTemplateDetail(db, templateId);
+}
+
+/** The id and subject of published templates, by slug (automation's overview beside the flow). */
+export async function listTemplateMails(db: DbOrTx, slugs: readonly string[], locale: Locale): Promise<Map<string, { id: string; subject: string }>> {
+  if (!slugs.length) return new Map();
+  const rows = await db
+    .select({ slug: emailTemplates.slug, id: emailTemplates.id, name: emailTemplates.name, subject: emailTemplateVersions.subject })
+    .from(emailTemplates)
+    .innerJoin(emailTemplateVersions, eq(emailTemplateVersions.id, emailTemplates.currentVersionId))
+    .where(inArray(emailTemplates.slug, [...new Set(slugs)]));
+  return new Map(rows.map((r) => [r.slug, { id: r.id, subject: r.subject?.[locale]?.trim() || r.name }]));
 }
 
 /** What the builder draws around a template's blocks: the sender of the inbox line and the legal footer per language. */
@@ -146,9 +157,13 @@ export function listCampaignRecipients(db: DbOrTx, input: ListCampaignRecipients
 export type { BounceRow, LinkClicks, LocaleCounts, ReportStats, TimelineBucket } from "./server/reports";
 export { campaignReportCsv } from "./server/reports";
 export type { AttributionTotals, CampaignAttributionRow } from "./server/attribution";
+export { automationMailStats, mailBookings, type MailStats } from "./server/attribution";
 
-/** The campaign report with R3 attribution (email-P9): orders, revenue and first purchases. */
-export type CampaignReport = Omit<BaseCampaignReport, "attribution"> & { attribution: AttributionTotals };
+/** A booking made after a click in the newsletter; `personName` is empty without `persons.read`. */
+export type CampaignBooking = { bookingId: string; personName: string; sessionKind: string; startsAt: string; bookedAt: string; button: string | null };
+
+/** The campaign report with R3 attribution (email-P9): orders, revenue and first purchases, and who booked. */
+export type CampaignReport = Omit<BaseCampaignReport, "attribution"> & { attribution: AttributionTotals; bookings: CampaignBooking[]; bookedPersons: number };
 
 /**
  * `getCampaignReport(db, campaignId, { unmasked })` (spec section 4): stats, clicks per link, per
@@ -158,7 +173,28 @@ export type CampaignReport = Omit<BaseCampaignReport, "attribution"> & { attribu
 export async function getCampaignReport(db: DbOrTx, campaignId: string, opts: { unmasked: boolean } = { unmasked: false }): Promise<CampaignReport | null> {
   const report = await baseCampaignReport(db, campaignId, opts);
   if (!report) return null;
-  return { ...report, attribution: await campaignAttributionTotals(db, campaignId) };
+  const [attribution, booked, [template]] = await Promise.all([
+    campaignAttributionTotals(db, campaignId),
+    mailBookings(db, { campaignId }),
+    db.select({ sent: campaigns.templateVersionId, current: emailTemplates.currentVersionId }).from(campaigns).innerJoin(emailTemplates, eq(emailTemplates.id, campaigns.templateId)).where(eq(campaigns.id, campaignId)),
+  ]);
+  const versionId = template?.sent ?? template?.current ?? null;
+  const names = await versionLinkNames(db, [versionId, ...booked.map((b) => b.templateVersionId)]);
+  const own = names.get(versionId ?? "");
+  return {
+    ...report,
+    clicksByLink: report.clicksByLink.map((l) => ({ ...l, name: linkName(l.url, own) })),
+    attribution,
+    bookings: booked.map((b) => ({
+      bookingId: b.bookingId,
+      personName: opts.unmasked ? b.personName : "",
+      sessionKind: b.sessionKind,
+      startsAt: b.startsAt.toISOString(),
+      bookedAt: b.bookedAt.toISOString(),
+      button: linkName(b.url, names.get(b.templateVersionId ?? "")),
+    })),
+    bookedPersons: new Set(booked.map((b) => b.personId)).size,
+  };
 }
 export type { ComplaintState, DeliveryCheck, EmailHealth };
 

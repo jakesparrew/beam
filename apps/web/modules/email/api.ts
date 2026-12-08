@@ -48,6 +48,8 @@ import * as send from "./server/send";
 import * as templateRecords from "./server/templates";
 import * as templates from "./server/templates-info";
 
+/** crm's timeline: the mail a booking or order came from, and the button that was clicked. */
+export { linkName, mailSources, versionLinkNames, type MailSource } from "./server/attribution";
 export { unsubscribeLinksFor, type UnsubscribeLinks, type UnsubscribeLinksInput } from "./server/unsubscribe-links";
 
 export type {

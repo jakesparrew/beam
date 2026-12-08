@@ -4,9 +4,11 @@ import { brusselsParts, emptyDocument } from "@beam/core/email";
 import { hasPermission, requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
 import { adminLocale, translator } from "@/lib/i18n";
-import { getSegmentSummaries } from "@/modules/crm/api";
+import { getSegmentDetail, getSegmentSummaries } from "@/modules/crm/api";
+import { listTags } from "@/modules/crm/queries";
 import { Surface } from "@/modules/platform/ui/admin-kit";
 import { sendTestEmail } from "@/modules/email/actions";
+import { filtersOf } from "@/modules/email/audience-filters";
 import { catalogueSection, getCampaign, getCampaignReport, getEditorFrame, getTemplate, loadSendProgress, staffEmailOf } from "@/modules/email/queries";
 import { CampaignReport } from "@/modules/email/ui/CampaignReport";
 import { AudiencePicker } from "@/modules/email/ui/campaign/AudiencePicker";
@@ -79,7 +81,8 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   // `schedule` was a step of its own; old links still land on Send.
   const step: CampaignStep = sp.step === "schedule" ? "review" : ((CAMPAIGN_STEPS.find((s) => s === sp.step) ?? "content") satisfies CampaignStep);
   const templateDetail = step === "content" && canWrite ? await getTemplate(db, template.id) : null;
-  const segments = step === "audience" ? await getSegmentSummaries(db) : [];
+  const [segments, tags, audience] =
+    step === "audience" ? await Promise.all([getSegmentSummaries(db), listTags(db), c.segmentId ? getSegmentDetail(db, c.segmentId) : null]) : [[], [], null];
   const defaultTo = step === "audience" ? "" : await staffEmailOf(db, actor.userId);
 
   return (
@@ -124,6 +127,8 @@ export default async function CampaignPage({ params, searchParams }: { params: P
           purpose={c.purpose}
           segments={segments.map((s) => ({ id: s.id, name: s.name, lastCount: s.lastCount }))}
           segmentId={c.segmentId}
+          filters={!audience ? {} : audience.kind === "dynamic" && !audience.excludeSegmentIds.length ? filtersOf(audience.definition) : null}
+          tags={tags.map((x) => ({ value: x.key, label: x.name[locale] ?? x.key }))}
           excludeSegmentIds={c.excludeSegmentIds}
           editable={canWrite}
           localeNames={localeNames}

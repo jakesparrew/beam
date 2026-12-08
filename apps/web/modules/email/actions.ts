@@ -28,7 +28,8 @@
  *   `unscheduleCampaign`, `refreshAudience`, `removeRecipient`, `restoreRecipient`,
  *   `pauseCampaign`, `resumeCampaign` (the campaign name after a bounce-rate pause),
  *   `stopCampaign`, `cancelCampaign` (`campaigns.send`).
- * - `estimateAudience` (`email.write`, read-only): the Audience step's live estimate.
+ * - `estimateAudience` and `estimateAudienceRule` (`email.write`, read-only): the Audience step's live
+ *   estimate of a saved audience or of the filters; `setCampaignAudienceRule` saves the filters.
  *
  * email-P7, messages and reports:
  * - `resendMessage` (`persons.write`; reception and customer service resend a booking
@@ -54,6 +55,7 @@ import {
   CreateCampaignInput,
   DuplicateCampaignInput,
   GetAudienceEstimateInput,
+  MarketingPurposeSchema,
   PauseCampaignInput,
   RefreshAudienceInput,
   RemoveRecipientInput,
@@ -70,13 +72,14 @@ import {
   SaveTemplateDraftInput,
   SendTestEmailInput,
 } from "@beam/core/email";
-import { emailHash } from "@beam/core/crm";
+import { emailHash, SegmentRuleSchema } from "@beam/core/crm";
 import { ForbiddenError } from "@beam/core/errors";
 import { CancelScheduledMessageInput, ResendMessageInput } from "@beam/core/email";
 import { emailMessages, jobs, persons, suppressions } from "@beam/db/schema";
 import { action, scheduleJobs } from "@/lib/action";
 import { actorHasPermission, and, eq, inArray, NotFoundError, sql, ValidationError, type Ctx } from "@/lib/ctx";
 import { rowsOf } from "@/lib/sensitive";
+import { checkSegmentDefinition, findSegmentByRule, saveSegment, segmentRuleAudienceSql } from "@/modules/crm/api";
 import { storeFile } from "@/modules/platform/api";
 import { cancelScheduledMessage as cancelMessage } from "./api";
 import { campaignReportCsv, getPreview, RESENDABLE_STATUSES } from "./queries";
@@ -101,7 +104,7 @@ import {
 } from "./server/campaigns";
 import { AcceptAiDraftInput, acceptAiDraftRecord, DiscardAiDraftInput, discardAiDraftRecord, RequestAiDraftInput, requestAiDraftRecord } from "./server/ai-draft";
 import { listContent, ListContentInput, resolveContent, ResolveContentInput, resolveUpcoming, UpcomingListInput } from "./server/content-library";
-import { getAudienceEstimate } from "./server/plan";
+import { getAudienceEstimate, getAudienceSample, type AudienceInput } from "./server/plan";
 import { deleteSectionRecord, DeleteSectionInput, listSections, renameSectionRecord, RenameSectionInput, saveSectionRecord, SaveSectionInput, type EmailSection } from "./server/sections";
 import {
   archiveTemplateRecord,
@@ -305,9 +308,47 @@ export const getSendProgress = action(
   },
 );
 
+/** Names only for who may read persons. */
+const estimateWithNames = async (ctx: Ctx, input: AudienceInput) => ({
+  ...(await getAudienceEstimate(ctx.tx, input)),
+  sample: actorHasPermission(ctx.actor, "persons.read") ? await getAudienceSample(ctx.tx, input) : [],
+});
+
 export const estimateAudience = action(
   { name: "email.audience_estimate", audience: "staff", permission: "email.write", input: GetAudienceEstimateInput, audit: false },
-  (ctx, input) => getAudienceEstimate(ctx.tx, input),
+  (ctx, input) => estimateWithNames(ctx, input),
+);
+
+const AudienceRuleInput = z.object({ definition: SegmentRuleSchema, excludeSegmentIds: z.array(z.uuid()).max(20).default([]) });
+
+/** The same estimate for the filters of the Audience step, before anything is saved. */
+export const estimateAudienceRule = action(
+  { name: "email.audience_rule_estimate", audience: "staff", permission: "email.write", input: AudienceRuleInput.extend({ purpose: MarketingPurposeSchema }), audit: false },
+  async (ctx, input) => {
+    await checkSegmentDefinition(ctx.tx, input);
+    return estimateWithNames(ctx, { purpose: input.purpose, audience: segmentRuleAudienceSql(input.definition, input.excludeSegmentIds, ctx.now) });
+  },
+);
+
+/** Aims the newsletter at the chosen filters: the saved audience with the same rule, or a new one. */
+export const setCampaignAudienceRule = action(
+  {
+    name: "email.campaign_audience_rule",
+    audience: "staff",
+    permission: "email.write",
+    input: AudienceRuleInput.extend({ campaignId: z.uuid(), expectedVersion: z.number().int().min(1), name: z.string().trim().min(1).max(200) }),
+    audit: false,
+  },
+  async (ctx, input) => {
+    const segmentId =
+      (await findSegmentByRule(ctx.tx, input.definition)) ?? (await saveSegment(ctx, { name: input.name, kind: "dynamic", definition: input.definition, excludeSegmentIds: [] })).id;
+    return updateCampaignRecord(ctx, {
+      campaignId: input.campaignId,
+      expectedVersion: input.expectedVersion,
+      segmentId,
+      excludeSegmentIds: input.excludeSegmentIds.filter((id) => id !== segmentId),
+    });
+  },
 );
 
 // ---------------------------------------------------------------------------

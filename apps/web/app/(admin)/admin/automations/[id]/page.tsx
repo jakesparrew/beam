@@ -8,23 +8,28 @@ import { getAppDb } from "@/lib/ctx";
 import { adminLocale } from "@/lib/i18n";
 import { isDpiaApproved } from "@/modules/ops/api";
 import { automationLabels, canViewAutomations, getAutomation, listRuns, listSegmentOptions, listTemplateOptions } from "@/modules/automation/queries";
-import { AutomationHeader, describeTrigger, StatTiles, triggerWords } from "@/modules/automation/ui/automation-table";
+import { AutomationHeader, describeTrigger, StatLine, triggerWords } from "@/modules/automation/ui/automation-table";
 import { AutomationFlowchart } from "@/modules/automation/ui/flowchart";
 import { fill } from "@/modules/automation/ui/outcome-badge";
 import { RunLog } from "@/modules/automation/ui/run-log";
 import { StatusControls } from "@/modules/automation/ui/status-controls";
+import { automationMailStats, listTemplateMails, mailBookings, type MailStats } from "@/modules/email/queries";
+import { MailPanel, type AutomationMail } from "./mail-panel";
 
 const LABEL_PREFIXES = ["detail", "when", "builder", "controls", "status", "purpose", "editor", "outcome", "end_reason", "runs", "enrolments", "errors", "common", "list"] as const;
 
+const NO_MAILS: MailStats = { sent: 0, tracked: 0, opened: 0, clicked: 0 };
+
 /**
  * `/admin/automations/[id]` (automation spec 5): status with Activate / Pause / Resume / Archive
- * and Enrol segment (`automations.publish`), the figures, the published steps as a flowchart that
- * starts with the trigger in plain words (each box opens the visual builder on that step), the
+ * and Enrol segment (`automations.publish`), the figures on one line, the published steps as a
+ * flowchart that starts with the trigger in plain words, beside the real email of the chosen step
+ * (`?step=`, `./mail-panel.tsx`; every other box opens the visual builder on that step), the
  * latest 20 runs (`persons.read`), the draft banners, the read-only DPIA and flag gate badges, and
  * the technical settings folded at the bottom. Activate is disabled with the reason while the DPIA gate
  * is closed (A-5a).
  */
-export default async function AutomationPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function AutomationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ step?: string; lang?: string }> }) {
   const actor = await requireStaff();
   if (!canViewAutomations(actor)) notFound();
   const { id } = await params;
@@ -44,15 +49,26 @@ export default async function AutomationPage({ params }: { params: Promise<{ id:
     const approved = await isDpiaApproved(db, a.requiresDpia as DpiaKey).catch(() => false);
     dpia = { key: a.requiresDpia, approved };
   }
-  const [segments, templates, runs] = await Promise.all([
+  // A draft that was never published shows its draft steps.
+  const definition = detail.currentVersion?.definition ?? detail.draftDefinition;
+  const mailSteps = (definition?.steps ?? []).flatMap((s) => (s.type === "email" ? [{ key: s.key, slug: s.template }] : []));
+  const [segments, templates, runs, mailTemplates, mailStats, booked, sp] = await Promise.all([
     listSegmentOptions(db),
     listTemplateOptions(db),
     canSeePersons ? listRuns(db, { automationId: a.id, limit: 20 }) : Promise.resolve(null),
+    listTemplateMails(db, mailSteps.map((m) => m.slug), locale),
+    automationMailStats(db, a.id),
+    mailBookings(db, { automationId: a.id }),
+    searchParams,
   ]);
-  for (const x of templates) l[`template.${x.slug}`] = x.name;
+  for (const x of templates) l[`template.${x.slug}`] = mailTemplates.get(x.slug)?.subject || x.name;
+  const mails = mailSteps.flatMap(({ key, slug }): AutomationMail[] => {
+    const template = mailTemplates.get(slug);
+    return template ? [{ stepKey: key, templateId: template.id, subject: template.subject, stats: mailStats.get(slug) ?? NO_MAILS }] : [];
+  });
+  const selected = mails.find((m) => m.stepKey === sp.step) ?? mails[0];
+  const mailTotals = [...mailStats.values()].reduce((sum, s) => ({ sent: sum.sent + s.sent, tracked: sum.tracked + s.tracked, opened: sum.opened + s.opened, clicked: sum.clicked + s.clicked }), NO_MAILS);
   const segmentNames = Object.fromEntries(segments.map((s) => [s.id, s.name]));
-  // A draft that was never published shows its draft steps.
-  const definition = detail.currentVersion?.definition ?? detail.draftDefinition;
 
   const facts: [string, string][] = [
     ...(definition
@@ -124,15 +140,20 @@ export default async function AutomationPage({ params }: { params: Promise<{ id:
         </div>
       ) : null}
 
-      <StatTiles stats={detail.stats} l={l} />
+      <StatLine stats={detail.stats} mails={mails.length ? mailTotals : null} bookings={booked.length} l={l} locale={locale} />
 
       {definition ? (
-        <AutomationFlowchart
-          definition={definition}
-          triggerText={triggerWords(definition.trigger, l, segmentNames)}
-          l={l}
-          builderHref={canWrite && a.status !== "archived" ? `/admin/automations/${a.id}/builder` : undefined}
-        />
+        <div className={selected ? "grid items-start gap-4 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]" : "grid"}>
+          <AutomationFlowchart
+            definition={definition}
+            triggerText={triggerWords(definition.trigger, l, segmentNames)}
+            l={l}
+            locale={locale}
+            builderHref={canWrite && a.status !== "archived" ? `/admin/automations/${a.id}/builder` : undefined}
+            selectedMail={selected?.stepKey}
+          />
+          {selected ? <MailPanel db={db} mails={mails} selected={selected} lang={sp.lang} locale={locale} l={l} canEdit={hasPermission(actor, "email.write")} /> : null}
+        </div>
       ) : (
         <p className="text-sm text-muted-foreground">{l["detail.no_steps"]}</p>
       )}

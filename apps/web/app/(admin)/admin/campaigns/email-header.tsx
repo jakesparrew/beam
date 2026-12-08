@@ -1,5 +1,5 @@
 import type { CampaignStatus } from "@beam/core/email";
-import { PageHeader, PrimaryAction, Segmented, type Tone } from "@/modules/platform/ui/admin-kit";
+import { PageHeader, PrimaryAction, SecondaryAction, Segmented, type Tone } from "@/modules/platform/ui/admin-kit";
 
 /** The pill colour of a campaign status, on the list and the campaign header. */
 export const CAMPAIGN_TONE: Record<CampaignStatus, Tone> = { draft: "muted", planning: "gold", scheduled: "info", sending: "warn", paused: "warn", sent: "ok", stopped: "bad", cancelled: "muted" };
@@ -8,7 +8,7 @@ export type EmailTab = "campaigns" | "stats" | "messages";
 
 /**
  * The one header of the email area (owner review, November 2026): Nieuwsbrieven with "New
- * campaign" (`email.write`) and the tabs Nieuwsbrieven | Statistieken | Verzonden berichten, so
+ * campaign" and "Connect Claude" (`email.write`) and the tabs Nieuwsbrieven | Statistieken | Verzonden berichten, so
  * `/admin/email` and `/admin/email/messages` read as tabs of the newsletters page. The message
  * log needs `email.write`.
  */
@@ -25,9 +25,12 @@ export function EmailHeader({ active, canWrite, tr }: { active: EmailTab; canWri
         <>
           <Segmented label={tr("email.campaigns.tabs")} items={tabs.map((t) => ({ key: t.key, label: t.label, href: t.href, active: t.key === active }))} />
           {canWrite ? (
-            <PrimaryAction href="/admin/campaigns/new" data-testid="campaign-new">
-              + {tr("email.campaigns.new")}
-            </PrimaryAction>
+            <>
+              <SecondaryAction href="/admin/connect">{tr("platform.nav.connect")}</SecondaryAction>
+              <PrimaryAction href="/admin/campaigns/new" data-testid="campaign-new">
+                + {tr("email.campaigns.new")}
+              </PrimaryAction>
+            </>
           ) : null}
         </>
       }

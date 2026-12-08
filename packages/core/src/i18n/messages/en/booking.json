@@ -331,8 +331,6 @@
       "section_no_show": "No-shows",
       "section_check_in": "Check-in",
       "section_window": "Booking window",
-      "section_guests": "Guests",
-      "section_reminders": "Reminders",
       "section_waitlist": "Waiting list",
       "section_pay_at_desk": "Pay at the desk",
       "free_cancel_hours": "Free cancellation until (hours before start)",
@@ -353,7 +351,6 @@
       "checkin_opens": "Check-in opens (minutes before start)",
       "checkin_closes": "Check-in closes (minutes after end)",
       "revert_no_show_days": "No-show can be corrected for (days)",
-      "pay_at_desk_enabled": "Allow payment at the desk",
       "require_health_declaration": "Require a valid health declaration for day and night bookings",
       "require_emergency_contact": "Ask an emergency contact for nights",
       "guest_abuse_threshold": "Review a package after this many different guests in 30 days",
@@ -1006,7 +1003,10 @@
       "upcoming": "Coming up",
       "holiday_open": "Public holiday, open",
       "through": "until {date}",
-      "still_booked": "{count, plural, one {# booking} other {# bookings}} on a closing day"
+      "still_booked": "{count, plural, one {# booking} other {# bookings}} on a closing day",
+      "site_open": "Website says open",
+      "site_closed": "Website says closed",
+      "times": "{count, plural, one {# session} other {# sessions}}"
     }
   }
 }

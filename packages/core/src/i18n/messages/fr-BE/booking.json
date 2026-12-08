@@ -331,8 +331,6 @@
       "section_no_show": "Absences",
       "section_check_in": "Accueil",
       "section_window": "Période de réservation",
-      "section_guests": "Invités",
-      "section_reminders": "Rappels",
       "section_waitlist": "Liste d’attente",
       "section_pay_at_desk": "Paiement à l’accueil",
       "free_cancel_hours": "Annulation gratuite jusqu’à (heures avant le début)",
@@ -353,7 +351,6 @@
       "checkin_opens": "L’accueil ouvre (minutes avant le début)",
       "checkin_closes": "L’accueil ferme (minutes après la fin)",
       "revert_no_show_days": "Une absence peut être corrigée pendant (jours)",
-      "pay_at_desk_enabled": "Autoriser le paiement à l’accueil",
       "require_health_declaration": "Exiger une déclaration de santé valable pour les réservations de jour et de nuit",
       "require_emergency_contact": "Demander un contact d’urgence pour les nuits",
       "guest_abuse_threshold": "Vérifier un forfait après autant d’invités différents en 30 jours",
@@ -1006,7 +1003,10 @@
       "upcoming": "À venir",
       "holiday_open": "Jour férié, ouvert",
       "through": "jusqu’au {date}",
-      "still_booked": "{count, plural, one {# réservation} other {# réservations}} un jour de fermeture"
+      "still_booked": "{count, plural, one {# réservation} other {# réservations}} un jour de fermeture",
+      "site_open": "Le site dit ouvert",
+      "site_closed": "Le site dit fermé",
+      "times": "{count, plural, one {# séance} other {# séances}}"
     }
   }
 }

@@ -53,8 +53,9 @@ export function Ring({ value, label, sub }: { value: number | null; label: strin
   );
 }
 
-const W = 640;
-const H = 190;
+// Drawn for a third of the page, so the figures stay readable.
+const W = 360;
+const H = 236;
 const PAD = { left: 44, right: 10, top: 12, bottom: 24 };
 
 /** One amount (cents) per month as a line over a soft area; the accessible name carries every figure. */
@@ -72,13 +73,13 @@ export function AreaLine({ title, labels, values, locale, emptyText }: { title: 
   const y = (v: number) => PAD.top + plotH - (top ? v / top : 0) * plotH;
   const line = values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
   return (
-    <figure className="grid content-start gap-2">
+    <figure className="grid gap-2 has-[>p]:h-full has-[>p]:grid-rows-[auto_1fr] not-has-[>p]:content-start">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="text-sm font-semibold">{title}</span>
         {total ? <span className="text-xs text-muted-foreground tabular-nums">{format(total)}</span> : null}
       </figcaption>
       {!total ? (
-        <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{emptyText}</p>
+        <p className="grid place-items-center rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{emptyText}</p>
       ) : (
         <div className="relative" onMouseLeave={() => setHover(null)}>
           <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`${title}: ${labels.map((l, i) => `${l} ${format(values[i] ?? 0)}`).join(", ")}`}>

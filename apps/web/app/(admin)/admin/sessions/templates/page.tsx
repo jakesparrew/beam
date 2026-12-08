@@ -24,7 +24,7 @@ const seriesLink = (id: string) => `/admin/sessions/templates/${id}` as Route;
 
 /**
  * `/admin/sessions/templates` (`settings.write`, booking spec 5.1; owner, December 2026): the week
- * that repeats, one column per day with its opening hours and times. A time, or the plus under a
+ * that repeats, one column per day with its times, and a warning where the website says otherwise. A time, or the plus under a
  * day, opens the same pop-up (`SeriesCard`). What is switched off or over stands below the week.
  */
 export default async function PlanningWeekPage() {
@@ -37,7 +37,7 @@ export default async function PlanningWeekPage() {
   const today = brusselsDate(new Date());
   const runs = (t: TemplateRow) => t.isActive && (!t.activeToOn || t.activeToOn >= today);
   const off = templates.filter((t) => !runs(t));
-  const span = (t: TemplateRow) => `${t.startTime.slice(0, 5)} – ${endTime(t.startTime, t.durationMinutes)}`;
+  const span = (t: TemplateRow) => `${t.startTime.slice(0, 5)}–${endTime(t.startTime, t.durationMinutes)}`;
   const places = (t: TemplateRow) => (t.kind === "night" ? tr("booking.common.beds", { count: t.capacityBeds ?? 0 }) : tr("booking.common.places", { count: t.capacitySeats ?? 0 }));
 
   return (
@@ -46,14 +46,22 @@ export default async function PlanningWeekPage() {
       <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7" data-testid="planning-week">
         {WEEKDAYS.map((wd, i) => {
           const n = (i + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7;
-          const open = hours.week[n];
           const day = templates.filter((t) => runs(t) && t.weekdays.includes(n)).sort((a, b) => a.startTime.localeCompare(b.startTime));
           const name = tr(`booking.weekday.${wd}`);
+          // The opening hours on the website are a setting of their own: say so when they do not match.
+          const siteOpen = !!hours.week[n];
+          const mismatch = siteOpen === day.length > 0 ? null : p(siteOpen ? "site_open" : "site_closed");
           return (
             <li key={wd} className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-2.5">
               <div className="px-1 pb-1">
                 <h2 className="text-[0.8125rem] font-semibold first-letter:uppercase">{name}</h2>
-                <p className="text-[0.75rem] text-muted-foreground tabular-nums">{open ? `${open.opens_at} – ${open.closes_at}` : tr("booking.rules.hours_closed")}</p>
+                {mismatch ? (
+                  <Link href={"/admin/sessions/rules?tab=hours" as Route} className="text-[0.75rem] text-[var(--status-warn)] hover:underline">
+                    {mismatch}
+                  </Link>
+                ) : (
+                  <p className="text-[0.75rem] text-muted-foreground">{day.length ? tr("booking.planning.times", { count: day.length }) : tr("booking.rules.hours_closed")}</p>
+                )}
               </div>
               {day.map((t) => (
                 <Link

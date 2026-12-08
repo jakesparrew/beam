@@ -19,10 +19,11 @@ const W = 640;
 const H = 190;
 const PAD = { left: 30, right: 8, top: 10, bottom: 24 };
 
+/** A round top whose half is a whole number too: the axis counts bookings and mails. */
 function niceMax(v: number): number {
   if (v <= 4) return 4;
   const pow = 10 ** Math.floor(Math.log10(v));
-  for (const m of [1, 2, 2.5, 5, 10]) if (m * pow >= v) return m * pow;
+  for (const m of [1, 2, 4, 6, 8, 10]) if (m * pow >= v) return m * pow;
   return 10 * pow;
 }
 
@@ -47,7 +48,7 @@ export function StackedBars({ title, labels, series, emptyText, tableLabel, tota
   const seriesTotals = series.map((s) => s.values.reduce((a, b) => a + b, 0));
 
   return (
-    <figure className="grid gap-2">
+    <figure className="grid gap-2 has-[>p]:h-full has-[>p]:grid-rows-[auto_1fr]">
       <figcaption className="grid gap-1.5">
         <span className="text-sm font-semibold">{title}</span>
         <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -60,7 +61,7 @@ export function StackedBars({ title, labels, series, emptyText, tableLabel, tota
         </span>
       </figcaption>
       {grand === 0 ? (
-        <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{emptyText}</p>
+        <p className="grid place-items-center rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{emptyText}</p>
       ) : (
         <div className="relative">
           <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`${title}: ${series.map((s, i) => `${s.label} ${seriesTotals[i]}`).join(", ")}`}>
@@ -190,10 +191,10 @@ export function WhenGrid({ title, heat, weekdays, dayparts, emptyText, visitsLab
   const max = Math.max(0, ...heat.flat());
   const step = (v: number) => (v === 0 || max === 0 ? -1 : Math.min(RAMP.length - 1, Math.ceil((v / max) * (RAMP.length - 1))));
   return (
-    <figure className="grid gap-2">
+    <figure className="grid gap-2 has-[>p]:h-full has-[>p]:grid-rows-[auto_1fr]">
       <figcaption className="text-sm font-semibold">{title}</figcaption>
       {max === 0 ? (
-        <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{emptyText}</p>
+        <p className="grid place-items-center rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{emptyText}</p>
       ) : (
         <div className="grid grid-cols-[auto_repeat(7,minmax(0,1fr))] gap-1 text-xs" role="table" aria-label={title}>
           <span role="columnheader" />

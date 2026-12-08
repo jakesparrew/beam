@@ -185,6 +185,7 @@ export type MessageListRow = {
   sentAt: Date | null;
   personId: string | null;
   email: string | null;
+  subject: string | null;
   templateSlug: string | null;
   kind: (typeof MESSAGE_KINDS)[number];
   status: (typeof MESSAGE_STATUSES)[number];
@@ -196,8 +197,8 @@ export type MessageListRow = {
 const likePrefix = (q: string) => `${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
 
 /**
- * The message log of `/admin/email/messages`, newest first, 50 per page. `q` matches a template
- * slug or campaign name, and an address prefix only for staff who see addresses (`unmasked`);
+ * The message log of `/admin/email/messages`, newest first, 50 per page. `q` matches the
+ * subject, a template slug or campaign name, and an address prefix only for staff who see addresses (`unmasked`);
  * `personId` narrows to one person (the person history's "all messages" link).
  */
 export async function listMessages(
@@ -207,6 +208,7 @@ export async function listMessages(
 ): Promise<{ items: MessageListRow[]; page: number; pageSize: number; hasMore: boolean }> {
   const args = ListMessagesInput.parse(input);
   const q = args.q?.toLowerCase();
+  const inside = q ? `%${likePrefix(q)}` : null;
   const where = sql.join(
     [
       sql`true`,
@@ -217,15 +219,15 @@ export async function listMessages(
       args.to ? sql`m.created_at < ${args.to.toISOString()}::timestamptz` : undefined,
       q
         ? opts.unmasked
-          ? sql`(lower(m.to_email) like ${likePrefix(q)} or t.slug like ${likePrefix(q)} or c.name ilike ${`%${q.replace(/[\\%_]/g, (x) => `\\${x}`)}%`})`
-          : sql`(t.slug like ${likePrefix(q)} or c.name ilike ${`%${q.replace(/[\\%_]/g, (x) => `\\${x}`)}%`})`
+          ? sql`(lower(m.to_email) like ${likePrefix(q)} or t.slug like ${likePrefix(q)} or c.name ilike ${inside} or m.subject ilike ${inside})`
+          : sql`(t.slug like ${likePrefix(q)} or c.name ilike ${inside} or m.subject ilike ${inside})`
         : undefined,
     ].filter((x): x is NonNullable<typeof x> => !!x),
     sql` and `,
   );
   const rows = rowsOf<Record<string, unknown>>(
     await db.execute(sql`
-      select m.id, m.created_at, m.sent_at, m.person_id, m.to_email, m.kind::text as kind, m.status::text as status, m.error,
+      select m.id, m.created_at, m.sent_at, m.person_id, m.to_email, m.subject, m.kind::text as kind, m.status::text as status, m.error,
         m.campaign_id, c.name as campaign_name, coalesce(t.slug, j.payload->>'template') as template_slug
       from email_messages m
       left join email_template_versions v on v.id = m.template_version_id
@@ -242,6 +244,7 @@ export async function listMessages(
     sentAt: r.sent_at ? new Date(r.sent_at as string) : null,
     personId: (r.person_id as string | null) ?? null,
     email: opts.unmasked ? ((r.to_email as string | null) ?? null) : maskEmail((r.to_email as string | null) ?? null),
+    subject: (r.subject as string | null) ?? null,
     templateSlug: (r.template_slug as string | null) ?? null,
     kind: r.kind as MessageListRow["kind"],
     status: r.status as MessageListRow["status"],

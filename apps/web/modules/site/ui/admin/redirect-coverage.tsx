@@ -7,16 +7,16 @@ import { Badge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } 
 import type { Locale } from "@beam/core/i18n";
 import type { SiteAdminLabels } from "../../queries/admin";
 import type { RedirectCoverage as Coverage } from "../../queries/wordpress";
-import { lbl } from "./pickers";
 
 export function RedirectCoverage({ coverage, L, locale }: { coverage: Coverage; L: SiteAdminLabels; locale: Locale }) {
   const pct = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(coverage.percent / 100);
   const n = new Intl.NumberFormat(locale);
+  const t = (key: string) => L[key] ?? key;
   return (
     <section aria-labelledby="wp-coverage" className="grid gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <h2 id="wp-coverage" className="text-lg font-semibold">
-          {lbl(L, "import.coverage")}
+          {t("import.coverage")}
         </h2>
         <Badge variant={coverage.uncovered.length ? "destructive" : "default"}>{pct}</Badge>
         <span className="text-sm text-muted-foreground tabular-nums">
@@ -27,10 +27,10 @@ export function RedirectCoverage({ coverage, L, locale }: { coverage: Coverage; 
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>{lbl(L, "import.col.oldPath")}</TableHead>
-              <TableHead>{lbl(L, "pages.col.title")}</TableHead>
-              <TableHead>{lbl(L, "import.col.decision")}</TableHead>
-              <TableHead>{lbl(L, "pages.col.status")}</TableHead>
+              <TableHead>{t("import.col.oldPath")}</TableHead>
+              <TableHead>{t("pages.col.title")}</TableHead>
+              <TableHead>{t("import.col.decision")}</TableHead>
+              <TableHead>{t("pages.col.status")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -38,8 +38,8 @@ export function RedirectCoverage({ coverage, L, locale }: { coverage: Coverage; 
               <TableRow key={`${u.itemId}:${u.oldPath}`}>
                 <TableCell className="font-mono text-xs">{u.oldPath}</TableCell>
                 <TableCell>{u.title}</TableCell>
-                <TableCell>{lbl(L, `import.decision.${u.decision}`)}</TableCell>
-                <TableCell>{lbl(L, `import.itemStatus.${u.status}`)}</TableCell>
+                <TableCell>{t(`import.decision.${u.decision}`)}</TableCell>
+                <TableCell>{t(`import.itemStatus.${u.status}`)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

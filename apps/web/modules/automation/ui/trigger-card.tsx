@@ -67,7 +67,7 @@ export function WhereRows({ value, onChange, l, disabled }: { value: Obj | undef
     <div className="grid gap-2" role="group" aria-label={l["editor.where"]}>
       <p className="text-xs text-muted-foreground">{l["editor.where_hint"]}</p>
       {rows.map((r, i) => (
-        <div key={i} className="grid gap-2 sm:grid-cols-[1fr_12rem_1fr_auto]">
+        <div key={i} className="flex flex-wrap gap-2 [&>input]:w-auto [&>input]:min-w-32 [&>input]:flex-1 [&>select]:w-auto">
           <Input aria-label={l["editor.path"]} placeholder="data.kind" value={r.path} disabled={disabled} onChange={(e) => update(rows.map((x, j) => (j === i ? { ...x, path: e.target.value } : x)))} />
           <select aria-label={l["editor.operator"]} title={l[`editor.op_help.${r.op}`]} className={selectClass} value={r.op} disabled={disabled} onChange={(e) => update(rows.map((x, j) => (j === i ? { ...x, op: e.target.value as Row["op"] } : x)))}>
             {OPERATORS.map((op) => (
@@ -132,7 +132,7 @@ export function TriggerCard({ def, set, l, options, issues, disabled }: CardProp
                   {options.eventKinds.includes(k) ? null : <option value={k}>{k}</option>}
                   {options.eventKinds.map((ek) => (
                     <option key={ek} value={ek}>
-                      {ek}
+                      {l[`when.${ek.replaceAll(".", "_")}`] ?? ek}
                     </option>
                   ))}
                 </select>

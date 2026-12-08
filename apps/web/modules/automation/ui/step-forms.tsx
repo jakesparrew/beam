@@ -21,7 +21,6 @@ const CHANNELS = ["email", "phone", "whatsapp"] as const;
 const STATUSES = ["lead", "customer", "member"] as const;
 
 const asObj = (v: Json | undefined): { [k: string]: Json } => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
-const num = (raw: string, fallback = 0) => (raw.trim() === "" || Number.isNaN(Number(raw)) ? fallback : Math.trunc(Number(raw)));
 
 /** A fresh step of a type with a key unique among `keys`. */
 export function newStep(type: StepType, keys: string[], o: EditorOptions): StepJson {
@@ -62,7 +61,7 @@ function Field({ label, hint, children, issues }: { label: string; hint?: React.
   const errId = issues?.length ? `${id}-issues` : undefined;
   const describedBy = [hintId, errId].filter(Boolean).join(" ") || undefined;
   return (
-    <div className="grid gap-1">
+    <div className="grid content-start gap-1">
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
@@ -86,6 +85,35 @@ function Field({ label, hint, children, issues }: { label: string; hint?: React.
 }
 
 export { Field };
+
+const UNITS = { min: 1, h: 60, d: 1440 } as const;
+
+/** Minutes typed as minutes, hours or days: opens in the largest unit that fits the stored value. */
+export function Duration({ id, value, onChange, l, min, name, describedBy, testId }: { id: string; value: number; onChange: (minutes: number) => void; l: Labels; min?: number; name?: string; describedBy?: string; testId?: string }) {
+  const [unit, setUnit] = useState<keyof typeof UNITS>(() => (value % 1440 === 0 ? "d" : value % 60 === 0 ? "h" : "min"));
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-2">
+      <Input id={id} aria-describedby={describedBy} type="number" step="any" min={min} name={name} data-testid={testId} value={value / UNITS[unit]} onChange={(e) => onChange(Math.round(Number(e.target.value || 0) * UNITS[unit]))} />
+      <select
+        aria-label={l["editor.unit"]}
+        data-testid={testId && `${testId}-unit`}
+        className={selectClass}
+        value={unit}
+        onChange={(e) => {
+          const next = e.target.value as keyof typeof UNITS;
+          onChange(Math.round((value / UNITS[unit]) * UNITS[next]));
+          setUnit(next);
+        }}
+      >
+        {(Object.keys(UNITS) as (keyof typeof UNITS)[]).map((u) => (
+          <option key={u} value={u}>
+            {l[`editor.unit_${u}`]}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
 
 /**
  * The form of one step (no move, remove or add controls). `steps` is the whole flow: its keys
@@ -121,10 +149,7 @@ export function StepForm({
 
   return (
     <fieldset disabled={disabled} className="grid gap-3">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={l["editor.step_key"] ?? ""} hint={l["editor.step_key_hint"]} issues={on("key")}>
-          {(id, d) => <Input id={id} aria-describedby={d} name={`steps.${index}.key`} value={str(step.key, "")} onChange={(e) => set({ key: e.target.value })} />}
-        </Field>
+      <div className="grid gap-3">
         {type !== "wait" ? (
           <Field label={l["editor.at"] ?? ""} issues={on("at")}>
             {(id, d) => (
@@ -150,16 +175,16 @@ export function StepForm({
         ) : null}
       </div>
       {at ? (
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label={l["editor.at_minutes"] ?? ""} hint={l["editor.at_minutes_hint"]}>
-            {(id, d) => <Input id={id} aria-describedby={d} type="number" name={`steps.${index}.at.minutes`} data-testid={`step-${index}-minutes`} value={str(at.minutes, 0)} onChange={(e) => set({ at: { ...at, minutes: num(e.target.value) } })} />}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={l["editor.at_minutes"] ?? ""} hint={at.from === "anchor" ? l["editor.at_minutes_hint"] : undefined}>
+            {(id, d) => <Duration id={id} describedBy={d} name={`steps.${index}.at.minutes`} testId={`step-${index}-minutes`} value={Number(at.minutes ?? 0)} onChange={(minutes) => set({ at: { ...at, minutes } })} l={l} />}
           </Field>
           <Field label={l["editor.snap_to"] ?? ""} hint={l["editor.snap_to_hint"]}>
             {(id, d) => (
               <Input
                 id={id}
                 aria-describedby={d}
-                placeholder="10:00"
+                type="time"
                 value={str(at.snap_to, "")}
                 onChange={(e) => {
                   const next: { [k: string]: Json } = { ...at, snap_to: e.target.value };
@@ -169,65 +194,29 @@ export function StepForm({
               />
             )}
           </Field>
-          <Field label={l["editor.late_entry"] ?? ""}>
-            {(id) => (
-              <select
-                id={id}
-                className={selectClass}
-                value={str(step.late_entry, "skip")}
-                onChange={(e) => {
-                  if (e.target.value === "skip") {
-                    const { late_entry: _drop, ...rest } = step;
-                    onChange(rest);
-                  } else set({ late_entry: e.target.value });
-                }}
-              >
-                <option value="skip">{l["editor.late_entry_skip"]}</option>
-                <option value="send_now">{l["editor.late_entry_send_now"]}</option>
-              </select>
-            )}
-          </Field>
         </div>
       ) : null}
 
       {type === "email" ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={l["editor.template"] ?? ""} issues={on("template")} hint={tpl ? `${tpl.kind}${tpl.purpose ? ` · ${tpl.purpose}` : ""} · ${tpl.locales.join(", ")}` : undefined}>
+        <div className="grid gap-3">
+          <Field label={l["editor.template"] ?? ""} issues={on("template")} hint={tpl?.locales.map((x) => x.slice(0, 2).toUpperCase()).join(" · ")}>
             {(id, d) => (
               <select id={id} aria-describedby={d} className={selectClass} value={str(step.template, "")} onChange={(e) => set({ template: e.target.value })}>
                 <option value="">{l["editor.template_none"]}</option>
                 {step.template && !tpl ? <option value={str(step.template)}>{fill(l["editor.template_unlisted"], { slug: str(step.template) })}</option> : null}
                 {options.templates.map((t) => (
                   <option key={t.slug} value={t.slug}>
-                    {fill(l["editor.template_option"], { slug: t.slug, kind: t.kind, locales: t.locales.join(", ") })}
+                    {t.name}
                   </option>
                 ))}
               </select>
-            )}
-          </Field>
-          <Field label={l["editor.send_as"] ?? ""} hint={l["editor.send_as_hint"]} issues={on("send_as")}>
-            {(id, d) => (
-              <input
-                id={id}
-                aria-describedby={d}
-                type="checkbox"
-                className="size-4"
-                checked={step.send_as === "marketing"}
-                onChange={(e) => {
-                  if (e.target.checked) set({ send_as: "marketing" });
-                  else {
-                    const { send_as: _drop, ...rest } = step;
-                    onChange(rest);
-                  }
-                }}
-              />
             )}
           </Field>
         </div>
       ) : null}
       {type === "wait" ? (
         <Field label={l["editor.wait_minutes"] ?? ""} issues={on("minutes")}>
-          {(id, d) => <Input id={id} aria-describedby={d} type="number" min={0} value={str(step.minutes, 0)} onChange={(e) => set({ minutes: num(e.target.value) })} />}
+          {(id, d) => <Duration id={id} describedBy={d} min={0} value={Number(step.minutes ?? 0)} onChange={(minutes) => set({ minutes })} l={l} />}
         </Field>
       ) : null}
       {type === "condition" ? (
@@ -300,7 +289,7 @@ export function StepForm({
             )}
           </Field>
           <Field label={l["editor.task_due"] ?? ""}>
-            {(id) => <Input id={id} type="number" min={0} value={str(step.due_in_minutes, 0)} onChange={(e) => set({ due_in_minutes: num(e.target.value) })} />}
+            {(id) => <Duration id={id} min={0} value={Number(step.due_in_minutes ?? 0)} onChange={(due_in_minutes) => set({ due_in_minutes })} l={l} />}
           </Field>
           <Field label={l["editor.task_priority"] ?? ""}>
             {(id) => (
@@ -419,6 +408,54 @@ export function StepForm({
           </Button>
         )}
       </div>
+      <details className="text-sm" open={on("key").length + on("send_as").length > 0 || undefined}>
+        <summary className="w-fit cursor-pointer text-[0.8125rem] font-medium text-muted-foreground hover:text-foreground">{l["editor.more"]}</summary>
+        <div className="grid gap-3 pt-3 sm:grid-cols-2">
+          <Field label={l["editor.step_key"] ?? ""} hint={l["editor.step_key_hint"]} issues={on("key")}>
+            {(id, d) => <Input id={id} aria-describedby={d} name={`steps.${index}.key`} value={str(step.key, "")} onChange={(e) => set({ key: e.target.value })} />}
+          </Field>
+          {at ? (
+            <Field label={l["editor.late_entry"] ?? ""}>
+              {(id) => (
+                <select
+                  id={id}
+                  className={selectClass}
+                  value={str(step.late_entry, "skip")}
+                  onChange={(e) => {
+                    if (e.target.value === "skip") {
+                      const { late_entry: _drop, ...rest } = step;
+                      onChange(rest);
+                    } else set({ late_entry: e.target.value });
+                  }}
+                >
+                  <option value="skip">{l["editor.late_entry_skip"]}</option>
+                  <option value="send_now">{l["editor.late_entry_send_now"]}</option>
+                </select>
+              )}
+            </Field>
+          ) : null}
+          {type === "email" ? (
+            <Field label={l["editor.send_as"] ?? ""} hint={l["editor.send_as_hint"]} issues={on("send_as")}>
+              {(id, d) => (
+                <input
+                  id={id}
+                  aria-describedby={d}
+                  type="checkbox"
+                  className="size-4"
+                  checked={step.send_as === "marketing"}
+                  onChange={(e) => {
+                    if (e.target.checked) set({ send_as: "marketing" });
+                    else {
+                      const { send_as: _drop, ...rest } = step;
+                      onChange(rest);
+                    }
+                  }}
+                />
+              )}
+            </Field>
+          ) : null}
+        </div>
+      </details>
     </fieldset>
   );
 }

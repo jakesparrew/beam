@@ -360,7 +360,6 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
               <Link href={`/admin/sessions/${selected.sessionId}` as Route} className="font-semibold hover:underline">
                 {brusselsTime(selected.startsAt)}–{brusselsTime(selected.endsAt)} · {show(selected.title, locale)}
               </Link>
-              <span className="text-[0.75rem] text-muted-foreground">{tr(`booking.kind.${selected.kind}`)}</span>
               {selected.status === "closed" ? <StatusPill tone="muted">{tr("booking.sessionStatus.closed")}</StatusPill> : null}
             </span>
             {canWrite && toCheck.length ? <CheckInAllButton bookingIds={toCheck} label={tr("booking.checkin.check_in_all")} errors={errors} /> : null}

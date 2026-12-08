@@ -14,7 +14,7 @@ import { PlanningHeader } from "../planning-header";
 const show = (text: LocalizedText | null | undefined, locale: Locale) => text?.[locale] || text?.["nl-BE"] || text?.en || text?.["fr-BE"] || "";
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 /** Rows of "Coming up" beside the month. */
-const UPCOMING = 8;
+const UPCOMING = 6;
 
 /** `YYYY-MM` moved by `delta` months. */
 function shiftMonth(month: string, delta: number): string {
@@ -76,12 +76,13 @@ export default async function PlanningCalendarPage({ searchParams }: { searchPar
       <PlanningHeader tr={tr} active="calendar" actions={<PrimaryAction href="/admin/sessions/exceptions?close">{p("close_days")}</PrimaryAction>} />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <Surface aria-labelledby="planning-month" className="grid min-w-0 content-start gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="planning-month" className="text-[0.9375rem] font-semibold first-letter:uppercase">
-              {monthTitle}
-            </h2>
+          <div className="flex">
             <PeriodSwitch
-              label={<span className="capitalize">{monthTitle}</span>}
+              label={
+                <h2 id="planning-month" className="capitalize">
+                  {monthTitle}
+                </h2>
+              }
               previous={monthLink(shiftMonth(month, -1))}
               next={monthLink(shiftMonth(month, 1))}
               today={monthLink(today.slice(0, 7))}
@@ -119,19 +120,21 @@ export default async function PlanningCalendarPage({ searchParams }: { searchPar
                     date === today && "ring-2 ring-[var(--bo-gold)]",
                   )}
                 >
-                  <span className="text-[0.8125rem] font-semibold tabular-nums">
-                    <span className="sr-only">{formatDate(date, locale, "full")}</span>
-                    <span aria-hidden="true">{Number(date.slice(8))}</span>
+                  <span className="flex items-baseline justify-between gap-1">
+                    <span className="text-[0.8125rem] font-semibold tabular-nums">
+                      <span className="sr-only">{formatDate(date, locale, "full")}</span>
+                      <span aria-hidden="true">{Number(date.slice(8))}</span>
+                    </span>
+                    {day.length ? (
+                      <span className="hidden text-muted-foreground tabular-nums sm:inline">
+                        {taken}/{capacity}
+                      </span>
+                    ) : null}
                   </span>
                   {note ? <span className={cn("hidden truncate font-medium sm:block", closed ? "text-[var(--status-bad)]" : "text-[var(--status-warn)]")}>{show(note.name, locale)}</span> : holiday ? <span className="hidden truncate text-muted-foreground sm:block">{holiday}</span> : null}
                   {day.length ? (
                     <span className="mt-auto hidden gap-1 sm:grid">
-                      <span className="flex justify-between gap-1 text-muted-foreground">
-                        <span className="truncate">{tr("booking.list.day_sessions", { count: day.length })}</span>
-                        <span className="tabular-nums">
-                          {taken}/{capacity}
-                        </span>
-                      </span>
+                      <span className="truncate text-muted-foreground">{tr("booking.list.day_sessions", { count: day.length })}</span>
                       <HatchedBar value={taken} max={capacity} className="w-full" />
                     </span>
                   ) : null}

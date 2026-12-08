@@ -7,7 +7,7 @@ import { hasPermission, requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
 import { adminLocale } from "@/lib/i18n";
 import { isDpiaApproved } from "@/modules/ops/api";
-import { automationLabels, canViewAutomations, getAutomation, listRuns, listSegmentOptions } from "@/modules/automation/queries";
+import { automationLabels, canViewAutomations, getAutomation, listRuns, listSegmentOptions, listTemplateOptions } from "@/modules/automation/queries";
 import { AutomationHeader, describeTrigger, StatTiles, triggerWords } from "@/modules/automation/ui/automation-table";
 import { AutomationFlowchart } from "@/modules/automation/ui/flowchart";
 import { fill } from "@/modules/automation/ui/outcome-badge";
@@ -44,7 +44,12 @@ export default async function AutomationPage({ params }: { params: Promise<{ id:
     const approved = await isDpiaApproved(db, a.requiresDpia as DpiaKey).catch(() => false);
     dpia = { key: a.requiresDpia, approved };
   }
-  const [segments, runs] = await Promise.all([listSegmentOptions(db), canSeePersons ? listRuns(db, { automationId: a.id, limit: 20 }) : Promise.resolve(null)]);
+  const [segments, templates, runs] = await Promise.all([
+    listSegmentOptions(db),
+    listTemplateOptions(db),
+    canSeePersons ? listRuns(db, { automationId: a.id, limit: 20 }) : Promise.resolve(null),
+  ]);
+  for (const x of templates) l[`template.${x.slug}`] = x.name;
   const segmentNames = Object.fromEntries(segments.map((s) => [s.id, s.name]));
   // A draft that was never published shows its draft steps.
   const definition = detail.currentVersion?.definition ?? detail.draftDefinition;

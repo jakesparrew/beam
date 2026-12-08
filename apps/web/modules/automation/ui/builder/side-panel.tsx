@@ -3,16 +3,14 @@
  * The builder's side panel (automation-P10, spec 5): the settings of the selected block with the
  * same field forms as the V1 editor. The Trigger block shows the trigger, timing, audience,
  * re-entry and exit cards; an action block shows the editor's single-step `StepForm` (its
- * condition builders offer every step key of the flow), an "Add step" picker that adds the new
- * block right after this one, and Remove; a Condition or Branch block shows its step key, the
+ * condition builders offer every step key of the flow); a Condition or Branch block shows its step key, the
  * condition builder and, for an empty lane, where that lane goes.
  */
-import { useId, useState } from "react";
-import { Button, Input } from "@beam/ui";
-import { STEP_TYPES, type BranchLane, type BuilderNode, type BuilderTrigger, type StepType } from "@beam/core/automation";
+import { Input } from "@beam/ui";
+import { type BranchLane, type BuilderNode, type BuilderTrigger } from "@beam/core/automation";
 import { ConditionBuilder, selectClass, type EditorOptions, type Json } from "../condition-builder";
 import { fill, type Labels } from "../outcome-badge";
-import { Field, newStep, StepForm, type IssueView, type StepJson } from "../step-forms";
+import { Field, StepForm, type IssueView, type StepJson } from "../step-forms";
 import { AudienceCard, IssueList, ReEntryExitCard, TimingCard, TriggerCard } from "../trigger-card";
 
 type Obj = { [k: string]: Json };
@@ -74,16 +72,12 @@ function LaneTarget({ which, lane, laterKeys, onChange, l, disabled }: { which: 
 export function NodePanel({
   node,
   onChange,
-  onInsertAfter,
-  onRemove,
   laterKeys,
   allKeys,
   ...p
 }: SidePanelProps & {
   node: BuilderNode;
   onChange: (node: BuilderNode) => void;
-  onInsertAfter: (step: StepJson) => void;
-  onRemove: () => void;
   /** Step keys after this block's lanes (targets a `goto` may name). */
   laterKeys: string[];
   allKeys: string[];
@@ -105,7 +99,6 @@ export function NodePanel({
           issues={issues}
           disabled={readOnly}
         />
-        {!readOnly ? <AddAfter l={l} options={options} allKeys={allKeys} onAdd={onInsertAfter} onRemove={onRemove} /> : null}
       </div>
     );
   }
@@ -132,33 +125,5 @@ export function NodePanel({
         : null}
       <IssueList issues={[...on("then"), ...on("else")]} />
     </fieldset>
-  );
-}
-
-/** "Add step" after the selected block (a `condition` becomes a Branch) and Remove. */
-function AddAfter({ l, options, allKeys, onAdd, onRemove }: { l: Labels; options: EditorOptions; allKeys: string[]; onAdd: (step: StepJson) => void; onRemove: () => void }) {
-  const addId = useId();
-  const [type, setType] = useState<StepType>("email");
-  return (
-    <div className="flex flex-wrap items-end gap-2">
-      <div className="grid gap-1">
-        <label htmlFor={addId} className="text-sm font-medium">
-          {l["editor.step_kind"]}
-        </label>
-        <select id={addId} className={selectClass} value={type} onChange={(e) => setType(e.target.value as StepType)} data-testid="add-step-type">
-          {STEP_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {l[`editor.step_type.${t}`] ?? t}
-            </option>
-          ))}
-        </select>
-      </div>
-      <Button type="button" variant="outline" onClick={() => onAdd(newStep(type, allKeys, options))}>
-        {l["editor.add_step"]}
-      </Button>
-      <Button type="button" variant="ghost" onClick={onRemove} data-testid="builder-panel-remove">
-        {l["common.remove"]}
-      </Button>
-    </div>
   );
 }

@@ -21,7 +21,7 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
   const locale = await adminLocale();
   const tr = translator(locale);
   const db = await getAppDb();
-  const common = { save: tr("booking.common.save"), saving: tr("platform.settings.saving"), saved: tr("booking.common.save"), stale: tr("booking.rules.stale"), invalid: tr("platform.errors.validation") };
+  const common = { save: tr("booking.common.save"), saving: tr("platform.settings.saving"), saved: tr("platform.settings.saved"), stale: tr("booking.rules.stale"), invalid: tr("platform.errors.validation") };
 
   const labels: RulesFormLabels = {
     ...common,
@@ -29,8 +29,6 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
     sectionNoShow: tr("booking.rules.section_no_show"),
     sectionCheckIn: tr("booking.rules.section_check_in"),
     sectionWindow: tr("booking.rules.section_window"),
-    sectionGuests: tr("booking.rules.section_guests"),
-    sectionReminders: tr("booking.rules.section_reminders"),
     sectionWaitlist: tr("booking.rules.section_waitlist"),
     sectionPayAtDesk: tr("booking.rules.section_pay_at_desk"),
     freeCancelHours: tr("booking.rules.free_cancel_hours"),
@@ -51,7 +49,6 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
     checkinOpens: tr("booking.rules.checkin_opens"),
     checkinCloses: tr("booking.rules.checkin_closes"),
     revertNoShowDays: tr("booking.rules.revert_no_show_days"),
-    payAtDeskEnabled: tr("booking.rules.pay_at_desk_enabled"),
     requireHealth: tr("booking.rules.require_health_declaration"),
     requireEmergency: tr("booking.rules.require_emergency_contact"),
     guestAbuse: tr("booking.rules.guest_abuse_threshold"),
@@ -61,7 +58,7 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
   };
 
   return (
-    <div className="grid max-w-5xl gap-4">
+    <div className="grid gap-5">
       <PlanningHeader tr={tr} active={tab} />
       {tab === "rules" ? (
         <RulesForm {...(await getSettingWithVersion(db, "booking_rules"))} save={updateSetting} labels={labels} />

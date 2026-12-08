@@ -19,7 +19,7 @@ import {
 import { AutomationHeader } from "@/modules/automation/ui/automation-table";
 import { BuilderCanvas } from "@/modules/automation/ui/builder/canvas";
 
-const LABEL_PREFIXES = ["builder", "editor", "publish", "issue", "errors", "purpose", "status", "detail", "list", "common"] as const;
+const LABEL_PREFIXES = ["builder", "when", "editor", "publish", "issue", "errors", "purpose", "status", "detail", "list", "common"] as const;
 
 /** A draft the flow can show: a trigger object and a list of steps that each have a key and a type. */
 function isFlowShaped(d: unknown): d is Definition {
@@ -53,16 +53,13 @@ export default async function AutomationBuilderPage({ params, searchParams }: { 
     listAutomationOptions(db),
     countMigratableEnrolments(db, a.id),
   ]);
+  for (const x of templates) l[`template.${x.slug}`] = x.name;
   const archived = a.status === "archived";
   const draft: unknown = a.draftDefinition ?? detail.currentVersion?.definition ?? null;
   const graph = isFlowShaped(draft) ? definitionToGraph(draft) : null;
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-5">
       <AutomationHeader id={a.id} name={a.name} status={a.status} current="builder" l={l} />
-      <div className="grid gap-1">
-        <h2 className="text-lg font-semibold">{l["builder.title"]}</h2>
-        <p className="text-sm text-muted-foreground">{l["builder.intro"]}</p>
-      </div>
       {graph ? (
         <BuilderCanvas
           automation={{ id: a.id, slug: a.slug, name: a.name }}

@@ -9,29 +9,36 @@
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogTitle, NavIcon, Skeleton } from "@beam/ui";
-import { loadBookingCard, loadDayCard, loadSeriesCard } from "../actions/card";
 import { CardPopup } from "./booking-refresh";
 
 type Loaded = { ok: true; data: ReactNode } | { ok: false; error: unknown };
-/** The email module's card: the layout passes its action, a module does not import another's. */
-type LoadMessage = (input: { messageId: string }) => Promise<Loaded>;
+/**
+ * The server actions that render the cards. The admin layout imports them and passes them in: Next
+ * can only show the client components inside a card when the page's own server code reaches them.
+ */
+export type CardLoaders = {
+  booking: (input: { bookingId: string }) => Promise<Loaded>;
+  day: (input: { onDate: string | null }) => Promise<Loaded>;
+  series: (input: { id?: string; weekday?: number | null }) => Promise<Loaded>;
+  message: (input: { messageId: string }) => Promise<Loaded>;
+};
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const DAY_PAGE = "/admin/sessions/day/";
 
-const CARDS: ReadonlyArray<[RegExp, (m: RegExpExecArray, loadMessage: LoadMessage) => Promise<Loaded>]> = [
-  [new RegExp(`^/admin/bookings/(${UUID})$`, "i"), (m) => loadBookingCard({ bookingId: m[1]! })],
+const CARDS: ReadonlyArray<[RegExp, (m: RegExpExecArray, load: CardLoaders) => Promise<Loaded>]> = [
+  [new RegExp(`^/admin/bookings/(${UUID})$`, "i"), (m, load) => load.booking({ bookingId: m[1]! })],
   // With a query (`?view=list`) the link means the day's own page.
-  [/^\/admin\/sessions\/day\/(\d{4}-\d{2}-\d{2})$/, (m) => loadDayCard({ onDate: m[1]! })],
-  [/^\/admin\/sessions\/exceptions\?close$/, () => loadDayCard({ onDate: null })],
-  [new RegExp(`^/admin/sessions/templates/(${UUID})$`, "i"), (m) => loadSeriesCard({ id: m[1]! })],
-  [/^\/admin\/sessions\/templates\/new(?:\?day=([1-7]))?$/, (m) => loadSeriesCard({ weekday: m[1] ? Number(m[1]) : null })],
-  [new RegExp(`^/admin/email/messages/(${UUID})$`, "i"), (m, loadMessage) => loadMessage({ messageId: m[1]! })],
+  [/^\/admin\/sessions\/day\/(\d{4}-\d{2}-\d{2})$/, (m, load) => load.day({ onDate: m[1]! })],
+  [/^\/admin\/sessions\/exceptions\?close$/, (_, load) => load.day({ onDate: null })],
+  [new RegExp(`^/admin/sessions/templates/(${UUID})$`, "i"), (m, load) => load.series({ id: m[1]! })],
+  [/^\/admin\/sessions\/templates\/new(?:\?day=([1-7]))?$/, (m, load) => load.series({ weekday: m[1] ? Number(m[1]) : null })],
+  [new RegExp(`^/admin/email/messages/(${UUID})$`, "i"), (m, load) => load.message({ messageId: m[1]! })],
 ];
 
-const cardOf = (path: string): ((loadMessage: LoadMessage) => Promise<Loaded>) | null => {
-  for (const [pattern, load] of CARDS) {
+const cardOf = (path: string): ((load: CardLoaders) => Promise<Loaded>) | null => {
+  for (const [pattern, card] of CARDS) {
     const m = pattern.exec(path);
-    if (m) return (loadMessage) => load(m, loadMessage);
+    if (m) return (load) => card(m, load);
   }
   return null;
 };
@@ -48,7 +55,7 @@ export function cardClick(e: MouseEvent): string | null {
   return cardOf(path) ? path : null;
 }
 
-export function BookingCardHost({ loadMessage, labels }: { loadMessage: LoadMessage; labels: { title: string; close: string; back: string; error: string } }) {
+export function BookingCardHost({ loaders, labels }: { loaders: CardLoaders; labels: { title: string; close: string; back: string; error: string } }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   // The page the pop-up was opened on: a link inside it that leaves the page closes it.
@@ -68,11 +75,11 @@ export function BookingCardHost({ loadMessage, labels }: { loadMessage: LoadMess
     setFailed(false);
     // The same card stays on screen while it reloads.
     if (isOther) setCard(null);
-    const r = await fetchCard(loadMessage).catch(() => null);
+    const r = await fetchCard(loaders).catch(() => null);
     if (current.current !== path) return;
     if (r?.ok) setCard(r.data);
     else setFailed(true);
-  }, [loadMessage]);
+  }, [loaders]);
 
   const show = useCallback((o: boolean) => {
     setOpen(o);
@@ -80,7 +87,7 @@ export function BookingCardHost({ loadMessage, labels }: { loadMessage: LoadMess
   }, []);
 
   useEffect(() => {
-    // In the capture phase: `next/link` leaves a click alone that is already prevented.
+    // First of all, on the window: `next/link` and the loading bar leave a prevented click alone.
     const onClick = (e: MouseEvent) => {
       const path = cardClick(e);
       if (!path) return;
@@ -91,15 +98,15 @@ export function BookingCardHost({ loadMessage, labels }: { loadMessage: LoadMess
       setOpen(true);
       void load(path);
     };
-    document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
+    window.addEventListener("click", onClick, true);
+    return () => window.removeEventListener("click", onClick, true);
   }, [load]);
 
   const popup = useMemo(() => ({ reload: (path?: string) => void load(path), close: () => show(false) }), [load, show]);
 
   return (
     <Dialog open={open && openedOn === pathname} onOpenChange={show}>
-      <DialogContent className="admin-theme sm:max-w-2xl" closeLabel={labels.close} aria-describedby={undefined}>
+      <DialogContent className="admin-theme transition-[max-width] duration-200 sm:max-w-2xl has-[[data-testid=series-form]_details[open]]:lg:max-w-5xl" closeLabel={labels.close} aria-describedby={undefined}>
         <DialogTitle className="sr-only">{labels.title}</DialogTitle>
         {trail.length ? (
           <button

@@ -324,7 +324,8 @@ export default async function Person360Page({ params, searchParams }: { params: 
     month: brussels(b.startsAt, { month: "long" }),
     time: formatTime(b.startsAt, locale),
     title: textOf(b.title, locale),
-    meta: [tr(`booking.kind.${b.kind}`), b.isGuest ? col("guest") : null].filter(Boolean).join(" · "),
+    // "Day session" is usually the title already.
+    meta: [textOf(b.title, locale) === tr(`booking.kind.${b.kind}`) ? null : tr(`booking.kind.${b.kind}`), b.isGuest ? col("guest") : null].filter(Boolean).join(" · "),
     pill: b.status === "reserved" ? { tone: "warn", label: tr(`booking.status.${b.status}`) } : null,
   });
   const followUp = (o: Opportunity): FollowUp => {

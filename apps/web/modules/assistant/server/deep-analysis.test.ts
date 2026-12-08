@@ -13,7 +13,7 @@ process.env.SENSITIVE_DATA_KEY_V1 ??= randomBytes(32).toString("base64");
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ after: () => undefined }));
 
-const { DEEP_JOB, DEEP_STALE_MS, deepState, getReports, maskNames, runDeepAnalysis } = await import("./deep-analysis");
+const { DEEP_JOB, DEEP_STALE_MS, deepState, getReports, maskNames, runDeepAnalysis, shorten } = await import("./deep-analysis");
 const { spendByMonth } = await import("./insights");
 const { setChatClient } = await import("./client");
 const { getPersonInsightPanel } = await import("../api");
@@ -149,4 +149,9 @@ describe("the state the page polls", () => {
     await h.db.insert(assistantActions).values({ personId: p.id, kind: "profile_advice", detail: { report: {} } });
     expect((await deepState(h.db, p.id, now)).state).toBe("idle");
   });
+});
+
+it("a long text ends on a whole word", () => {
+  expect(shorten("  Bel de klant  ", 20)).toBe("Bel de klant");
+  expect(shorten("Bel de klant persoonlijk op zaterdag", 20)).toBe("Bel de klant…");
 });

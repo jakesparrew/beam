@@ -209,7 +209,7 @@ export function DeepAnalysis({
                   <NavIcon icon="chevron-right" className="size-4 transition-transform group-open:rotate-90" />
                 </summary>
                 <div className="grid gap-4 pt-4">
-                  <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  <ul className={cn("grid gap-3 md:grid-cols-2", report.findings.length % 3 !== 1 && "xl:grid-cols-3")}>
                     {report.findings.map((f, i) => (
                       <li key={i} className="flex min-w-0 flex-col gap-2 rounded-lg border border-white/10 bg-white/5 p-4">
                         <span className="flex items-center gap-1.5 text-[0.75rem] text-[#fffaef]/65">

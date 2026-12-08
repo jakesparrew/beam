@@ -73,6 +73,7 @@ test("marketing edits a seeded journey's step offset, publishes, pauses, resumes
   // Form editor: move the first step by one hour and save the draft.
   await page.goto(`/admin/automations/${id}/edit`);
   const minutes = page.getByTestId("step-0-minutes");
+  await page.getByTestId("step-0-minutes-unit").selectOption("min");
   const current = Number(await minutes.inputValue());
   await minutes.fill(String(current + 60));
   await clickAndWait(page, () => page.getByTestId("editor-save").click());

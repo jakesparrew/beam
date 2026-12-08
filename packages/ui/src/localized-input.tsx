@@ -2,7 +2,6 @@
 
 import { useId, useState } from "react";
 import { cn } from "./cn";
-import { Badge } from "./components/badge";
 import { Input } from "./components/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/tabs";
 import { Textarea } from "./components/textarea";
@@ -17,9 +16,9 @@ export type LocalizedInputLabels<L extends string = string> = {
   field: string;
   /** Name of each locale, for example `{ 'nl-BE': 'Nederlands', 'fr-BE': 'Français', en: 'English' }`. */
   locales: Record<L, string>;
-  /** Badge text of an empty locale, for example "Missing". */
+  /** What the hollow dot of an empty locale says, for example "Missing". */
   missing: string;
-  /** Badge text of a filled locale, for example "Complete". */
+  /** What the filled dot of a filled locale says, for example "Complete". */
   complete: string;
 };
 
@@ -45,8 +44,8 @@ function isFilled(value: LocalizedValue, locale: string): boolean {
 }
 
 /**
- * One text per locale in tabs, each tab with a completeness badge (architecture section
- * 6: three tabs, completeness badge). Publishing modules still call `assertComplete`.
+ * One text per locale in tabs, each tab with a completeness dot, filled or hollow
+ * (architecture section 6). Publishing modules still call `assertComplete`.
  */
 export function LocalizedInput<L extends string>({
   name,
@@ -90,14 +89,21 @@ export function LocalizedInput<L extends string>({
                 data-complete={filled}
               >
                 <span lang={locale}>{labels.locales[locale]}</span>
-                <Badge
-                  variant={filled ? "outline" : "destructive"}
+                <span
                   data-slot="locale-badge"
                   data-locale={locale}
-                  className="ml-1"
+                  title={filled ? labels.complete : labels.missing}
+                  className={cn(
+                    "ml-1 size-2 rounded-full border",
+                    filled
+                      ? "border-[var(--status-ok)] bg-[var(--status-ok)]"
+                      : "border-current opacity-50",
+                  )}
                 >
-                  {filled ? labels.complete : labels.missing}
-                </Badge>
+                  <span className="sr-only">
+                    {filled ? labels.complete : labels.missing}
+                  </span>
+                </span>
               </TabsTrigger>
             );
           })}

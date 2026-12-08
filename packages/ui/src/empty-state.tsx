@@ -36,7 +36,7 @@ export function EmptyState({
           {icon}
         </div>
       ) : null}
-      <p className="text-base font-medium text-foreground">{title}</p>
+      <div className="text-base font-medium text-foreground">{title}</div>
       {description ? (
         <p className="max-w-prose text-sm text-muted-foreground">
           {description}

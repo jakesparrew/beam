@@ -7,7 +7,7 @@ import { adminLocale, translator } from "@/lib/i18n";
 import { getOverview } from "@/modules/assistant/queries";
 import { SURFACE, usd } from "@/modules/assistant/ui/admin/parts";
 import { NavIcon } from "@beam/ui";
-import { StatusPill } from "@/modules/platform/ui/admin-kit";
+import { SecondaryAction, StatusPill } from "@/modules/platform/ui/admin-kit";
 import { KpiStrip, Notice } from "@/modules/platform/ui/admin-list-kit";
 import { AssistantHeader } from "./assistant-header";
 
@@ -38,7 +38,12 @@ export default async function AssistantOverviewPage() {
         active="overview"
         canManage={hasPermission(actor, "assistant.manage")}
         tr={tr}
-        aside={<StatusPill tone={o.enabled ? "ok" : "muted"}>{tr(o.enabled ? "assistant.admin.overview.on" : "assistant.admin.overview.off")}</StatusPill>}
+        aside={
+          <>
+            <StatusPill tone={o.enabled ? "ok" : "muted"}>{tr(o.enabled ? "assistant.admin.overview.on" : "assistant.admin.overview.off")}</StatusPill>
+            {hasPermission(actor, "email.write") ? <SecondaryAction href="/admin/connect">{tr("platform.nav.connect")}</SecondaryAction> : null}
+          </>
+        }
       />
 
       <KpiStrip

@@ -302,12 +302,13 @@
  * one large white container with a hairline border and 16px corners; white cards with hairline
  * borders inside it; navy primary actions, BEAM gold for selection, focus and the main chart
  * series; a few semantic colours used the same way everywhere; Inter with tabular figures.
- * Scoped to the admin shell (and `.admin-theme` for portalled panels such as the mobile menu)
- * so the public site and the portal keep the beam.be look.
+ * Scoped to the admin shell, and to the whole page around it: pop-ups and menus are drawn at the
+ * end of `body`, outside the shell (`.admin-theme` does the same for one element), so the public site and the portal keep the beam.be look.
  * ---------------------------------------------------------------------------------------- */
 .font-display {
   font-family: var(--font-rufina), Georgia, serif;
 }
+body:has([data-slot="admin-shell"]),
 [data-slot="admin-shell"],
 .admin-theme {
   /* Frame and surfaces */
@@ -627,4 +628,16 @@
   border-radius: 0.75rem;
   background-color: var(--card);
   min-height: 2.75rem;
+}
+
+/* Screen-reader text in a table that scrolls sideways is positioned: keep it inside, or the whole page slides on a phone. */
+@layer base {
+  .overflow-x-auto {
+    position: relative;
+  }
+
+  /* A back-office page never grows wider than the screen because of one wide row. */
+  [data-slot="admin-shell"] main > .grid {
+    grid-auto-columns: minmax(0, 1fr);
+  }
 }

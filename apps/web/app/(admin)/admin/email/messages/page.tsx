@@ -18,9 +18,10 @@ const fill = (text: string, params: Record<string, string | number> = {}) => tex
 
 /**
  * `/admin/email/messages` (`email.write`), email spec section 5, the "Verzonden berichten" tab of
- * the newsletters page (owner review, November 2026): the message log with time,
- * recipient (masked unless `persons.read`), template, kind, status and campaign; filters by
- * status, kind, period and search (template, campaign, or an address prefix with `persons.read`).
+ * the newsletters page (owner review, November 2026): the message log with subject (and the
+ * newsletter it belongs to), recipient (masked unless `persons.read`), kind, status and time;
+ * filters by status, kind, period and search (subject, newsletter, or an address prefix with
+ * `persons.read`). A row opens the mail in a pop-up.
  */
 export default async function EmailMessagesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const actor = await requireStaff({ permission: "email.write" });
@@ -97,28 +98,34 @@ export default async function EmailMessagesPage({ searchParams }: { searchParams
       {list.items.length ? (
         <Surface flush>
           <div className="overflow-x-auto">
-            <table data-testid="messages-table" className="w-full min-w-[52rem] text-[0.8125rem]">
+            <table data-testid="messages-table" className="w-full min-w-[48rem] table-fixed text-[0.8125rem]">
               <caption className="sr-only">{t("title")}</caption>
               <thead className="bg-[#faf9f6]">
                 <tr className="border-b border-border">
-                  <th scope="col" className={cn(th, "w-40")}>{t("col_time")}</th>
-                  <th scope="col" className={th}>{t("col_recipient")}</th>
-                  <th scope="col" className={cn(th, "w-48")}>{t("col_template")}</th>
+                  <th scope="col" className={th}>{t("field_subject")}</th>
+                  <th scope="col" className={cn(th, "w-[26%]")}>{t("col_recipient")}</th>
                   <th scope="col" className={cn(th, "w-32")}>{t("col_kind")}</th>
-                  <th scope="col" className={cn(th, "w-44")}>{t("col_status")}</th>
-                  <th scope="col" className={cn(th, "w-48")}>{t("col_campaign")}</th>
+                  <th scope="col" className={cn(th, "w-40")}>{t("col_status")}</th>
+                  <th scope="col" className={cn(th, "w-40")}>{t("col_time")}</th>
                 </tr>
               </thead>
               <tbody>
                 {list.items.map((m) => (
                   <tr key={m.id} data-message-id={m.id} className={rowClass}>
-                    <td className={cn(td, "whitespace-nowrap tabular-nums")}>
+                    <td className={cn(td, "truncate")}>
                       <Link className={cn(rowLink, "font-semibold hover:underline")} href={`/admin/email/messages/${m.id}`}>
-                        {time.format(m.sentAt ?? m.createdAt)}
+                        {m.subject ?? m.campaignName ?? m.templateSlug ?? "–"}
                       </Link>
+                      {m.campaignId && m.subject ? (
+                        <>
+                          {" · "}
+                          <Link className={cn(aboveRow, "text-muted-foreground hover:underline")} href={`/admin/campaigns/${m.campaignId}`}>
+                            {m.campaignName ?? t("col_campaign")}
+                          </Link>
+                        </>
+                      ) : null}
                     </td>
-                    <td className={cn(td, "max-w-0 truncate")}>{m.email ?? "–"}</td>
-                    <td className={cn(td, "font-mono text-[0.75rem] text-muted-foreground")}>{m.templateSlug ?? "–"}</td>
+                    <td className={cn(td, "truncate")}>{m.email ?? "–"}</td>
                     <td className={td}>{t(`kind_${m.kind}`)}</td>
                     <td className={td}>
                       <span className="grid gap-0.5">
@@ -128,15 +135,7 @@ export default async function EmailMessagesPage({ searchParams }: { searchParams
                         {m.error ? <span className="truncate text-[0.6875rem] text-muted-foreground">{m.error}</span> : null}
                       </span>
                     </td>
-                    <td className={td}>
-                      {m.campaignId ? (
-                        <Link className={cn(aboveRow, "hover:underline")} href={`/admin/campaigns/${m.campaignId}`}>
-                          {m.campaignName ?? "–"}
-                        </Link>
-                      ) : (
-                        <span className="text-muted-foreground">–</span>
-                      )}
-                    </td>
+                    <td className={cn(td, "whitespace-nowrap text-muted-foreground tabular-nums")}>{time.format(m.sentAt ?? m.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>

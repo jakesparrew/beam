@@ -132,7 +132,7 @@ function ArchiveDialog(p: StatusControlsProps) {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="destructive" data-testid="automation-archive">
+        <Button variant="ghost" data-testid="automation-archive">
           {l["controls.archive"]}
         </Button>
       </DialogTrigger>

@@ -7,7 +7,7 @@
  */
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Alert, AlertDescription, Button, Checkbox, FormField, Input, Label, LocalizedInput, type LocalizedInputLabels, type LocalizedValue } from "@beam/ui";
+import { Button, FormField, Input, LocalizedInput, Switch, toast, type LocalizedInputLabels, type LocalizedValue } from "@beam/ui";
 import type { BusinessHours } from "@beam/core/booking";
 
 const str = (v: FormDataEntryValue | null): string => (typeof v === "string" ? v : "");
@@ -38,7 +38,6 @@ export function BusinessHoursForm({ value, version, save, labels }: { value: Bus
   const [closed, setClosed] = useState<Record<number, boolean>>(Object.fromEntries(DAYS.map((d) => [d, value.week[d] === null])));
   const [note, setNote] = useState<LocalizedValue<Locale>>(value.note ?? {});
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -53,51 +52,52 @@ export function BusinessHoursForm({ value, version, save, labels }: { value: Bus
       note: Object.keys(cleanNote).length ? cleanNote : null,
     };
     setPending(true);
-    setMessage(null);
     try {
       const res = await save({ key: "business_hours", value: next, expectedVersion: current });
       if (res.ok) {
         setCurrent(res.data.version);
-        setMessage({ error: false, text: labels.saved });
+        toast.success(labels.saved);
         router.refresh();
-      } else setMessage({ error: true, text: res.error.code === "conflict" ? labels.stale : labels.invalid });
+      } else toast.error(res.error.code === "conflict" ? labels.stale : labels.invalid);
     } finally {
       setPending(false);
     }
   }
 
   return (
-    <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4" noValidate>
-      {message ? (
-        <Alert variant={message.error ? "destructive" : "default"} role={message.error ? "alert" : "status"}>
-          <AlertDescription>{message.text}</AlertDescription>
-        </Alert>
-      ) : null}
-      <ul className="grid gap-2">
-        {DAYS.map((d) => {
-          const day = value.week[d];
-          return (
-            <li key={d} className="grid items-end gap-2 sm:grid-cols-[10rem_8rem_1fr_1fr]">
-              <span className="font-medium">{labels.weekdayNames[d - 1]}</span>
-              <Label className="flex min-h-9 items-center gap-2">
-                <Checkbox checked={closed[d]} onCheckedChange={(on) => setClosed((c) => ({ ...c, [d]: on === true }))} />
-                {labels.closed}
-              </Label>
-              <FormField label={labels.opensAt}>
-                <Input name={`opens_${d}`} type="time" defaultValue={day?.opens_at ?? "08:30"} disabled={closed[d]} />
-              </FormField>
-              <FormField label={labels.closesAt}>
-                <Input name={`closes_${d}`} type="time" defaultValue={day?.closes_at ?? "19:00"} disabled={closed[d]} />
-              </FormField>
-            </li>
-          );
-        })}
-      </ul>
-      <FormField label={labels.phone}>
-        <Input name="phone" type="tel" defaultValue={value.reception_phone ?? ""} maxLength={40} />
-      </FormField>
-      <LocalizedInput name="note" value={note} onChange={setNote} locales={LOCALES} labels={labels.note} multiline />
-      <div>
+    <form onSubmit={(e) => void onSubmit(e)} className="grid max-w-none gap-4" noValidate>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ul className="divide-y divide-border rounded-xl border border-border bg-card px-5 text-[0.8125rem]">
+          {DAYS.map((d) => {
+            const day = value.week[d];
+            const name = labels.weekdayNames[d - 1]!;
+            return (
+              <li key={d} className="flex min-h-14 items-center gap-3 py-2">
+                <label className="flex flex-1 items-center gap-3 font-medium">
+                  <Switch checked={!closed[d]} onCheckedChange={(on) => setClosed((c) => ({ ...c, [d]: !on }))} />
+                  <span className="first-letter:uppercase">{name}</span>
+                </label>
+                {closed[d] ? (
+                  <span className="text-muted-foreground">{labels.closed}</span>
+                ) : (
+                  <span className="flex items-center gap-1.5">
+                    <Input name={`opens_${d}`} type="time" aria-label={`${name}: ${labels.opensAt}`} defaultValue={day?.opens_at ?? "08:30"} className="h-9 w-28" />
+                    –
+                    <Input name={`closes_${d}`} type="time" aria-label={`${name}: ${labels.closesAt}`} defaultValue={day?.closes_at ?? "19:00"} className="h-9 w-28" />
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="grid content-start gap-5 rounded-xl border border-border bg-card p-5">
+          <FormField label={labels.phone}>
+            <Input name="phone" type="tel" defaultValue={value.reception_phone ?? ""} maxLength={40} />
+          </FormField>
+          <LocalizedInput name="note" value={note} onChange={setNote} locales={LOCALES} labels={labels.note} multiline />
+        </div>
+      </div>
+      <div className="flex justify-end">
         <Button type="submit" disabled={pending}>
           {pending ? labels.saving : labels.save}
         </Button>

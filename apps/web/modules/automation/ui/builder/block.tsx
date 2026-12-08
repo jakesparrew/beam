@@ -1,7 +1,7 @@
 "use client";
 /**
- * One block of the visual builder's canvas (automation-P10, spec 5): the block's name, its step
- * key and a one-line summary, a validation badge, the "skipped when" badge of a step's `unless`,
+ * One block of the visual builder's canvas (automation-P10, spec 5): the block's name and a
+ * one-line summary (its step key is in the side panel), a validation badge, the "skipped when" badge of a step's `unless`,
  * and the accessible alternatives to dragging: "Move up" / "Move down" buttons and Alt+Arrow
  * keys on the focused block. Pressing the block's main button selects it for the side panel
  * (the controls sit beside it, never inside it, so no button nests in another). Every string
@@ -32,7 +32,8 @@ export function blockSummary(node: BuilderNode, l: Labels): string {
     case "wait":
       return `${str(s.minutes, 0)} min`;
     case "email":
-      return str(s.template);
+      // The pages add `template.<slug>` with the mail's name; an unpublished mail shows its slug.
+      return l[`template.${str(s.template)}`] ?? str(s.template);
     case "task":
       return short(str(s.title));
     case "tag":
@@ -123,7 +124,7 @@ export function BlockCard({
       data-testid={`builder-block-${stepKey ?? block}`}
       data-block={block}
       data-selected={selected ? "true" : undefined}
-      className={`grid w-full gap-2 rounded-md border border-l-4 bg-card p-3 text-sm shadow-sm ${ACCENT[block]} ${selected ? "ring-2 ring-primary" : ""} ${movable ? "cursor-grab" : ""}`}
+      className={`flex w-full items-start gap-2 rounded-md border border-l-4 bg-card px-3 py-2.5 text-sm shadow-sm ${ACCENT[block]} ${selected ? "ring-2 ring-primary" : ""} ${movable ? "cursor-grab" : ""}`}
     >
       <button
         type="button"
@@ -133,7 +134,7 @@ export function BlockCard({
         onClick={onSelect}
         onKeyDown={onKeyDown}
         data-testid={`builder-select-${stepKey ?? block}`}
-        className="grid gap-1 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="grid min-w-0 flex-1 gap-0.5 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-semibold">{title}</span>
@@ -146,24 +147,23 @@ export function BlockCard({
             ) : null}
           </span>
         </span>
-        {stepKey ? <span className="font-mono text-xs text-muted-foreground">{stepKey}</span> : null}
         {summary ? <span className="text-muted-foreground">{summary}</span> : null}
       </button>
       {movable || (!readOnly && onRemove) ? (
-        <div className="flex flex-wrap gap-1">
+        <div className="-my-0.5 -mr-1 flex shrink-0 text-muted-foreground">
           {movable ? (
             <>
-              <Button type="button" variant="ghost" size="sm" disabled={!canMoveUp} onClick={() => onMove(-1)} aria-label={`${l["builder.move_up"]}${keySuffix}`} data-testid={`builder-up-${stepKey ?? block}`}>
-                {l["builder.move_up"]}
+              <Button type="button" variant="ghost" size="sm" className="size-7 p-0" disabled={!canMoveUp} onClick={() => onMove(-1)} title={l["builder.move_up"]} aria-label={`${l["builder.move_up"]}${keySuffix}`} data-testid={`builder-up-${stepKey ?? block}`}>
+                ↑
               </Button>
-              <Button type="button" variant="ghost" size="sm" disabled={!canMoveDown} onClick={() => onMove(1)} aria-label={`${l["builder.move_down"]}${keySuffix}`} data-testid={`builder-down-${stepKey ?? block}`}>
-                {l["builder.move_down"]}
+              <Button type="button" variant="ghost" size="sm" className="size-7 p-0" disabled={!canMoveDown} onClick={() => onMove(1)} title={l["builder.move_down"]} aria-label={`${l["builder.move_down"]}${keySuffix}`} data-testid={`builder-down-${stepKey ?? block}`}>
+                ↓
               </Button>
             </>
           ) : null}
           {!readOnly && onRemove ? (
-            <Button type="button" variant="ghost" size="sm" onClick={onRemove} aria-label={`${l["builder.remove"]}${keySuffix}`} data-testid={`builder-remove-${stepKey ?? block}`}>
-              {l["builder.remove"]}
+            <Button type="button" variant="ghost" size="sm" className="size-7 p-0" onClick={onRemove} title={l["builder.remove"]} aria-label={`${l["builder.remove"]}${keySuffix}`} data-testid={`builder-remove-${stepKey ?? block}`}>
+              ×
             </Button>
           ) : null}
         </div>

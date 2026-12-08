@@ -331,8 +331,6 @@
       "section_no_show": "Niet opgedaagd",
       "section_check_in": "Inchecken",
       "section_window": "Boekingsperiode",
-      "section_guests": "Gasten",
-      "section_reminders": "Herinneringen",
       "section_waitlist": "Wachtlijst",
       "section_pay_at_desk": "Betalen aan het onthaal",
       "free_cancel_hours": "Gratis annuleren tot (uren voor de start)",
@@ -353,7 +351,6 @@
       "checkin_opens": "Inchecken opent (minuten voor de start)",
       "checkin_closes": "Inchecken sluit (minuten na het einde)",
       "revert_no_show_days": "Niet opgedaagd kan gecorrigeerd worden tijdens (dagen)",
-      "pay_at_desk_enabled": "Betalen aan het onthaal toestaan",
       "require_health_declaration": "Een geldige gezondheidsverklaring vereisen voor dag- en nachtboekingen",
       "require_emergency_contact": "Een noodcontact vragen voor nachten",
       "guest_abuse_threshold": "Een pakket nakijken na zoveel verschillende gasten in 30 dagen",
@@ -1006,7 +1003,10 @@
       "upcoming": "Binnenkort",
       "holiday_open": "Feestdag, open",
       "through": "tot en met {date}",
-      "still_booked": "{count, plural, one {# boeking} other {# boekingen}} op een sluitingsdag"
+      "still_booked": "{count, plural, one {# boeking} other {# boekingen}} op een sluitingsdag",
+      "site_open": "Website zegt open",
+      "site_closed": "Website zegt gesloten",
+      "times": "{count, plural, one {# sessie} other {# sessies}}"
     }
   }
 }

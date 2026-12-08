@@ -66,6 +66,8 @@ export function DayPlanForm({ locale, onDate, period = false, current, labels }:
       toast.success(labels.saved);
       if (period && !res.data.conflicts.length) done();
       else refresh();
+      // The day's sessions follow in a job right after the save.
+      setTimeout(refresh, 2500);
     } finally {
       setPending(false);
     }

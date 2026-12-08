@@ -14,7 +14,6 @@ import { ReplyBox } from "@/modules/crm/ui/inbox/reply-box";
 import { ThreadList, type ThreadListItem } from "@/modules/crm/ui/inbox/thread-list";
 import { ThreadPerson } from "@/modules/crm/ui/inbox/thread-person";
 import { ThreadView, type MessageView } from "@/modules/crm/ui/inbox/thread-view";
-import { mailHref } from "@/modules/crm/ui/mail-dialog";
 import { MoreMenu, PrimaryAction, Surface } from "@/modules/platform/ui/admin-kit";
 import { Field, fieldClass, ListToolbar, listToolbarLabels, type AppliedFilter } from "@/modules/platform/ui/admin-list-kit";
 
@@ -154,7 +153,7 @@ export async function InboxScreen({ threadId, search: sp }: { threadId?: string;
           <>
             <MoreMenu label={tr("platform.table.more_actions")} items={[{ key: "knowledge", href: "/admin/inbox/knowledge" as Route, label: p("knowledge.title") }]} />
             {connect(false)}
-            {canWrite ? <PrimaryAction href={mailHref() as Route}>+ {p("new_mail")}</PrimaryAction> : null}
+            {canWrite ? <PrimaryAction href={"/admin/inbox?mail=new" as Route}>+ {p("new_mail")}</PrimaryAction> : null}
           </>
         }
       />

@@ -17,7 +17,7 @@ import {
 import { AutomationHeader } from "@/modules/automation/ui/automation-table";
 import { DefinitionEditor } from "@/modules/automation/ui/definition-editor";
 
-const LABEL_PREFIXES = ["editor", "publish", "issue", "errors", "purpose", "status", "detail", "list", "common"] as const;
+const LABEL_PREFIXES = ["editor", "when", "publish", "issue", "errors", "purpose", "status", "detail", "list", "common"] as const;
 
 /**
  * `/admin/automations/[id]/edit` (`automations.write`; Publish needs `automations.publish`),

@@ -128,7 +128,7 @@ export default async function ConnectPage() {
             <div className="grid gap-1">
               <h3 className="text-[0.8125rem] font-semibold">{t("examples_title")}</h3>
               <ul>
-                {numbers(5).map((n) => (
+                {numbers(3).map((n) => (
                   <li key={n} className="flex items-center justify-between gap-3 border-b border-border py-2 last:border-b-0 last:pb-0">
                     <span>{t(`example_${n}`)}</span>
                     <CopyButton value={t(`example_${n}`)} label={t("copy")} copiedLabel={t("copied")} />
@@ -145,7 +145,7 @@ export default async function ConnectPage() {
           <Surface key={list} className="grid content-start gap-2 text-[0.8125rem]">
             <h2 className="text-[0.9375rem] font-semibold">{t(`${list}_title`)}</h2>
             <ul className="grid list-disc gap-1.5 pl-4 marker:text-muted-foreground">
-              {numbers(5).map((n) => (
+              {numbers(3).map((n) => (
                 <li key={n}>{t(`${list}_${n}`)}</li>
               ))}
             </ul>

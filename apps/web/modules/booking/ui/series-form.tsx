@@ -150,7 +150,7 @@ export function SeriesForm({
   }
 
   return (
-    <form onSubmit={(e) => void onSubmit(e)} className="grid gap-5" data-testid="series-form">
+    <form onSubmit={(e) => void onSubmit(e)} className="grid gap-5 has-[details[open]]:max-w-5xl" data-testid="series-form">
       <div className="flex items-start justify-between gap-4 pr-8">
         <div className="grid gap-1">
           <h2 className="text-[1.0625rem] font-semibold">{labels.title}</h2>
@@ -171,110 +171,115 @@ export function SeriesForm({
         ) : null}
       </div>
 
-      {series ? null : (
-        <div role="group" aria-label={labels.kind} className="grid grid-cols-3 gap-2">
-          {KINDS.map((k) => (
-            <Choice
-              key={k}
-              pressed={v.kind === k}
-              className="h-11"
-              onClick={() => {
-                pick({ ...defaults[k], kind: k });
-                setTimes([defaults[k].startTime]);
-              }}
-            >
-              <NavIcon icon={KIND_ICON[k]} className="size-4" />
-              {labels.kinds[k]}
-            </Choice>
-          ))}
-        </div>
-      )}
-
-      <fieldset className="grid gap-2">
-        <legend className="mb-2 text-[0.8125rem] font-medium">{labels.days}</legend>
-        <div className="grid grid-cols-7 gap-1.5">
-          {labels.weekdays.map((name, i) => {
-            const on = v.weekdays.includes(i + 1);
-            return (
-              <Choice key={name} aria-label={name} pressed={on} className="px-0" onClick={() => pick({ weekdays: on ? v.weekdays.filter((d) => d !== i + 1) : [...v.weekdays, i + 1].sort((a, b) => a - b) })}>
-                {name.slice(0, 2)}
-              </Choice>
-            );
-          })}
-        </div>
-      </fieldset>
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="grid content-start gap-2">
-          <span className="text-[0.8125rem] font-medium">{labels.start}</span>
-          {times.map((time, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <Input type="time" required aria-label={labels.start} value={time} onChange={(e) => setTimes(times.map((x, j) => (j === i ? e.target.value : x)))} className="w-28" />
-              <span className="text-[0.75rem] whitespace-nowrap text-muted-foreground tabular-nums">– {endTime(time, v.durationMinutes)}</span>
-              {times.length > 1 ? (
-                <button type="button" aria-label={labels.removeTime} onClick={() => setTimes(times.filter((_, j) => j !== i))} className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
-                  ×
-                </button>
-              ) : null}
-            </div>
-          ))}
-          {series || times.length >= 12 ? null : (
-            <button type="button" onClick={() => setTimes([...times, endTime(times.at(-1) ?? "10:00", v.durationMinutes)])} className="w-fit text-[0.75rem] font-medium text-[var(--bo-gold)] hover:underline">
-              + {labels.addTime}
-            </button>
-          )}
-        </div>
-        <FormField label={labels.hours} required>
-          <Input type="number" min={0.25} max={24} step={0.25} required value={v.durationMinutes / 60 || ""} onChange={(e) => pick({ durationMinutes: Math.round(Number(e.target.value) * 60) })} />
-        </FormField>
-        <FormField label={v.kind === "night" ? labels.beds : labels.seats} required>
-          <Input type="number" min={0} required value={v.capacity} onChange={(e) => pick({ capacity: Number(e.target.value) })} />
-        </FormField>
-      </div>
-
-      <details className="group rounded-xl border border-border bg-card">
-        <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-[0.8125rem] font-medium [&::-webkit-details-marker]:hidden">
-          {labels.more}
-          <NavIcon icon="chevron-right" className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
-        </summary>
-        <div className="grid gap-4 border-t border-border p-4 sm:grid-cols-2">
-          <LocalizedInput name="name" value={v.name} onChange={(name) => pick({ name })} locales={LOCALES} labels={labels.name} className="sm:col-span-2" />
-          <LocalizedInput name="description" value={v.description} onChange={(description) => pick({ description })} locales={LOCALES} labels={labels.description} multiline className="sm:col-span-2" />
-          <FormField label={labels.from} required>
-            <Input type="date" required value={v.activeFromOn} onChange={(e) => pick({ activeFromOn: e.target.value })} />
-          </FormField>
-          <FormField label={labels.until}>
-            <Input type="date" min={v.activeFromOn} value={v.activeToOn} onChange={(e) => pick({ activeToOn: e.target.value })} />
-          </FormField>
-          <FormField label={labels.product}>
-            <select value={v.productId} onChange={(e) => pick({ productId: e.target.value })} className={selectClass}>
-              <option value="">{labels.none}</option>
-              {products.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.label}
-                </option>
+      {/* "More settings" opens beside the basics on a wide screen, so the pop-up never scrolls. */}
+      <div className="grid items-start gap-5 has-[details[open]]:lg:grid-cols-2">
+        <div className="grid gap-5">
+          {series ? null : (
+            <div role="group" aria-label={labels.kind} className="grid grid-cols-3 gap-2">
+              {KINDS.map((k) => (
+                <Choice
+                  key={k}
+                  pressed={v.kind === k}
+                  className="h-11"
+                  onClick={() => {
+                    pick({ ...defaults[k], kind: k });
+                    setTimes([defaults[k].startTime]);
+                  }}
+                >
+                  <NavIcon icon={KIND_ICON[k]} className="size-4" />
+                  {labels.kinds[k]}
+                </Choice>
               ))}
-            </select>
-          </FormField>
-          <FormField label={labels.location}>
-            <Input value={v.location} maxLength={200} onChange={(e) => pick({ location: e.target.value })} />
-          </FormField>
-          <FormField label={labels.creditKind}>
-            <select value={v.creditKind} onChange={(e) => pick({ creditKind: e.target.value as Values["creditKind"] })} className={selectClass}>
-              {v.kind === "event" ? <option value="">{labels.none}</option> : null}
-              <option value="day">{labels.kinds.day}</option>
-              <option value="night">{labels.kinds.night}</option>
-            </select>
-          </FormField>
-          <FormField label={labels.creditCost}>
-            <Input type="number" min={0} max={10} value={v.creditCost} onChange={(e) => pick({ creditCost: Number(e.target.value) })} />
-          </FormField>
-          <Label className="flex items-center gap-2 text-[0.8125rem] sm:col-span-2">
-            <Checkbox checked={v.isMemberOnly} onCheckedChange={(on) => pick({ isMemberOnly: on === true })} />
-            {labels.memberOnly}
-          </Label>
+            </div>
+          )}
+
+          <fieldset className="grid gap-2">
+            <legend className="mb-2 text-[0.8125rem] font-medium">{labels.days}</legend>
+            <div className="grid grid-cols-7 gap-1.5">
+              {labels.weekdays.map((name, i) => {
+                const on = v.weekdays.includes(i + 1);
+                return (
+                  <Choice key={name} aria-label={name} pressed={on} className="px-0" onClick={() => pick({ weekdays: on ? v.weekdays.filter((d) => d !== i + 1) : [...v.weekdays, i + 1].sort((a, b) => a - b) })}>
+                    {name.slice(0, 2)}
+                  </Choice>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          <div className="grid gap-4 sm:grid-cols-[1.4fr_1fr_1fr]">
+            <div className="grid content-start gap-2">
+              <span className="text-sm leading-none font-medium">{labels.start}</span>
+              {times.map((time, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <Input type="time" required aria-label={labels.start} value={time} onChange={(e) => setTimes(times.map((x, j) => (j === i ? e.target.value : x)))} className="w-28" />
+                  <span className="text-[0.75rem] whitespace-nowrap text-muted-foreground tabular-nums">– {endTime(time, v.durationMinutes)}</span>
+                  {times.length > 1 ? (
+                    <button type="button" aria-label={labels.removeTime} onClick={() => setTimes(times.filter((_, j) => j !== i))} className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
+                      ×
+                    </button>
+                  ) : null}
+                </div>
+              ))}
+              {series || times.length >= 12 ? null : (
+                <button type="button" onClick={() => setTimes([...times, endTime(times.at(-1) ?? "10:00", v.durationMinutes)])} className="w-fit text-[0.75rem] font-medium text-[var(--bo-gold)] hover:underline">
+                  + {labels.addTime}
+                </button>
+              )}
+            </div>
+            <FormField label={labels.hours} required className="content-start">
+              <Input type="number" min={0.25} max={24} step={0.25} required value={v.durationMinutes / 60 || ""} onChange={(e) => pick({ durationMinutes: Math.round(Number(e.target.value) * 60) })} />
+            </FormField>
+            <FormField label={v.kind === "night" ? labels.beds : labels.seats} required className="content-start">
+              <Input type="number" min={0} required value={v.capacity} onChange={(e) => pick({ capacity: Number(e.target.value) })} />
+            </FormField>
+          </div>
         </div>
-      </details>
+
+        <details className="group rounded-xl border border-border bg-card">
+          <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-[0.8125rem] font-medium [&::-webkit-details-marker]:hidden">
+            {labels.more}
+            <NavIcon icon="chevron-right" className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
+          </summary>
+          <div className="grid gap-4 border-t border-border p-4 sm:grid-cols-2">
+            <LocalizedInput name="name" value={v.name} onChange={(name) => pick({ name })} locales={LOCALES} labels={labels.name} className="sm:col-span-2" />
+            <LocalizedInput name="description" value={v.description} onChange={(description) => pick({ description })} locales={LOCALES} labels={labels.description} multiline className="sm:col-span-2" />
+            <FormField label={labels.from} required>
+              <Input type="date" required value={v.activeFromOn} onChange={(e) => pick({ activeFromOn: e.target.value })} />
+            </FormField>
+            <FormField label={labels.until}>
+              <Input type="date" min={v.activeFromOn} value={v.activeToOn} onChange={(e) => pick({ activeToOn: e.target.value })} />
+            </FormField>
+            <FormField label={labels.product}>
+              <select value={v.productId} onChange={(e) => pick({ productId: e.target.value })} className={selectClass}>
+                <option value="">{labels.none}</option>
+                {products.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.label}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <FormField label={labels.location}>
+              <Input value={v.location} maxLength={200} onChange={(e) => pick({ location: e.target.value })} />
+            </FormField>
+            <FormField label={labels.creditKind}>
+              <select value={v.creditKind} onChange={(e) => pick({ creditKind: e.target.value as Values["creditKind"] })} className={selectClass}>
+                {v.kind === "event" ? <option value="">{labels.none}</option> : null}
+                <option value="day">{labels.kinds.day}</option>
+                <option value="night">{labels.kinds.night}</option>
+              </select>
+            </FormField>
+            <FormField label={labels.creditCost}>
+              <Input type="number" min={0} max={10} value={v.creditCost} onChange={(e) => pick({ creditCost: Number(e.target.value) })} />
+            </FormField>
+            <Label className="flex items-center gap-2 text-[0.8125rem] sm:col-span-2">
+              <Checkbox checked={v.isMemberOnly} onCheckedChange={(on) => pick({ isMemberOnly: on === true })} />
+              {labels.memberOnly}
+            </Label>
+          </div>
+        </details>
+      </div>
 
       <div className="flex items-center justify-between gap-3">
         <p role="alert" className="text-[0.8125rem] text-[var(--status-bad)]">

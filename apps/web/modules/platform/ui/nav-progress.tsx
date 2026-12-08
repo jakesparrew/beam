@@ -60,7 +60,8 @@ export function NavProgress() {
 
   useEffect(() => {
     const onCapture = (e: MouseEvent) => {
-      const link = pageLink(e);
+      // A click that opens a pop-up is prevented before it gets here (`BookingCardHost`).
+      const link = e.defaultPrevented ? null : pageLink(e);
       if (link) startProgress(link.href);
     };
     const onClick = (e: MouseEvent) => {

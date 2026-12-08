@@ -13,7 +13,7 @@ import { hasPermission } from "@/lib/auth";
 import { NotFoundError, type Actor } from "@/lib/ctx";
 import { adminLocale } from "@/lib/i18n";
 import { catalogueSection, getMessage } from "../queries";
-import { CancelScheduledButton, lab, ResendMessageButton } from "./CampaignReport";
+import { CancelScheduledButton, ResendMessageButton } from "./CampaignReport";
 import { MailFrame } from "./mail-frame";
 
 const BAD = new Set(["bounced", "complained", "failed"]);
@@ -24,7 +24,7 @@ export async function MessageCard({ db, actor, messageId }: { db: DbOrTx; actor:
   if (!detail) throw new NotFoundError("email_message_not_found");
   const locale = await adminLocale();
   const labels = catalogueSection(locale, "email.messages");
-  const t = (key: string) => lab(labels, key);
+  const t = (key: string) => labels[key] ?? key;
   const m = detail.message;
   const scheduled = m.status === "queued" && !!m.sendAt && m.sendAt > detail.loadedAt;
 

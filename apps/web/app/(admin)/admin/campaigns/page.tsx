@@ -113,9 +113,9 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
               <thead className="bg-[#faf9f6]">
                 <tr className="border-b border-border">
                   <th scope="col" className={th}>{t("col_name")}</th>
-                  <th scope="col" className={cn(th, "md:w-40")}>{t("col_status")}</th>
-                  <th scope="col" className={cn(th, "hidden w-44 lg:table-cell")}>{t("col_date")}</th>
-                  <th scope="col" className={cn(th, "hidden w-60 sm:table-cell")}>{t("col_progress")}</th>
+                  <th scope="col" className={cn(th, "md:w-32")}>{t("col_status")}</th>
+                  <th scope="col" className={cn(th, "hidden w-40 lg:table-cell")}>{t("col_date")}</th>
+                  <th scope="col" className={cn(th, "hidden w-44 sm:table-cell")}>{t("col_progress")}</th>
                   <th scope="col" className={cn(th, "hidden w-28 text-right xl:table-cell")}>{t("col_open_rate")}</th>
                   <th scope="col" className={cn(th, "hidden w-24 text-right xl:table-cell")}>{t("col_click_rate")}</th>
                   {canWrite ? (

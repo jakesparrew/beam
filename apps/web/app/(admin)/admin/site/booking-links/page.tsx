@@ -22,7 +22,7 @@ export default async function BookingLinksPage() {
         {BOOKING_LINK_CHANNELS.map((c) => {
           const url = bookingLink(c);
           return (
-            <Surface key={c.key} className="grid content-start gap-3" data-channel={c.key}>
+            <Surface key={c.key} className="grid min-w-0 grid-cols-1 content-start gap-3" data-channel={c.key}>
               <h2 className="text-[0.9375rem] font-semibold">{tr(`${K}.${c.key}_name`)}</h2>
               <div className="flex items-center gap-2">
                 <code className="min-w-0 flex-1 truncate rounded-lg border border-border bg-[#faf9f6] px-3 py-2 text-[0.75rem]" title={url}>

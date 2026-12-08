@@ -157,34 +157,34 @@ describe("NodePanel (builder side panel)", () => {
   const l = automationLabels("en", ["builder", "editor", "issue", "errors", "common"]);
   const options = { tags: ["engaged"], segments: [], eventKinds: ["booking.confirmed"], templates: [], automations: [], roles: ["marketing"] };
   const node = { id: "n1", kind: "step", step: { key: "tag_it", type: "tag", tag: "engaged", unless: { step_ran: "welcome" } } } as unknown as BuilderNode;
-  const render = (readOnly: boolean) =>
+  const render = (shown: BuilderNode) =>
     renderToStaticMarkup(
       createElement(NodePanel, {
-        node,
+        node: shown,
         onChange: () => undefined,
-        onInsertAfter: () => undefined,
-        onRemove: () => undefined,
         laterKeys: [],
         allKeys: ["welcome", "tag_it", "follow_up"],
         l,
         options,
-        readOnly,
+        readOnly: false,
         issues: [],
       }),
     );
 
-  it("renders the single-step form with the add picker and Remove, not the step list", () => {
-    const html = render(false);
+  it("renders the single-step form, not the step list", () => {
+    const html = render(node);
     expect(html).toContain('data-testid="builder-panel-step"');
     expect(html).not.toContain('data-testid="step-forms"');
-    expect(html).toContain('data-testid="add-step-type"');
-    expect(html).toContain('data-testid="builder-panel-remove"');
     expect(html).toContain('name="steps.0.key"');
   });
 
-  it("read-only shows neither the picker nor Remove", () => {
-    const html = render(true);
-    expect(html).not.toContain('data-testid="add-step-type"');
-    expect(html).not.toContain('data-testid="builder-panel-remove"');
+  it.each([
+    [2880, "2", "d"],
+    [180, "3", "h"],
+    [90, "90", "min"],
+  ])("shows a wait of %i minutes as %s %s", (minutes, value, unit) => {
+    const html = render({ id: "n2", kind: "step", step: { key: "wait_1", type: "wait", minutes } } as unknown as BuilderNode);
+    expect(html).toContain(`value="${value}"`);
+    expect(html).toContain(`<option value="${unit}" selected="">`);
   });
 });

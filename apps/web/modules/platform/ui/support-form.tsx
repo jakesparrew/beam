@@ -14,7 +14,8 @@ import { Feedback, lab, useRun, type Labels } from "./settings-form";
 
 export function AdminFrame(props: Omit<AdminShellProps, "userMenu" | "currentPath"> & { reportLabels: ReportProblemLabels; emergencyPhone: string }) {
   const { reportLabels, emergencyPhone, children, ...shell } = props;
-  const pathname = usePathname();
+  // The planning calendar and its days belong to the menu entry Planning, not to Sessions.
+  const pathname = usePathname().replace(/^\/admin\/sessions\/(exceptions|day)(?=\/|$)/, "/admin/sessions/templates");
   const [open, setOpen] = useState(false);
   const router = useRouter();
   return (

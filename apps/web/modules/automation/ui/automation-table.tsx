@@ -5,7 +5,7 @@
  * Every string comes from the `automation` catalogue through `labels`; times are Europe/Brussels.
  */
 import Link from "next/link";
-import { type At, type Definition, type Filter, type Step } from "@beam/core/automation";
+import { type At, type Definition, type Filter } from "@beam/core/automation";
 import { AutomationStatusBadge, fill, type Labels } from "./outcome-badge";
 
 type AutomationStatus = "draft" | "active" | "paused" | "archived";

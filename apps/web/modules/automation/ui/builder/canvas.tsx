@@ -10,7 +10,6 @@
  * Publish opens the editor's publish dialog. State lives in this component and travels as
  * props: no React context (CONVENTIONS 12). Every string arrives through `labels`.
  */
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { Alert, AlertDescription, Button } from "@beam/ui";
@@ -35,31 +34,19 @@ import {
   type StepType,
 } from "@beam/core/automation";
 import { saveBuilderGraph } from "../../actions";
+import { triggerWords } from "../automation-table";
 import type { EditorOptions, Json } from "../condition-builder";
 import { errorText, fill, issueText, type IssueLike, type Labels } from "../outcome-badge";
 import { PublishDialog } from "../publish-dialog";
 import { newStep, type IssueView, type StepJson } from "../step-forms";
 import { BlockPalette } from "./block-palette";
-import { BlockCard } from "./block";
+import { BlockCard, blockOf } from "./block";
 import { Lane, laneKey, type CanvasApi } from "./branch-lane";
 import { NodePanel, TriggerPanel } from "./side-panel";
 
 type Obj = { [k: string]: Json };
 type Located = { issue: IssueLike; node: string | null };
 const TRIGGER = "trigger";
-
-/** Where a block sits: its lane and index. */
-function locate(blocks: BuilderNode[], id: string, path: LanePath = []): { path: LanePath; index: number } | null {
-  for (let i = 0; i < blocks.length; i++) {
-    const b = blocks[i]!;
-    if (b.id === id) return { path, index: i };
-    if (b.kind === "branch") {
-      const hit = locate(b.then.blocks, id, [...path, { id: b.id, lane: "then" }]) ?? locate(b.else.blocks, id, [...path, { id: b.id, lane: "else" }]);
-      if (hit) return hit;
-    }
-  }
-  return null;
-}
 
 /** The ids of a block and every block in its lanes. */
 function subtreeIds(node: BuilderNode): string[] {
@@ -237,31 +224,26 @@ export function BuilderCanvas({
     <div className="grid gap-4" data-testid="builder">
       <div className="flex flex-wrap items-center gap-2">
         {canEdit ? (
-          <Button onClick={() => void save()} disabled={busy} data-testid="builder-save">
+          <Button variant="outline" onClick={() => void save()} disabled={busy} data-testid="builder-save">
             {busy ? l["common.saving"] : l["builder.save"]}
           </Button>
         ) : null}
         {canPublish ? <PublishDialog automationId={automation.id} migratableCount={migratableCount} issues={server.issues} dirty={dirty} labels={l} /> : null}
-        <Button asChild variant="outline">
-          <Link href={`/admin/automations/${automation.id}/edit`} data-testid="builder-open-form">
-            {l["builder.open_form"]}
-          </Link>
-        </Button>
-        {dirty ? <span className="text-sm text-muted-foreground">{l["builder.unsaved"]}</span> : null}
+        <span className="text-[0.8125rem] text-muted-foreground" data-testid="builder-state">
+          {dirty ? l["builder.unsaved"] : shown.length === 0 ? l["builder.no_issues"] : null}
+        </span>
       </div>
-      {readOnly ? <p className="text-sm text-muted-foreground">{l["builder.readonly"]}</p> : <p className="text-sm text-muted-foreground">{l["builder.keyboard_hint"]}</p>}
+      {readOnly ? <p className="text-sm text-muted-foreground">{l["builder.readonly"]}</p> : <p className="sr-only">{l["builder.keyboard_hint"]}</p>}
       {message ? (
         <Alert variant={message.kind === "error" ? "destructive" : "default"} role={message.kind === "error" ? "alert" : "status"} data-testid="builder-message">
           <AlertDescription>{message.text}</AlertDescription>
         </Alert>
       ) : null}
-      <section aria-labelledby="builder-issues" className="grid gap-2 rounded-md border p-3" data-testid="builder-issues">
-        <h2 id="builder-issues" className="text-sm font-semibold">
-          {l["builder.issues_title"]}
-        </h2>
-        {shown.length === 0 ? (
-          <p className="text-sm">{l["builder.no_issues"]}</p>
-        ) : (
+      {shown.length ? (
+        <section aria-labelledby="builder-issues" className="grid gap-2 rounded-md border p-3" data-testid="builder-issues">
+          <h2 id="builder-issues" className="text-sm font-semibold">
+            {l["builder.issues_title"]}
+          </h2>
           <ul className="grid gap-1 text-sm">
             {shown.map((x, n) => (
               <li key={n} data-issue={x.issue.code} className={x.issue.severity === "error" ? "text-destructive" : "text-amber-700 dark:text-amber-400"}>
@@ -272,15 +254,15 @@ export function BuilderCanvas({
               </li>
             ))}
           </ul>
-        )}
-      </section>
-      <div className="grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)_minmax(0,26rem)]">
+        </section>
+      ) : null}
+      <div className="grid gap-4 lg:grid-cols-[11rem_minmax(0,1fr)_minmax(0,1fr)]">
         <BlockPalette onAdd={addToActiveLane} laneName={laneName(activeLane)} disabled={readOnly} l={l} />
         <section aria-label={l["builder.canvas_label"]} className="grid content-start gap-3 rounded-lg border bg-muted/20 p-3" data-testid="builder-canvas">
           <BlockCard
             block="trigger"
             title={l["builder.block.trigger"] ?? ""}
-            summary={triggerSummary(graph.trigger, l)}
+            summary={triggerWords((graph.trigger as unknown as Obj).trigger, l, Object.fromEntries(options.segments.map((s) => [s.id, s.name])))}
             issueCount={issueCounts[TRIGGER] ?? 0}
             selected={selected === TRIGGER}
             readOnly={readOnly}
@@ -289,9 +271,9 @@ export function BuilderCanvas({
           />
           <Lane blocks={graph.blocks} path={[]} label={l["builder.lane_main"] ?? ""} api={api} />
         </section>
-        <aside aria-labelledby="builder-panel-title" className="grid content-start gap-3 rounded-lg border p-3" data-testid="builder-panel">
+        <aside aria-labelledby="builder-panel-title" className="grid content-start gap-3 rounded-lg border p-3 [&_*]:min-w-0" data-testid="builder-panel">
           <h2 id="builder-panel-title" className="text-sm font-semibold">
-            {selected === TRIGGER ? l["builder.block.trigger"] : selectedNode ? `${l["builder.panel_title"]}: ${selectedNode.step.key}` : l["builder.panel_title"]}
+            {selected === TRIGGER ? l["builder.block.trigger"] : selectedNode ? l[`builder.block.${blockOf(selectedNode)}`] : l["builder.panel_title"]}
           </h2>
           {selected === TRIGGER ? (
             <TriggerPanel
@@ -315,11 +297,6 @@ export function BuilderCanvas({
               key={selectedNode.id}
               node={selectedNode}
               onChange={(n) => change((g) => ({ ...g, blocks: replaceNode(g.blocks, selectedNode.id, () => n) }))}
-              onInsertAfter={(step) => {
-                const where = locate(graph.blocks, selectedNode.id);
-                if (where) insertNode(where.path, where.index + 1, nodeFromStep(step));
-              }}
-              onRemove={() => api.onRemove(selectedNode.id)}
               laterKeys={laterKeys}
               allKeys={keys}
               l={l}
@@ -334,14 +311,4 @@ export function BuilderCanvas({
       </div>
     </div>
   );
-}
-
-/** The Trigger block's one-line summary: the event kinds, the segment or "manual". */
-function triggerSummary(t: BuilderTrigger, l: Labels): string {
-  const trig = (t as unknown as Obj).trigger;
-  if (!trig || typeof trig !== "object" || Array.isArray(trig)) return "";
-  if ("event" in trig) return ([] as Json[]).concat(trig.event ?? []).map(String).join(", ");
-  if ("segment_enter" in trig) return l["editor.trigger_segment"] ?? "segment";
-  if ("manual" in trig) return l["editor.trigger_manual"] ?? "manual";
-  return "";
 }

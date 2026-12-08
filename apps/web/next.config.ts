@@ -42,6 +42,9 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: { "/**": ["../../node_modules/.pnpm/pdfkit@*/node_modules/pdfkit/js/standard-fonts/**", "../../node_modules/.pnpm/pdfkit@*/node_modules/pdfkit/js/data/**"] },
   typedRoutes: true,
   poweredByHeader: false,
+  // `proxy.ts` removes the closing slash itself, so an old beam.be address (`/sessies/`) reaches its
+  // new page in one redirect instead of two.
+  skipTrailingSlashRedirect: true,
   // ponytail: the in-build type check runs out of memory on Vercel's 8 GB build machine (exit 137);
   // `pnpm typecheck` covers it before every push. Drop this on a larger build machine.
   typescript: { ignoreBuildErrors: true },

@@ -10,6 +10,7 @@ export * from "./links";
 export * from "./rich-text";
 export * from "./blocks";
 export * from "./paths";
+export * from "./old-site";
 export * from "./completeness";
 export * from "./diff";
 export * from "./warnings";

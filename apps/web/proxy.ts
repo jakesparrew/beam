@@ -1,5 +1,8 @@
 /**
  * The request proxy (Next.js 16 `proxy.ts`, Node runtime; DR-21). Per request it:
+ * - sends an address of the old WordPress site to the page that replaces it (`oldSiteTarget()`),
+ *   and removes a closing slash from any other path, each with one 308 (`next.config.ts` switches
+ *   off Next's own slash redirect, which would come first and add a step);
  * - negotiates the locale of site and portal paths (PL-65): the URL segment, then the
  *   `NEXT_LOCALE` cookie, then `Accept-Language`, then `nl-BE`; a bare path gets a 307 to the
  *   negotiated prefix;
@@ -15,7 +18,7 @@
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { DEFAULT_LOCALE, localeFromAcceptLanguage, localeFromSegment, t, URL_SEGMENT, isLocale, type Locale } from "@beam/core/i18n";
-import { isLegacyGone } from "@beam/core/site";
+import { isLegacyGone, KEPT_QUERY_PARAMS, oldSiteTarget } from "@beam/core/site";
 import { SESSION_COOKIE } from "./lib/auth-config";
 import { buildCsp, generateNonce, SECURITY_HEADERS } from "./lib/csp";
 
@@ -46,6 +49,18 @@ function redirectTo(request: NextRequest, pathname: string, params: Record<strin
   url.search = "";
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   return NextResponse.redirect(url, 307);
+}
+
+/**
+ * A 308 to `pathname` that keeps the query (campaign tags) without `drop`. Built on a plain `URL`:
+ * a cloned `nextUrl` remembers the closing slash of the request and puts it back.
+ */
+function movedTo(request: NextRequest, pathname: string, drop: readonly string[] = []): NextResponse {
+  const url = new URL(request.nextUrl.href);
+  // Repeated slashes collapse: "//host/" must never become a redirect to another host.
+  url.pathname = pathname.replace(/\/{2,}/g, "/").replace(/(.)\/$/, "$1");
+  for (const key of drop) url.searchParams.delete(key);
+  return NextResponse.redirect(url, 308);
 }
 
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -79,6 +94,10 @@ export function proxy(request: NextRequest): NextResponse {
   if (!isAdmin && isLegacyGone(pathname)) {
     return withSecurityHeaders(goneResponse(urlLocale ?? negotiateLocale(request)), csp);
   }
+
+  const moved = oldSiteTarget(pathname, search);
+  if (moved) return withSecurityHeaders(movedTo(request, moved, KEPT_QUERY_PARAMS), csp);
+  if (pathname !== "/" && pathname.endsWith("/")) return withSecurityHeaders(movedTo(request, pathname), csp);
 
   if (isAdmin) {
     if (!hasSession && !ADMIN_PUBLIC.some((re) => re.test(pathname))) {
@@ -132,5 +151,7 @@ export const config = {
   matcher: [
     "/((?!api/|_next/|\\.well-known/|favicon\\.ico|sw\\.js|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|.*\\.(?:png|jpe?g|gif|svg|webp|avif|ico|css|js|mjs|map|txt|xml|json|woff2?|ttf|otf|pdf|webmanifest|mp4|webm|mp3|zip|csv)$).*)",
     "/((?:nl/|fr/|en/)?(?:wp-login\\.php|xmlrpc\\.php|wp-includes/.*|wp-admin/.*|wp-json/.*))",
+    // The old site's sitemaps and PDF files, for their redirect.
+    "/(sitemap_index\\.xml|page-sitemap\\.xml|wp-content/uploads/.*\\.pdf)",
   ],
 };

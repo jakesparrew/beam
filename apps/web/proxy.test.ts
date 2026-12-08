@@ -100,6 +100,50 @@ describe("proxy security headers (PL-67)", () => {
   });
 });
 
+describe("addresses of the old beam.be site", () => {
+  const english = { headers: { "accept-language": "en-GB" }, cookies: { NEXT_LOCALE: "fr" } };
+
+  it.each([
+    ["/sessies/", "/nl/sessies"],
+    ["/sessies", "/nl/sessies"],
+    ["/events/", "/nl/evenementen"],
+    ["/en/corporate/", "/en/corporates"],
+    ["/en/home/", "/en"],
+    ["/event/viering-2-jarig-bestaan-beam/", "/nl/evenementen"],
+    ["/en/video-review/erika/", "/en/experiences"],
+    ["/?p=658", "/nl/ervaringen"],
+    ["/?page_id=173", "/nl/sessies"],
+    ["/en/?p=2068", "/en/experiences"],
+    ["/sitemap_index.xml", "/sitemap.xml"],
+    ["/wp-content/uploads/2026/07/BEAM_II_anniversary.pdf", "/nl/evenementen"],
+    ["/ervaar-beam/?utm_source=mail", "/nl/prijzen?utm_source=mail"],
+  ])("%s -> %s in one permanent step, whatever the visitor's language", (from, to) => {
+    const res = proxy(request(from, english));
+    expect(res.status).toBe(308);
+    expect(location(res)).toBe(to);
+    expect(res.headers.get("content-security-policy")).toBeTruthy();
+    // The target is final: it does not redirect again.
+    if (!to.endsWith(".xml")) expect(proxy(request(to, english)).status).toBe(200);
+  });
+
+  it("removes a closing slash from any other path in one step and keeps the query", () => {
+    expect(location(proxy(request("/en/sessions/?utm_source=x")))).toBe("/en/sessions?utm_source=x");
+    expect(proxy(request("/nl/")).status).toBe(308);
+    expect(location(proxy(request("/nl/")))).toBe("/nl");
+    expect(location(proxy(request("/admin/login/")))).toBe("/admin/login");
+  });
+
+  it("never sends a path with double slashes to another host", () => {
+    const res = proxy(new NextRequest("http://localhost:3100//evil.example/"));
+    expect(res.headers.get("location")).toBe("http://localhost:3100/evil.example");
+  });
+
+  it("leaves new addresses alone", () => {
+    for (const path of ["/nl/sessies", "/en/events", "/nl", "/en"]) expect(proxy(request(path)).status, path).toBe(200);
+    expect(location(proxy(request("/events/3f0c1a52-6b1e-4c3e-9a51-2d7e8f9a0b1c")))).toBe("/nl/events/3f0c1a52-6b1e-4c3e-9a51-2d7e8f9a0b1c");
+  });
+});
+
 describe("legacy WordPress paths answer 410 Gone (site-P2 request)", () => {
   it("answers 410 with the security headers, with or without a locale prefix", () => {
     for (const path of ["/wp-admin", "/nl/wp-admin/options.php", "/wp-login.php", "/fr/xmlrpc.php", "/en/wp-json/wp/v2/posts"]) {
@@ -138,6 +182,9 @@ describe("legacy WordPress paths answer 410 Gone (site-P2 request)", () => {
     expect(matches("/nl/xmlrpc.php")).toBe(true);
     expect(matches("/nl/over-ons")).toBe(true);
     expect(matches("/logo.png")).toBe(false);
+    expect(matches("/sitemap_index.xml")).toBe(true);
+    expect(matches("/wp-content/uploads/2026/07/BEAM_II_anniversary.pdf")).toBe(true);
+    expect(matches("/sitemap.xml")).toBe(false);
     expect(matches("/api/health")).toBe(false);
     // The OAuth metadata of the Claude connector is fetched by machines at fixed paths.
     expect(matches("/.well-known/oauth-authorization-server")).toBe(false);

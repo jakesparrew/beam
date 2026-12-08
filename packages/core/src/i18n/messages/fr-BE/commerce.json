@@ -532,14 +532,15 @@
       "email_title": "Vos coordonnées",
       "email_label": "Adresse e-mail",
       "email_hint": "Nous envoyons votre confirmation et votre accès à cette adresse.",
-      "continue": "Continuer",
       "login_for_member": "Connectez-vous pour les prix membres",
       "withdrawal_line": "Droit de rétractation de 14 jours",
       "processing": "Votre paiement est en préparation…",
       "first_name": "Prénom",
       "last_name": "Nom",
       "phone": "Numéro de téléphone",
-      "phone_hint": "Pour pouvoir vous joindre au sujet de votre commande."
+      "phone_hint": "Pour pouvoir vous joindre au sujet de votre commande.",
+      "book_first": "Choisissez tout de suite votre premier moment",
+      "book_first_body": "Votre première séance est alors réservée dans le même paiement. Vous pouvez aussi acheter seulement le forfait et réserver plus tard."
     },
     "pay_order": {
       "title": "Payez votre commande",

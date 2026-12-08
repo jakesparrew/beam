@@ -7,9 +7,13 @@ import { getAppDb } from "@/lib/ctx";
 import { translator } from "@/lib/i18n";
 import { placeOrder, startCheckout, updateCheckout } from "@/modules/commerce/actions";
 import { getCheckout, getShopProduct, readViewer } from "@/modules/commerce/queries";
-import { landingPathFrom } from "@/modules/commerce/server/checkouts";
+import { bookingKindOfSku, landingPathFrom } from "@/modules/commerce/server/checkouts";
 import { GuestDetailsFields, guestDetailsFrom } from "@/modules/commerce/ui/guest-details";
 import { Basket, basketErrorFrom, billingDetailsFrom, ErrorSummary, errorQuery, itemsAfterUpdate, LoginForMemberPrices, termsUrlFor } from "@/modules/commerce/ui/basket";
+import { PaymentNote } from "@/modules/commerce/ui/pay-order";
+import { buyPath } from "@/modules/site/server/urls";
+import { goldButtonClass } from "@/modules/site/ui/public/block-renderer";
+import { BookSteps, BUY_STEPS, SummaryAside } from "@/modules/site/ui/public/book-flow";
 
 type Search = { sku?: string; from?: string; checkout?: string; error?: string; field?: string };
 
@@ -20,8 +24,9 @@ const str = (fd: FormData, k: string) => {
 
 /**
  * `/[locale]/checkout` (section 5.3): the guest checkout of site buy links `?sku=...&from=<page>`
- * (packages, memberships, vouchers and items; session and event links go to booking). The details
- * step (email, full name and phone, owner's review 8) comes first and creates the checkout row (with `landing_path` from `from`, else the
+ * (packages, memberships, vouchers and items; a single session or night goes to `/book`), in the
+ * look of the booking flow: steps, the form, and the order with its total beside it. A day or night
+ * package also offers to pick its first moment in the same payment. The details step (email, full name and phone, owner's review 8) comes first and creates the checkout row (with `landing_path` from `from`, else the
  * same-origin Referer); then the same basket as the portal, with terms, the company invoice box
  * and "Log in for member prices" (a guest quotes as public, edge case 23).
  */
@@ -38,13 +43,32 @@ export default async function SiteCheckoutPage({ params, searchParams }: { param
   const viewer = await readViewer(actor);
   const db = await getAppDb();
   const error = basketErrorFrom(sp);
-  const shell = (children: React.ReactNode) => (
-    <div className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-10">
-      <h1 id="checkout-title" className="text-2xl font-semibold">
-        {tr("commerce.checkout.title")}
-      </h1>
-      {children}
+  const money = (cents: number) => formatMoney(cents, locale);
+  const card = "rounded-[2rem] border border-border bg-card p-6 sm:p-10";
+  const shell = (step: 2 | 3, children: React.ReactNode, aside: React.ReactNode = null) => (
+    <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+      <BookSteps current={step} steps={BUY_STEPS} tr={tr} />
+      <div className="grid gap-8 lg:grid-cols-[1fr_24rem]">
+        <div className="grid min-w-0 content-start gap-6">
+          <h1 id="checkout-title" className="font-display text-4xl sm:text-5xl">
+            {tr("commerce.checkout.title")}
+          </h1>
+          {children}
+        </div>
+        {aside}
+      </div>
     </div>
+  );
+  const summary = (o: { night: boolean; title: string; facts: string[]; lines: { label: string; amount: string }[]; totalCents: number | null }) => (
+    <SummaryAside
+      kind={o.night ? "night" : "day"}
+      heading={tr("site.bookFlow.pay.summary")}
+      title={o.title}
+      when={o.facts}
+      lines={o.lines}
+      total={o.totalCents === null ? null : { label: tr("site.bookFlow.summary.total"), amount: money(o.totalCents) }}
+      trust={[tr("site.bookFlow.trust.secure"), tr("site.bookFlow.trust.email"), tr("site.bookFlow.trust.help")]}
+    />
   );
 
   const view = sp.checkout ? await getCheckout(db, sp.checkout, viewer, locale) : null;
@@ -76,21 +100,38 @@ export default async function SiteCheckoutPage({ params, searchParams }: { param
       redirect(result.data.redirectUrl as never);
     }
     const loginHref = `/${seg}/account/login?returnTo=${encodeURIComponent(`/${seg}/checkout?checkout=${current.checkoutId}`)}`;
+    // Only loose items and vouchers are bought by the piece; a package or membership is one purchase.
+    const byPiece = current.lines.some((l) => l.kind === "item" || l.kind === "voucher");
+    const first = await getShopProduct(db, { productId: current.lines[0]!.productId, personId: signedIn?.personId ?? null, locale, channel: "site", requireShopVisible: false });
     return shell(
+      3,
       <>
         {current.isGuest ? (
           <p className="text-sm">
             {current.email} · <LoginForMemberPrices locale={locale} href={loginHref} />
           </p>
         ) : null}
-        <Basket locale={locale} view={current} error={error} updateAction={update} placeAction={place} termsUrl={await termsUrlFor(locale)} />
+        <div className={`${card} grid gap-6`}>
+          <Basket locale={locale} view={current} error={error} updateAction={update} placeAction={place} termsUrl={await termsUrlFor(locale)} editable={byPiece} />
+          <PaymentNote locale={locale} />
+        </div>
       </>,
+      summary({
+        night: first?.creditKind === "night",
+        title: current.lines[0]!.name,
+        facts: first?.description ? [first.description] : [],
+        lines: current.lines.map((l) => ({ label: l.quantity > 1 ? `${l.quantity} × ${l.name}` : l.name, amount: money(l.lineTotalCents) })),
+        totalCents: current.quote.totalCents,
+      }),
     );
   }
 
   const product = sp.sku ? await getShopProduct(db, { sku: sp.sku, personId: signedIn?.personId ?? null, locale, channel: "site", requireShopVisible: false }) : null;
   if (!product || product.isCustomAmount) {
+    const bookKind = sp.sku && !product ? await bookingKindOfSku(db, sp.sku) : null;
+    if (bookKind) redirect(`/${seg}/book?kind=${bookKind}` as never);
     return shell(
+      2,
       <>
         <ErrorSummary locale={locale} error={error} />
         <p role="status">{tr(sp.sku || sp.checkout ? "commerce.shop.not_available" : "commerce.checkout.empty")}</p>
@@ -120,23 +161,59 @@ export default async function SiteCheckoutPage({ params, searchParams }: { param
   // signed in without a client account (staff) gets what the session knows prefilled.
   const known = signedIn ? {} : await knownVisitorDetails(db, session);
   const detailsError = ["email", "firstName", "lastName", "phone"].includes(error?.field ?? "");
+  const units = product.creditUnits ?? 0;
+  const night = product.creditKind === "night";
+  const firstMoment = buyPath(locale, product, "");
   return shell(
+    2,
     <>
-      <div className="rounded-md border p-4">
-        <p className="font-medium">{product.name}</p>
-        {product.unitCents !== null ? <p className="tabular-nums">{formatMoney(product.unitCents, locale)}</p> : null}
-      </div>
+      {product.kind === "package" && firstMoment.includes("/book?") ? (
+        <section aria-labelledby="book-first" className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-[#f4ead3] p-6">
+          <div className="min-w-0 flex-1 basis-64">
+            <h2 id="book-first" className="font-display text-xl">
+              {tr("commerce.checkout.book_first")}
+            </h2>
+            <p className="mt-1 text-sm text-[#212842]/80">{tr("commerce.checkout.book_first_body")}</p>
+          </div>
+          <a href={firstMoment} className="rounded-full border border-[#212842] px-6 py-3 text-sm font-semibold hover:bg-[#212842]/5" data-testid="book-first">
+            {tr("site.bookFlow.s2.title")}
+          </a>
+        </section>
+      ) : null}
       <ErrorSummary locale={locale} error={error && !detailsError ? error : null} />
-      <form action={begin} className="grid gap-4" aria-labelledby="email-step-title">
-        <h2 id="email-step-title" className="text-lg font-semibold">
-          {tr("commerce.checkout.email_title")}
-        </h2>
-        {signedIn ? null : <GuestDetailsFields locale={locale} field={detailsError ? error!.field : null} defaults={known} />}
-        <button type="submit" className="min-h-12 w-fit rounded-md bg-primary px-6 font-semibold text-primary-foreground">
-          {tr("commerce.checkout.continue")}
+      <form action={begin} className={`${card} grid gap-6`} aria-labelledby="email-step-title">
+        <div>
+          <h2 id="email-step-title" className="font-display text-2xl">
+            {tr("commerce.checkout.email_title")}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {signedIn && session ? tr("site.bookFlow.guest.signedIn", { name: session.user.name ?? session.user.email, email: session.user.email }) : tr("site.bookFlow.guest.intro")}
+          </p>
+        </div>
+        {signedIn ? null : (
+          <div className="grid gap-6 md:grid-cols-[1.4fr_1fr]">
+            <GuestDetailsFields locale={locale} field={detailsError ? error!.field : null} defaults={known} />
+            <div className="grid content-start gap-3 self-start rounded-2xl bg-[#f4ead3] p-6">
+              <h3 className="font-semibold">{tr("site.bookFlow.account.existing")}</h3>
+              <p className="text-sm text-[#212842]/75">{tr("site.bookFlow.guest.signInBody")}</p>
+              <LoginForMemberPrices locale={locale} href={`/${seg}/account/login?returnTo=${encodeURIComponent(`/${seg}/checkout?sku=${sp.sku ?? ""}`)}`} />
+            </div>
+          </div>
+        )}
+        <button type="submit" className={`${goldButtonClass} min-h-14 w-full`}>
+          {tr("site.bookFlow.guest.submit")}
         </button>
       </form>
-      {signedIn ? null : <LoginForMemberPrices locale={locale} href={`/${seg}/account/login?returnTo=${encodeURIComponent(`/${seg}/checkout?sku=${sp.sku ?? ""}`)}`} />}
     </>,
+    summary({
+      night,
+      title: product.name,
+      facts: [
+        ...(product.description ? [product.description] : []),
+        ...(units > 1 && product.unitCents !== null && product.creditKind !== "euro" ? [tr(night ? "site.blocks.pricing.perNight" : "site.blocks.pricing.perSession", { amount: money(Math.round(product.unitCents / units)) })] : []),
+      ],
+      lines: product.unitCents === null ? [] : [{ label: product.name, amount: money(product.unitCents) }],
+      totalCents: product.unitCents,
+    }),
   );
 }

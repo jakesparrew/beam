@@ -1,30 +1,31 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { formatMoney, localeFromSegment, pick, URL_SEGMENT } from "@beam/core/i18n";
 import { utmFromSearch } from "@beam/core/site";
 import { getAppDb } from "@/lib/ctx";
 import { translator } from "@/lib/i18n";
 import { getBookingOffers } from "@/modules/booking/queries";
+import { MAX_SESSIONS_PER_BOOKING } from "@/modules/booking/server/book";
 import { getAvailabilityPreviewForSite } from "@/modules/site/queries";
+import { checkoutPath } from "@/modules/site/server/urls";
 import { ArrowBadge, goldButtonClass } from "@/modules/site/ui/public/block-renderer";
-import { buildWeeks } from "@/modules/site/ui/public/blocks/availability-preview";
+import { buildWeeks, calendarLabels } from "@/modules/site/ui/public/blocks/availability-preview";
 import { AvailabilityWeeks } from "@/modules/site/ui/public/blocks/availability-week";
 import { BookSteps, InfoCard, KindTips, TrustStrip } from "@/modules/site/ui/public/book-flow";
 
 /**
  * `/[locale]/book`: the public booking flow, steps 1 and 2 (no login). Without `?kind=` the visitor
- * picks a day or night experience, explained; with it, a time in the next seven days and the
- * packages to buy instead, with their saving (owner's review 8). Each time leads to
- * `/[locale]/book/<sessionId>` (details without an account, then review and pay).
+ * picks a day or night experience, explained; with it, a time up to the booking horizon (per week
+ * or month) and the packages to buy instead, with their saving (owner's review 8). With
+ * `&package=<sku>` that package is chosen: the visitor picks its first sessions here, or buys only
+ * the package (`/checkout?sku=`). Each time leads to `/[locale]/book/<sessionId>` (details without
+ * an account, then review and pay).
  * `/[locale]/account/book` sends visitors without a session here (proxy).
  */
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const locale = localeFromSegment((await params).locale);
   return locale ? { title: translator(locale)("site.bookFlow.metaTitle") } : {};
 }
-
-/** Owner's review 8: the sessions of the next seven days. */
-const DAYS = 7;
 
 export default async function PublicBookPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { locale: seg } = await params;
@@ -97,36 +98,72 @@ export default async function PublicBookPage({ params, searchParams }: { params:
     );
   }
 
-  const slots = await getAvailabilityPreviewForSite(kind, DAYS).catch(() => []);
-  const weeks = buildWeeks(slots, locale, tr, (id) => withUtm(`${base}/${id}`));
+  const slots = await getAvailabilityPreviewForSite(kind).catch(() => []);
   const night = kind === "night";
   // Owner's review 8: a package instead of a single session, with its saving (the prices of the first session shown).
   const firstSlot = slots[0];
-  const offers = firstSlot ? (await getBookingOffers(await getAppDb(), firstSlot.sessionId).catch(() => null))?.offers ?? [] : [];
+  const prices = firstSlot ? await getBookingOffers(await getAppDb(), firstSlot.sessionId).catch(() => null) : null;
+  const offers = prices?.offers ?? [];
+  const single = prices?.singleCents ?? null;
   const money = (cents: number) => formatMoney(cents, locale);
   const bestPct = Math.max(0, ...offers.map((o) => o.savingPct ?? 0));
+  // The package chosen on a price card or in the list beside the calendar.
+  const sku = typeof sp.package === "string" ? sp.package : null;
+  const pkg = offers.find((o) => o.sku === sku);
+  // Nothing to pick for this package (no free moments, or not one of this kind): it can still be bought.
+  if (sku && !pkg) redirect(checkoutPath(locale, sku, `${base}?kind=${kind}`) as never);
+  const weeks = buildWeeks(slots, locale, tr, (id) => withUtm(`${base}/${id}${pkg ? `?package=${encodeURIComponent(pkg.sku)}` : ""}`));
+  const maxPicks = Math.min(MAX_SESSIONS_PER_BOOKING, pkg?.units ?? MAX_SESSIONS_PER_BOOKING);
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
       <BookSteps current={2} tr={tr} />
       <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-6">
           <header className="space-y-3">
-            <a href={base} className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+            <a href={base} className="block w-fit text-sm text-muted-foreground underline-offset-4 hover:underline">
               ← {tr("site.bookFlow.s2.change")}
             </a>
             <p className="text-xs font-semibold tracking-[0.25em] text-[#d1a64a] uppercase">
               {night ? "☾" : "☀"} {tr(`site.bookFlow.${kind}.title`)} · {tr(`site.bookFlow.${kind}.meta`)}
             </p>
             <h1 className="font-display text-4xl sm:text-5xl">{tr("site.bookFlow.s2.title")}</h1>
-            <p className="text-muted-foreground">{tr("site.bookFlow.s2.intro")}</p>
+            <p className="text-muted-foreground">{tr(pkg ? "site.bookFlow.s2.introPackage" : "site.bookFlow.s2.intro")}</p>
           </header>
+          {pkg ? (
+            <section aria-labelledby="chosen-package" className="flex flex-wrap items-end justify-between gap-4 rounded-3xl border-2 border-[#d1a64a] bg-card p-6" data-testid="chosen-package">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold tracking-[0.25em] text-[#d1a64a] uppercase">{tr("site.bookFlow.packages.chosen")}</p>
+                <h2 id="chosen-package" className="font-display mt-1 text-2xl">
+                  {pick(pkg.name, locale)}
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {tr(night ? "site.blocks.pricing.perNight" : "site.blocks.pricing.perSession", { amount: money(pkg.perSessionCents) })}
+                  {pkg.savingPct && single !== null ? ` · ${tr("site.bookFlow.packages.save", { pct: pkg.savingPct, single: money(single) })}` : ""}
+                </p>
+              </div>
+              <p className="text-3xl font-semibold tabular-nums">{money(pkg.priceCents)}</p>
+              <p className="flex w-full flex-wrap gap-x-6 gap-y-2 border-t border-border pt-4 text-sm">
+                <a href={withUtm(checkoutPath(locale, pkg.sku, `${base}?kind=${kind}`))} className="font-medium underline underline-offset-4" data-testid="package-only">
+                  {tr("site.bookFlow.packages.later")}
+                </a>
+                <a href={withUtm(`${base}?kind=${kind}`)} className="text-muted-foreground underline underline-offset-4">
+                  {tr("site.bookFlow.packages.without")}
+                </a>
+              </p>
+            </section>
+          ) : null}
           <div className={`relative overflow-hidden rounded-[2rem] p-5 sm:p-8 ${night ? "site-on-dark bg-[#212842]" : "border border-border bg-card"}`}>
             {slots.length ? (
               <AvailabilityWeeks
                 weeks={weeks}
                 night={night}
-                labels={{ prev: tr("site.blocks.availability.prevWeek"), next: tr("site.blocks.availability.nextWeek"), closed: tr("site.blocks.availability.closed") }}
-                pick={{ continue: Array.from({ length: Math.max(1, slots.length) }, (_, n) => tr("site.bookFlow.s2.continue", { count: n + 1 })), clear: tr("site.bookFlow.s2.clear") }}
+                locale={locale}
+                labels={calendarLabels(tr)}
+                pick={{
+                  continue: Array.from({ length: maxPicks }, (_, n) => tr("site.bookFlow.s2.continue", { count: n + 1 })),
+                  clear: tr("site.bookFlow.s2.clear"),
+                  limit: tr("site.bookFlow.s2.limit", { count: maxPicks }),
+                }}
               />
             ) : (
               <p className="text-muted-foreground">{tr("site.bookFlow.none")}</p>
@@ -136,16 +173,21 @@ export default async function PublicBookPage({ params, searchParams }: { params:
         </div>
         <aside className="space-y-4">
           {offers.length ? (
-            <InfoCard title={tr("site.bookFlow.packages.title")} tone="sand">
+            <InfoCard title={tr(pkg ? "site.bookFlow.packages.change" : "site.bookFlow.packages.title")} tone="sand">
               {bestPct ? (
                 <p className="inline-flex rounded-full bg-[#3f8f5a]/15 px-3 py-1 text-xs font-semibold text-[#2f6d44]">{tr("site.bookFlow.packages.upTo", { pct: bestPct })}</p>
               ) : null}
               <p className="text-[#212842]/80">{tr("site.bookFlow.packages.body")}</p>
               {/* Owner: one dropdown instead of a card per package; a plain GET form, so it works without JS. */}
-              <form action={`/${URL_SEGMENT[locale]}/checkout`} method="get" className="grid gap-2 pt-2" data-testid="package-offers">
-                <input type="hidden" name="from" value={`${base}?kind=${kind}`} />
+              <form action={base} method="get" className="grid gap-2 pt-2" data-testid="package-offers">
+                <input type="hidden" name="kind" value={kind} />
+                {[...new URLSearchParams(utm)].map(([k, x]) => (
+                  <input key={k} type="hidden" name={k} value={x} />
+                ))}
                 <select
-                  name="sku"
+                  key={pkg?.sku}
+                  name="package"
+                  defaultValue={pkg?.sku}
                   aria-label={tr("site.bookFlow.packages.choose")}
                   className="h-11 w-full cursor-pointer rounded-xl border border-[#212842]/20 bg-[#fffaef] px-3 text-sm font-medium text-[#212842]"
                 >
@@ -155,7 +197,7 @@ export default async function PublicBookPage({ params, searchParams }: { params:
                     </option>
                   ))}
                 </select>
-                <button type="submit" className="rounded-full bg-[#212842] px-4 py-2.5 text-sm font-semibold text-[#fffaef] hover:bg-[#2b3354]">
+                <button type="submit" className="bg-primary px-4 py-2.5 text-sm font-semibold">
                   {tr("site.bookFlow.packages.buy")}
                 </button>
               </form>

@@ -76,7 +76,8 @@ export type MoreSessionOffer = { sessionId: string; kind: "day" | "night"; start
 /**
  * The add-ons of the public booking form for `sessionId`: the booking extras (active `item`
  * products marked `is_booking_extra`, in sort order) and the other bookable day and night sessions
- * of the next `days` days (the 7-day picker of `/book`), each with its single public price.
+ * up to the booking horizon (what the calendar of `/book` shows), or of the next `days` days, each
+ * with its single public price.
  */
 export async function getBookingAddOns(db: DbOrTx, sessionId: string, opts: { days?: number; at?: Date } = {}): Promise<{ extras: BookingExtraOffer[]; moreSessions: MoreSessionOffer[] }> {
   const at = opts.at ?? new Date();
@@ -91,8 +92,8 @@ export async function getBookingAddOns(db: DbOrTx, sessionId: string, opts: { da
     if (price) extras.push({ productId: r.id, sku: r.sku, name: r.name, priceCents: price.amountCents, kinds: r.kinds, itemCategory: r.itemCategory, imageFileId: r.imageFileId });
   }
 
-  const to = new Date(at.getTime() + (opts.days ?? 7) * 86_400_000);
-  const slots = [...(await getAvailabilityPreview(db, { kind: "day", from: at, to })), ...(await getAvailabilityPreview(db, { kind: "night", from: at, to }))].filter(
+  const range = { from: at, ...(opts.days ? { to: new Date(at.getTime() + opts.days * 86_400_000) } : {}) };
+  const slots = [...(await getAvailabilityPreview(db, { kind: "day", ...range })), ...(await getAvailabilityPreview(db, { kind: "night", ...range }))].filter(
     (s) => s.sessionId !== sessionId && s.band !== "full",
   );
   if (!slots.length) return { extras, moreSessions: [] };

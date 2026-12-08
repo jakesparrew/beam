@@ -14,6 +14,7 @@ import { action } from "@/lib/action";
 import { actorHasPermission, ValidationError, type Ctx } from "@/lib/ctx";
 import { applyVoucherToOrder, rememberOrderInViewer } from "@/modules/commerce/api";
 import { findOrCreatePersonByEmail, getPerson } from "@/modules/crm/api";
+import { readReferralCode } from "@/modules/site/api";
 import { MAX_EXTRA_QUANTITY, MAX_SESSIONS_PER_BOOKING, bookSeats, type BookResult } from "../server/book";
 import { cancelBookingRow, cancelSessionRow } from "../server/cancel";
 import { addGuestRow, type AddGuestResult } from "../server/guests";
@@ -140,13 +141,20 @@ export const bookAsGuest = action(
     // Campaign links (Google Business Profile, Instagram, Facebook): the visit's UTM goes on the
     // order and, for a new person only, on their acquisition (crm rule 3 never overwrites it).
     const utm = input.utm && Object.keys(input.utm).length ? input.utm : undefined;
+    // A friend's code counts here as in the checkout: packages are bought in this flow too.
+    const { cookies } = await import("next/headers");
+    const referralCode = readReferralCode(await cookies());
     const { personId } = await findOrCreatePersonByEmail(ctx.tx, ctx, {
       email: input.email,
       firstName: input.firstName,
       lastName: input.lastName,
       phone: input.phone,
       locale,
-      acquisition: { source: "website", ...(utm ? { utm, ...(utm.campaign ? { campaign: utm.campaign } : {}) } : {}) },
+      acquisition: {
+        source: referralCode ? "referral" : "website",
+        ...(utm ? { utm, ...(utm.campaign ? { campaign: utm.campaign } : {}) } : {}),
+        ...(referralCode ? { referral_code: referralCode } : {}),
+      },
     });
     const { voucherCode, ...promo } = splitCode(input.code);
     const result = await bookSeats(ctx.tx, ctx, {

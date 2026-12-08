@@ -532,14 +532,15 @@
       "email_title": "Your details",
       "email_label": "Email address",
       "email_hint": "We send your confirmation and your access to this address.",
-      "continue": "Continue",
       "login_for_member": "Log in for member prices",
       "withdrawal_line": "14-day withdrawal right",
       "processing": "Your payment is being prepared…",
       "first_name": "First name",
       "last_name": "Last name",
       "phone": "Phone number",
-      "phone_hint": "So we can reach you about your order."
+      "phone_hint": "So we can reach you about your order.",
+      "book_first": "Pick your first time right away",
+      "book_first_body": "Your first session is then booked in the same payment. You can also buy only the package and book later."
     },
     "pay_order": {
       "title": "Pay your order",

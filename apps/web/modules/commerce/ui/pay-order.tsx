@@ -82,28 +82,38 @@ export async function PayOrderScreen({
             <div className="grid gap-3">
               <button
                 type="submit"
-                className="site-gold site-fill inline-flex h-14 w-full items-center justify-center gap-3 rounded-full px-8 text-base font-semibold text-[#212842] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="site-gold inline-flex h-14 w-full items-center justify-center gap-3 rounded-full px-8 text-base font-semibold text-[#212842] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <LockIcon />
                 {tr("commerce.checkout.pay", { amount: formatMoney(order.dueCents, locale) })}
               </button>
-              <p className="text-center text-xs leading-relaxed text-muted-foreground">{tr("site.bookFlow.pay.secureNote")}</p>
-              <p className="text-center text-xs leading-relaxed text-muted-foreground">{tr("site.bookFlow.pay.methodOnStripe")}</p>
-              {/* Owner: the real marks instead of the names (activemerchant/payment_icons, MIT), in `public/brand/pay`. */}
-              <ul className="flex flex-wrap justify-center gap-2" aria-label={tr("site.bookFlow.pay.methods")}>
-                {PAY_MARKS.map((m) => (
-                  <li key={m.file}>
-                    {/* eslint-disable-next-line @next/next/no-img-element -- small static brand mark */}
-                    <img src={`/brand/pay/${m.file}.svg`} alt={m.name} width={48} height={30} className="h-[30px] w-12" />
-                  </li>
-                ))}
-              </ul>
+              <PaymentNote locale={locale} />
             </div>
           </form>
         </div>
         {aside}
       </div>
     </section>
+  );
+}
+
+/** Under a pay button: who handles the payment, and the methods of the next page. */
+export function PaymentNote({ locale }: { locale: Locale }) {
+  const tr = translator(locale);
+  return (
+    <div className="grid gap-3">
+      <p className="text-center text-xs leading-relaxed text-muted-foreground">{tr("site.bookFlow.pay.secureNote")}</p>
+      <p className="text-center text-xs leading-relaxed text-muted-foreground">{tr("site.bookFlow.pay.methodOnStripe")}</p>
+      {/* Owner: the real marks instead of the names (activemerchant/payment_icons, MIT), in `public/brand/pay`. */}
+      <ul className="flex flex-wrap justify-center gap-2" aria-label={tr("site.bookFlow.pay.methods")}>
+        {PAY_MARKS.map((m) => (
+          <li key={m.file}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- small static brand mark */}
+            <img src={`/brand/pay/${m.file}.svg`} alt={m.name} width={48} height={30} className="h-[30px] w-12" />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

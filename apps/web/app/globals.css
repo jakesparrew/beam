@@ -157,7 +157,7 @@
  * - the small label of a section ("Voor wie BEAM bedoeld is") gold Poppins 500 1.3rem, above the heading;
  * - statement lines in Rufina gold, the line after it in Poppins 500 navy, on cream with the gold wave;
  * - small card titles in Lora 600; body text black Poppins 400 1.1rem, line height 1.75;
- * - buttons navy with gold text (gold with navy text on navy), 15px corners, no arrow.
+ * - buttons solid gold with navy text, 15px corners, no arrow.
  */
 .site-theme .font-display {
   font-family: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
@@ -269,10 +269,17 @@
   color: var(--site-gold);
 }
 
-/* Buttons: navy with gold text, gold with navy text on navy; 15px corners, no arrow. */
+/* Buttons: solid gold with navy text everywhere, like the header's "Book your session" (owner,
+   December 2026: no navy buttons); 15px corners, no arrow. `bg-primary` is the shared button colour
+   of forms, events and the gift page. */
+.site-theme :is(a, button).bg-primary {
+  background: var(--site-gold);
+  color: var(--site-navy);
+  border-radius: 15px;
+}
 .site-theme :is(a, button).site-gold {
-  background: var(--site-navy);
-  color: var(--site-gold);
+  background: var(--site-gold);
+  color: var(--site-navy);
   border-radius: 15px;
   padding: 1.1rem 1.75rem;
   font-size: 1.1rem;
@@ -280,13 +287,6 @@
   letter-spacing: normal;
   box-shadow: none;
   transform: none;
-}
-.site-theme .site-on-dark :is(a, button).site-gold,
-.site-theme :is(a, button).site-gold.site-on-dark,
-/* Owner: the checkout's main actions (pay, continue) in solid gold, like the header's "Book your session". */
-.site-theme :is(a, button).site-gold.site-fill {
-  background: var(--site-gold);
-  color: var(--site-navy);
 }
 .site-theme :is(a, button).site-gold::after,
 .site-theme :is(a, button).site-gold .site-arrow {

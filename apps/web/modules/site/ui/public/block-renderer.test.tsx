@@ -159,7 +159,7 @@ describe("pricing table", () => {
     expect(html.match(/data-price="member"/g)).toHaveLength(2);
     expect(html).not.toContain("PKG-OFF");
     expect(html).toContain("VAT included");
-    expect(html).toContain('href="/en/checkout?sku=PKG-MEMBER&amp;from=%2Fen%2Fprices"');
+    expect(html).toContain('href="/en/book?kind=day&amp;package=PKG-MEMBER"');
     const hidden = render([{ ...block, showMemberPrice: false }], data);
     expect(hidden).not.toContain("Members:");
   });
@@ -177,7 +177,7 @@ describe("availability and events", () => {
     const data = await loadRenderData(pageOf([block]));
     const call = vi.mocked(booking.getAvailabilityPreview).mock.calls.at(-1)![1];
     expect(call.kind).toBe("night");
-    expect(call.to.getTime() - call.from.getTime()).toBe(28 * 86_400_000);
+    expect(call.to).toBeUndefined(); // every bookable day, so the month view has whole months
     const html = render([block], data);
     const bands = [...html.matchAll(/data-band="(\w+)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]);
     expect(bands).toEqual([

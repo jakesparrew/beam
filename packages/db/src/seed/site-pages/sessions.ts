@@ -233,12 +233,13 @@ const DAY_SESSIONS: Builder = (i, c) => {
     ]),
     chapter(i, c, "hours", [{
       h: ["**Openingsuren**", "**Heures d'ouverture**", "**Opening hours**"],
+      list: OPENING,
+    }, {
       p: [[
         "Als je vier uur bij BEAM wilt doorbrengen, raden we je aan om twee opeenvolgende sessies van 2 uur te reserveren. **Het uur ertussen krijg je van ons cadeau**. Als je bijvoorbeeld van 10 tot 12 uur en van 13 tot 15 uur reserveert, kan je vijf uur lang ononderbroken genieten.",
         "Si vous souhaitez passer quatre heures chez BEAM, nous vous conseillons de réserver deux séances consécutives de 2 heures. **L'heure entre les deux vous est offerte**. Si vous réservez par exemple de 10 h à 12 h et de 13 h à 15 h, vous profitez de cinq heures sans interruption.",
         "For those who wish to spend four hours at BEAM, we invite you to book two consecutive 2-hour sessions. The hour between them is our **gift to you**. For example, booking from 10am to 12pm and from 1pm to 3pm gives you a continuous five-hour experience.",
       ]],
-      list: OPENING,
     }]),
     rates(i, c, "rates", ["**Prijzen** dagsessies", "**Tarifs** des séances de jour", "Day session **prices**"], DAY_RATES, !!live),
     ...(live ?? []),

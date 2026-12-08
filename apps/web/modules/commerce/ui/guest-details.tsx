@@ -18,7 +18,7 @@ const LABEL = { email: "email_label", firstName: "first_name", lastName: "last_n
 export function GuestDetailsFields({ locale, field, emailLabel, defaults }: { locale: Locale; field?: string | null; emailLabel?: string; defaults?: Partial<Record<(typeof FIELDS)[number]["name"], string>> }) {
   const tr = translator(locale);
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid content-start gap-4 sm:grid-cols-2">
       {FIELDS.map((f) => {
         const invalid = field === f.name;
         const hint = f.name === "email" ? tr("commerce.checkout.email_hint") : f.name === "phone" ? tr("commerce.checkout.phone_hint") : null;
@@ -39,7 +39,7 @@ export function GuestDetailsFields({ locale, field, emailLabel, defaults }: { lo
               minLength={f.minLength}
               aria-invalid={invalid ? true : undefined}
               aria-describedby={described}
-              className="h-11 rounded-md border px-3"
+              className="h-12 w-full rounded-xl border border-input bg-card px-4 text-base"
             />
             {hint ? (
               <p id={`${f.name}-hint`} className="text-sm text-muted-foreground">

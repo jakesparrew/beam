@@ -387,6 +387,15 @@ describe("campaign links (UTM)", () => {
     expect(person!.acquisition).toMatchObject({ source: "website", campaign: "book_button", utm });
   });
 
+  it("credits the friend whose code the visitor came with", async () => {
+    jar.set("beam_ref", "ABCD2345");
+    const input = guest({});
+    await checkout({ ...input, sessionId: (await daySession()).id });
+    jar.delete("beam_ref");
+    const [person] = await h.db.select().from(persons).where(eq(persons.email, input.email));
+    expect(person!.acquisition).toMatchObject({ source: "referral", referral_code: "ABCD2345" });
+  });
+
   it("never overwrites the acquisition of a person who already exists", async () => {
     const known = await makePerson(h.db, { email: email("known") });
     const before = known.acquisition;

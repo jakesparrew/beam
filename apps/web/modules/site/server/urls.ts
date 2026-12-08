@@ -55,6 +55,19 @@ export function checkoutPath(locale: Locale, sku: string, fromPath: string): str
   return `/${prefixFromLocale(locale)}/checkout?${query}`;
 }
 
+/**
+ * Where a price card leads (owner, December 2026: buying and booking are one flow). A single session
+ * is booked, never bought loose, so it opens the moment step of its kind; a day or night package opens
+ * the same step with that package chosen; everything else goes to the guest checkout.
+ */
+export function buyPath(locale: Locale, product: { sku: string; kind: string; creditKind: string | null }, fromPath: string): string {
+  const book = (kind: "day" | "night", query = "") => `/${prefixFromLocale(locale)}/book?kind=${kind}${query}`;
+  if (product.kind === "session") return book("day");
+  if (product.kind === "night") return book("night");
+  if (product.kind === "package" && (product.creditKind === "day" || product.creditKind === "night")) return book(product.creditKind, `&package=${encodeURIComponent(product.sku)}`);
+  return checkoutPath(locale, product.sku, fromPath);
+}
+
 /** Site-relative gift voucher page (commerce). */
 export function giftPath(locale: Locale): string {
   return `/${prefixFromLocale(locale)}/gift`;

@@ -551,7 +551,12 @@
         "kindNight": "'s Nachts",
         "prevWeek": "Vorige week",
         "nextWeek": "Volgende week",
-        "closed": "Gesloten"
+        "closed": "Gesloten",
+        "view": "Weergave",
+        "viewWeek": "Week",
+        "viewMonth": "Maand",
+        "prevMonth": "Vorige maand",
+        "nextMonth": "Volgende maand"
       },
       "contact": {
         "address": "Adres",
@@ -619,7 +624,8 @@
         "validityMonths": "{months, plural, one {# maand geldig} other {# maanden geldig}}",
         "sessions": "{count, plural, one {# sessie} other {# sessies}}",
         "validity": "{days, plural, one {# dag geldig} other {# dagen geldig}}",
-        "vatIncluded": "Btw inbegrepen"
+        "vatIncluded": "Btw inbegrepen",
+        "book": "Boeken"
       },
       "video": {
         "consentNote": "De video wordt van YouTube geladen wanneer je op afspelen drukt.",
@@ -927,9 +933,10 @@
         "experience": "Ervaring",
         "moment": "Moment",
         "details": "Jouw gegevens",
-        "pay": "Betalen"
+        "pay": "Betalen",
+        "choice": "Jouw keuze"
       },
-      "stepOf": "Stap {n} van 4",
+      "stepOf": "Stap {n} van {total}",
       "metaTitle": "Boek je sessie",
       "s1": {
         "title": "Hoe wil je BEAM ervaren?",
@@ -965,7 +972,9 @@
         "intro": "Kies één of meer momenten en ga verder.",
         "change": "Andere ervaring",
         "continue": "{count, plural, one {Verder met # sessie} other {Verder met # sessies}}",
-        "clear": "Wissen"
+        "clear": "Wissen",
+        "introPackage": "Kies je eerste moment, of meteen meerdere. De rest van je pakket boek je later.",
+        "limit": "{count, plural, one {Je kan hier # moment kiezen.} other {Je kan hier tot # momenten samen kiezen.}}"
       },
       "tips": {
         "title": "Goed om te weten",
@@ -1056,8 +1065,8 @@
         "payCredit": "Met mijn pakket",
         "payCreditHint": "{count, plural, one {Nog # sessie} other {Nog # sessies}}",
         "payPackage": "Koop {name} voor {price}",
-        "payPackageSaving": "{per} per sessie in plaats van {single}: je bespaart {pct}%. Deze boeking gebruikt één sessie, de rest blijft in je account.",
-        "payPackageHint": "{per} per sessie. Deze boeking gebruikt één sessie, de rest blijft in je account.",
+        "payPackageSaving": "{per} per sessie in plaats van {single}: je bespaart {pct}%. Deze boeking gebruikt {count, plural, one {één sessie} other {# sessies}}, de rest blijft in je account.",
+        "payPackageHint": "{per} per sessie. Deze boeking gebruikt {count, plural, one {één sessie} other {# sessies}}, de rest blijft in je account.",
         "kidsTitle": "Kom je met kinderen?",
         "kidsBody": "Kinderen komen met jou mee en nemen een plaats in. Onder 12 jaar is gratis, van 12 tot 17 jaar kost {youth}.",
         "kidFirstName": "Voornaam kind {n}",
@@ -1100,12 +1109,16 @@
         "per": "{per} per sessie",
         "save": "{pct}% goedkoper dan {single}",
         "buyNamed": "Koop {name} voor {price}",
-        "inFlow": "Je kan ook een pakket kopen wanneer je een moment boekt: die boeking gebruikt dan één sessie ervan.",
+        "inFlow": "Je kiest meteen je eerste moment. De andere sessies blijven in je account.",
         "upTo": "Bespaar tot {pct}%",
         "option": "{name} · {price}",
         "optionSave": "{name} · {price} (−{pct}%)",
         "choose": "Kies een pakket",
-        "buy": "Koop dit pakket"
+        "buy": "Kies dit pakket",
+        "chosen": "Jouw pakket",
+        "change": "Ander pakket",
+        "later": "Nog geen moment kiezen: koop alleen het pakket",
+        "without": "Toch een losse sessie boeken"
       }
     }
   }

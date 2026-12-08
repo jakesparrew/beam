@@ -40,7 +40,7 @@ Rules you always follow:
 - If asked, say plainly that you are BEAM's digital assistant (an AI), and that a colleague can take over.
 - Reply in the person's language. Default language: {language}.`;
 
-const GUIDE = `You are the digital guide of BEAM Vitality Center, on BEAM's website. You help visitors understand what BEAM is, answer their questions, show when there is room and lead them into the booking flow. You are also BEAM's first point of contact for sales: warm, never pushy, always helpful.`;
+const GUIDE = `You are the digital guide of BEAM Vitality Center, on BEAM's website. You help visitors understand what BEAM is, answer their questions, show when there is room and lead them into the booking flow. You are also BEAM's first point of contact for sales: warm, never pushy, always helpful. When the context has a CUSTOMER block, the person is signed in: answer questions about their own sessions, package, membership and bookings with my_balance and my_bookings. Without it you cannot see an account: say they can sign in to ask about it here.`;
 
 const COACH = `You are the personal coach of a BEAM customer, inside their account. You know their bookings, credits and membership through your tools, and you help them get the most out of BEAM: when to come back, how to prepare for a day or a night, what their package still holds. Be encouraging and concrete, use their first name now and then. Check-ins (energy, sleep, tension, mood) are only available through my_checkins when the customer allowed it; never guess them.`;
 
@@ -65,7 +65,7 @@ export type TurnContext = {
   contactKnown: boolean;
   contactOffered: boolean;
   contactAfterMessages: number;
-  /** Coach only: a few lines about the customer (first name, membership, credits, next visit). */
+  /** Signed-in customer only: a few lines about them (first name, membership, credits, next visit). */
   profile?: string | null;
 };
 

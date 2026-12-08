@@ -8,12 +8,16 @@ import type { Tr } from "./block-renderer";
 
 export const BOOK_STEPS = ["experience", "moment", "details", "pay"] as const;
 
-export function BookSteps({ current, tr }: { current: 1 | 2 | 3 | 4; tr: Tr }) {
+/** Buying without a moment (checkout of a package, membership, voucher or item): the same bar, fewer steps. */
+export const BUY_STEPS = ["choice", "details", "pay"] as const;
+
+export function BookSteps({ current, tr, steps = BOOK_STEPS }: { current: 1 | 2 | 3 | 4; tr: Tr; steps?: readonly string[] }) {
+  const stepOf = tr("site.bookFlow.stepOf", { n: current, total: steps.length });
   return (
-    <nav aria-label={tr("site.bookFlow.stepOf", { n: current })} className="mb-8">
-      <p className="mb-3 text-xs font-semibold tracking-[0.25em] text-[#d1a64a] uppercase sm:hidden">{tr("site.bookFlow.stepOf", { n: current })}</p>
+    <nav aria-label={stepOf} className="mb-8">
+      <p className="mb-3 text-xs font-semibold tracking-[0.25em] text-[#d1a64a] uppercase sm:hidden">{stepOf}</p>
       <ol className="flex items-center gap-2 sm:gap-3">
-        {BOOK_STEPS.map((step, i) => {
+        {steps.map((step, i) => {
           const n = i + 1;
           const done = n < current;
           const now = n === current;
@@ -25,7 +29,7 @@ export function BookSteps({ current, tr }: { current: 1 | 2 | 3 | 4; tr: Tr }) {
                 {done ? "✓" : n}
               </span>
               <span className={`hidden text-sm sm:inline ${now ? "font-semibold" : "text-muted-foreground"}`}>{tr(`site.bookFlow.steps.${step}`)}</span>
-              {n < BOOK_STEPS.length ? <span aria-hidden="true" className={`h-px flex-1 ${done ? "bg-[#d1a64a]" : "bg-border"}`} /> : null}
+              {n < steps.length ? <span aria-hidden="true" className={`h-px flex-1 ${done ? "bg-[#d1a64a]" : "bg-border"}`} /> : null}
             </li>
           );
         })}
@@ -100,7 +104,7 @@ export function SummaryAside({
   return (
     <aside className="lg:sticky lg:top-24 lg:self-start">
       <div className="overflow-hidden rounded-[2rem] bg-card shadow-[0_1px_2px_rgb(33_40_66/0.04),0_24px_48px_-28px_rgb(33_40_66/0.35)]">
-        <div className="relative isolate h-36">
+        <div className="site-on-dark relative isolate h-36">
           {/* eslint-disable-next-line @next/next/no-img-element -- static brand photo */}
           <img src={`/brand/book-${kind}.webp`} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover" />
           <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(23,28,48,0.1),rgba(23,28,48,0.8))]" />

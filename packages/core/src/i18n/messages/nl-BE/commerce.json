@@ -532,14 +532,15 @@
       "email_title": "Jouw gegevens",
       "email_label": "E-mailadres",
       "email_hint": "We sturen je bevestiging en je toegang naar dit adres.",
-      "continue": "Verder",
       "login_for_member": "Meld je aan voor ledenprijzen",
       "withdrawal_line": "14 dagen herroepingsrecht",
       "processing": "Je betaling wordt voorbereid…",
       "first_name": "Voornaam",
       "last_name": "Achternaam",
       "phone": "Telefoonnummer",
-      "phone_hint": "Zo kunnen we je bereiken over je bestelling."
+      "phone_hint": "Zo kunnen we je bereiken over je bestelling.",
+      "book_first": "Kies meteen je eerste moment",
+      "book_first_body": "Dan ligt je eerste sessie vast in dezelfde betaling. Je kan ook alleen het pakket kopen en later boeken."
     },
     "pay_order": {
       "title": "Betaal je bestelling",

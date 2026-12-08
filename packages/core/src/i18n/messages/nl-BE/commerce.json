@@ -82,7 +82,7 @@
       "portal": "Klantenportaal",
       "site": "Website",
       "admin": "Bestelling door medewerker",
-      "pos": "Balie",
+      "pos": "Kassa",
       "link": "Betaallink",
       "recurring": "Terugkerende betaling"
     },
@@ -846,7 +846,7 @@
       "kind_on_account": "Op rekening"
     },
     "pos": {
-      "title": "Onthaal",
+      "title": "Kassa",
       "tabs_label": "Productgroepen",
       "tab_sessions": "Sessies vandaag",
       "tab_package": "Pakketten",

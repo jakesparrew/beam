@@ -3,15 +3,15 @@ import { getAppDb } from "@/lib/ctx";
 import { adminLocale, translator } from "@/lib/i18n";
 import { getSettingWithVersion } from "@/lib/settings";
 import { updateSetting } from "@/modules/platform/actions";
-import { PageHeader, Segmented } from "@/modules/platform/ui/admin-kit";
 import { BusinessHoursForm } from "@/modules/booking/ui/business-hours-form";
 import { RulesForm, type RulesFormLabels } from "@/modules/booking/ui/rules-form";
+import { PlanningHeader } from "../planning-header";
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 
 /**
  * `/admin/sessions/rules` (`settings.write`, booking spec 3.0, 3.0b, 5.1): tab 1
- * `settings.booking_rules`, tab 2 `settings.business_hours`. Both save through platform's
+ * `settings.booking_rules`, tab 2 `settings.business_hours`, under the head of the planning pages. Both save through platform's
  * `updateSetting` (versioned, audited `settings.update`); booking has no settings action.
  */
 export default async function RulesPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
@@ -62,14 +62,7 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="grid max-w-5xl gap-4">
-      <PageHeader title={tr("booking.rules.title")} description={tr("booking.rules.subtitle")} />
-      <Segmented
-        label={tr("booking.rules.title")}
-        items={[
-          { key: "rules", label: tr("booking.rules.tab_rules"), href: { pathname: "/admin/sessions/rules", query: { tab: "rules" } }, active: tab === "rules" },
-          { key: "hours", label: tr("booking.rules.tab_hours"), href: { pathname: "/admin/sessions/rules", query: { tab: "hours" } }, active: tab === "hours" },
-        ]}
-      />
+      <PlanningHeader tr={tr} active={tab} />
       {tab === "rules" ? (
         <RulesForm {...(await getSettingWithVersion(db, "booking_rules"))} save={updateSetting} labels={labels} />
       ) : (

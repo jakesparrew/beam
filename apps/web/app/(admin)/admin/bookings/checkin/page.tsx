@@ -212,7 +212,7 @@ function GuestTable({ ctx, withSession, groups }: { ctx: RowCtx; withSession: bo
  * as a reception tool (owner review, November 2026). A compact scan bar with "Add walk-in" and
  * "Print day list" beside it; `?c=<code>` is the QR URL, `?q=` the scan field (a code or a name),
  * `?b=` a chosen booking: the result card or the name matches show under the bar. Then today's
- * sessions as tabs (time and "x of y checked in"; `?s=` picks one, else the session running now,
+ * sessions as tiles (time and "x of y checked in"; `?s=` picks one, else the session running now,
  * the next one or the last), the chosen session's guests as one table (who, what they booked,
  * payment, one attention column of small icons, a one-click "Check in" and "Check in all"),
  * those checked in below, muted, with their arrival time. A missing health declaration or
@@ -286,6 +286,8 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
           <span className="inline-block first-letter:uppercase">
             {formatDate(today, locale, "full")}
             {day.length ? ` · ${tr("booking.day.checked_in", { done, total })}` : ""}
+            {" · "}
+            {tr("booking.checkin.intro")}
           </span>
         }
       />
@@ -327,7 +329,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
         <Surface className="text-center text-[0.8125rem] text-muted-foreground">{tr("booking.day.empty")}</Surface>
       ) : (
         <Surface flush data-session-id={selected.sessionId}>
-          <nav aria-label={tr("booking.checkin.today_sessions")} className="flex overflow-x-auto border-b border-border bg-[#faf9f6]">
+          <nav aria-label={tr("booking.checkin.today_sessions")} className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-2 border-b border-border bg-[#faf9f6] p-3">
             {day.map((s) => {
               const active = s.sessionId === selected.sessionId;
               return (
@@ -336,16 +338,19 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
                   href={`${HERE}?s=${s.sessionId}` as Route}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "-mb-px grid max-w-52 shrink-0 gap-0.5 border-b-2 px-4 py-2 text-left",
-                    active ? "border-[#c9973a] bg-card text-foreground" : "border-transparent text-muted-foreground hover:bg-card hover:text-foreground",
+                    "grid min-w-0 gap-1 rounded-lg border px-3 py-2 text-left transition-colors",
+                    active ? "border-[var(--bo-gold)] bg-card text-foreground shadow-[var(--bo-shadow)]" : "border-border bg-card/60 text-muted-foreground hover:bg-card hover:text-foreground",
                   )}
                 >
-                  <span className="flex items-center gap-1.5 text-[0.8125rem] font-semibold whitespace-nowrap">
+                  <span className="flex min-w-0 items-center gap-1.5 text-[0.8125rem] font-semibold whitespace-nowrap">
                     <NavIcon icon={KIND_ICON[s.kind]} className="size-3.5 shrink-0" />
                     {brusselsTime(s.startsAt)}
                     <span className="truncate font-normal">{show(s.title, locale)}</span>
                   </span>
                   <span className="text-[0.75rem] whitespace-nowrap tabular-nums">{tr("booking.day.checked_in", { done: s.arrived, total: s.arrived + s.notArrived.length })}</span>
+                  <span aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-[var(--bo-track)]">
+                    <span className="bar-fill block h-full rounded-full bg-[var(--status-ok-solid)]" style={{ width: `${Math.round((100 * s.arrived) / Math.max(1, s.arrived + s.notArrived.length))}%` }} />
+                  </span>
                 </Link>
               );
             })}

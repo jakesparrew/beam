@@ -10,7 +10,7 @@
       "promotions": "Promotions",
       "orders": "Orders",
       "attention": "Payment attention",
-      "pos": "Front desk",
+      "pos": "Till",
       "pos_day": "Front-desk day close",
       "lightspeed": "Lightspeed import"
     },
@@ -82,7 +82,7 @@
       "portal": "Customer portal",
       "site": "Website",
       "admin": "Staff order",
-      "pos": "Front desk",
+      "pos": "Till",
       "link": "Payment link",
       "recurring": "Recurring charge"
     },
@@ -435,7 +435,7 @@
       "withdrawal": "Right of withdrawal: you may withdraw from the packages, memberships and gift vouchers of this order until {date}, without giving a reason, through the withdrawal form on your order page. Dated sessions, nights and tickets are exempt.",
       "print": "Print",
       "download": "Download PDF",
-      "back_to_pos": "Back to the front desk",
+      "back_to_pos": "Back to the till",
       "not_paid": "This order is not paid yet, so it has no receipt."
     },
     "tasks": {
@@ -846,7 +846,7 @@
       "kind_on_account": "On account"
     },
     "pos": {
-      "title": "Front desk",
+      "title": "Till",
       "tabs_label": "Product groups",
       "tab_sessions": "Sessions today",
       "tab_package": "Packages",
@@ -958,7 +958,7 @@
       "intro": "Totals of the counter by payment method, the expected cash in the drawer and the day close.",
       "day": "Day",
       "show": "Show",
-      "back_to_pos": "Back to the front desk",
+      "back_to_pos": "Back to the till",
       "col_method": "Method",
       "col_amount": "Amount",
       "terminal": "Card terminal",
@@ -1005,7 +1005,7 @@
     "lightspeed": {
       "title": "Lightspeed food and drink",
       "intro": "Food and drink are sold on Lightspeed. Upload the daily sales export from the Lightspeed back office; the lines are used for reporting only and create no orders or invoices.",
-      "back_to_pos": "Back to the front desk",
+      "back_to_pos": "Back to the till",
       "upload_title": "Upload a sales export",
       "upload_hint": "A CSV file of at most {size} MB, separated by semicolons or commas. Lines already imported are skipped.",
       "file": "CSV file",

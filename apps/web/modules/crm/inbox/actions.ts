@@ -15,6 +15,7 @@ import { LOCALES, LocalizedTextSchema } from "@beam/core/i18n";
 import { action } from "@/lib/action";
 import { actorHasPermission } from "@/lib/ctx";
 import { adminLocale, translator } from "@/lib/i18n";
+import { getSettingWithVersion, setSetting } from "@/lib/settings";
 import { discardDraft, getAiDraftState, replyWithDraft, requestDraft } from "./ai-draft";
 import { addStaffThreadNote, linkStaffThreadPerson, markStaffThreadSensitive, saveStaffReplyTemplate, startStaffThread, updateStaffThread } from "./api";
 
@@ -74,6 +75,16 @@ export const markThreadSensitive = action(
   (ctx, input) => markStaffThreadSensitive(ctx, input),
 );
 
+/** "Connect your mailbox": the address mailboxes are forwarded to. `setSetting` writes the audit row. */
+export const saveInboxAddress = action(
+  { name: "crm.save_inbox_address", audience: "staff", permission: "settings.write", input: z.object({ address: z.string().trim().toLowerCase().pipe(z.email().max(200)) }), audit: false },
+  async (ctx, input) => {
+    const { value, version } = await getSettingWithVersion(ctx.tx, "inbox");
+    await setSetting(ctx, "inbox", { ...value, address: input.address }, version);
+    return { address: input.address };
+  },
+);
+
 export const saveReplyTemplate = action(
   {
     name: "crm.save_reply_template",
@@ -107,26 +118,7 @@ export const discardAiDraft = action(
   (ctx, input) => discardDraft(ctx, input),
 );
 
-const PANEL_LABELS = [
-  "title",
-  "hint",
-  "request",
-  "regenerate",
-  "pending",
-  "ready",
-  "use",
-  "discard",
-  "sending",
-  "failed",
-  "blocked",
-  "thread_sensitive",
-  "used",
-  "discarded",
-  "error",
-  "pending_conflict",
-  "no_permission",
-  "sent",
-] as const;
+const PANEL_LABELS = ["request", "regenerate", "pending", "ready", "discard", "failed", "blocked", "thread_sensitive", "error", "pending_conflict", "no_permission"] as const;
 export type AiDraftPanelLabelKey = (typeof PANEL_LABELS)[number];
 
 const loadPanel = action(

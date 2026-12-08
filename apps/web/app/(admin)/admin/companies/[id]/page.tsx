@@ -144,7 +144,7 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
           </dl>
         </Panel>
 
-        <div className="grid min-w-0 gap-4">
+        <div className="flex min-w-0 flex-col gap-4">
           {orders ? (
             <Panel title={tr("crm.person360.panels.orders")} testId="company-orders" flush {...(canSell ? { action: { href: `/admin/orders/new?companyId=${id}`, label: d("new_order") } } : {})}>
               <PanelTable
@@ -217,7 +217,7 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
             </Panel>
           ) : null}
 
-          <Panel title={d("history")} testId="company-history" flush>
+          <Panel title={d("history")} testId="company-history" className="flex-1" flush>
             {history.ok ? (
               <ActivityList rows={history.value.map((r) => ({ id: r.id, occurredAt: r.occurredAt, time: r.timeLabel, category: r.categoryLabel, summary: r.summary }))} empty={d("history_empty")} />
             ) : (

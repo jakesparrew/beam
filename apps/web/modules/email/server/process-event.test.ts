@@ -265,6 +265,24 @@ describe("processResendEvent: email.received (R3 inbound, rule 46)", () => {
     expect(ingest.mock.calls[0]![2]).toMatchObject({ messageId: "<only-field@example.com>" });
   });
 
+  it("fetches the content, which Resend's webhook leaves out, and fails (so the job retries) when it cannot", async () => {
+    const meta = { from: "lotte@example.com", to: ["inbox@in.beam.be"], subject: "Vraag", message_id: "<meta@example.com>", attachments: [] };
+    const emitted = fakes.resend.emitWebhook("email.received", "re_in_meta", meta);
+    const id = await store(emitted);
+    const ctx = makeJobCtx(h.db, "webhook.process", { integrations: fakes });
+    await expect(processResendEvent(ctx, { id, payload: emitted.payload })).rejects.toThrow();
+    expect(ingest).not.toHaveBeenCalled();
+    fakes.resend.addReceived("re_in_meta", { from: "lotte@example.com", subject: "Vraag", html: "<p>Hallo</p>", messageId: "<meta@example.com>", headers: { from: "Lotte Peeters <lotte@example.com>", "in-reply-to": "<out-2@mail.beam.be>" } });
+    await processResendEvent(ctx, { id, payload: emitted.payload });
+    expect(ingest.mock.calls[0]![2]).toMatchObject({ messageId: "<meta@example.com>", inReplyTo: "<out-2@mail.beam.be>", from: "lotte@example.com", fromName: "Lotte Peeters", text: "Hallo" });
+  });
+
+  it("leaves out BEAM's own mails from a forwarded mailbox", async () => {
+    const emitted = inbound({ from: "BEAM <hello@mail.beam.be>", subject: "Je boeking", text: "x", message_id: "<own@mail.beam.be>" });
+    expect(await processResendEvent(makeJobCtx(h.db, "webhook.process"), { id: await store(emitted), payload: emitted.payload })).toEqual({ outcome: "ignored", reason: "own_mail" });
+    expect(ingest).not.toHaveBeenCalled();
+  });
+
   it("without a Message-ID the delivery is ignored and crm is not called", async () => {
     const emitted = inbound({ from: "a@example.com", subject: "No id", text: "x" });
     expect(await processResendEvent(makeJobCtx(h.db, "webhook.process"), { id: await store(emitted), payload: emitted.payload })).toEqual({

@@ -366,7 +366,58 @@
           "morning": "Matin",
           "afternoon": "Après-midi",
           "evening": "Soir"
+        },
+        "spend": "Dépensé par mois",
+        "noSpend": "Encore rien dépensé."
+      },
+      "deep": {
+        "title": "Analyse approfondie",
+        "intro": "Laissez l'IA lire tout ce que BEAM sait de ce client : réservations, paiements, e-mails ouverts, conversations et utilisation de l'app. Vous recevez un rapport avec des constats et les prochaines étapes, conservé sur cette page.",
+        "run": "Lancer l'analyse",
+        "again": "Analyser à nouveau",
+        "generating": "Rapport en cours…",
+        "generatingHint": "Cela prend en général une à deux minutes. Vous pouvez quitter cette page : le rapport est conservé.",
+        "failed": "L'analyse a échoué. Veuillez réessayer.",
+        "retry": "Réessayer",
+        "budget": "Le budget IA du jour ou du mois est épuisé. Vous pouvez l'augmenter dans les paramètres de l'assistant IA.",
+        "full": "Rapport complet",
+        "approach": "Comment joindre ce client :",
+        "steps": "Prochaines étapes",
+        "older": "Rapports précédents",
+        "privacy": "Le nom, les coordonnées et les informations de santé ne sont pas transmis à l'IA.",
+        "read": "Lu : {bookings, plural, one {# réservation} other {# réservations}}, {orders, plural, one {# commande} other {# commandes}}, {emails, plural, one {# e-mail} other {# e-mails}} et {messages, plural, one {# message} other {# messages}}",
+        "source": {
+          "bookings": "Réservations",
+          "payments": "Paiements",
+          "emails": "E-mails",
+          "messages": "Messages",
+          "app": "Utilisation de l'app"
+        },
+        "topic": {
+          "booking": "Réservations",
+          "spending": "Dépenses",
+          "reading": "Lecture des e-mails",
+          "communication": "Contact",
+          "app": "App et site"
+        },
+        "ring": {
+          "spend": "Dépense",
+          "spendSub": "plus que {pct} % des clients",
+          "spendNone": "encore rien dépensé",
+          "visits": "Vient",
+          "visitsSub": "plus souvent que {pct} % des clients",
+          "visitsNone": "pas encore de visite",
+          "shows": "Se présente",
+          "showsSub": "{came} fois sur {total}",
+          "reads": "Ouvre les e-mails",
+          "readsSub": "{opened} sur {sent} ouverts",
+          "readsNone": "pas encore reçu de newsletter"
         }
+      },
+      "weekly": {
+        "title": "Analyse hebdomadaire de tous les clients",
+        "soon": "Bientôt",
+        "text": "Chaque semaine, l'IA lit le comportement de tous les clients et signale ce qui change : qui risque de partir, quelles heures se vident et quels e-mails fonctionnent."
       }
     }
   }

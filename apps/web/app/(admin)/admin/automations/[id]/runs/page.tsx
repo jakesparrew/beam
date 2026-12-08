@@ -51,7 +51,7 @@ export default async function AutomationRunsPage({
   const moreHref = page.nextCursor ? `${base}?${new URLSearchParams({ ...keep, cursor: page.nextCursor }).toString()}` : null;
   return (
     <div className="grid gap-6">
-      <AutomationHeader id={a.id} name={a.name} slug={a.slug} status={a.status} current="runs" l={l} />
+      <AutomationHeader id={a.id} name={a.name} status={a.status} current="runs" l={l} />
       <RunFilters action={base} l={l} value={{ outcome, from: keep.from, to: keep.to }} />
       <RunLog rows={page.rows} l={l} locale={locale} moreHref={moreHref} />
     </div>

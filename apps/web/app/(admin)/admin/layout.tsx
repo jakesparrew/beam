@@ -10,10 +10,12 @@ import { flag } from "@/lib/flags";
 import { messageTemplate, reportProblemLabels, softTranslator, translator } from "@/lib/i18n";
 import { appEnv } from "@/lib/integrations";
 import { getSetting } from "@/lib/settings";
+import { BookingCardHost } from "@/modules/booking/ui/booking-card-dialog";
 import { BookingDialogHost } from "@/modules/booking/ui/booking-dialog";
 import { bookingFlowLabels } from "@/modules/booking/ui/booking-flow-labels";
 import { searchBackOffice } from "@/modules/crm/persons/actions";
 import { MailDialogHost, type MailDialogLabels } from "@/modules/crm/ui/mail-dialog";
+import { loadMessageCard } from "@/modules/email/card";
 import { isGoLiveGateComplete } from "@/modules/platform/api";
 import { getRoleLabel } from "@/modules/platform/queries";
 import { AutoFilter } from "@/modules/platform/ui/auto-filter";
@@ -68,8 +70,9 @@ const GROUPS: ReadonlyArray<{ key: string; label: string; icon: string; keys: st
     icon: "calendar-days",
     heading: "platform.nav.section_daily",
     // Waitlists are left out for now (owner): the page stays reachable from the session page.
-    keys: ["booking.sessions", "booking.bookings", "booking.events"],
+    keys: ["booking.sessions", "booking.bookings", "booking.events", "booking.templates"],
   },
+  { key: "inbox", label: "crm.nav.inbox", icon: "inbox", heading: "platform.nav.section_daily", keys: ["crm.inbox"] },
   {
     key: "customers",
     label: "platform.nav.section_customers",
@@ -98,7 +101,7 @@ const GROUPS: ReadonlyArray<{ key: string; label: string; icon: string; keys: st
     label: "platform.nav.section_marketing",
     icon: "megaphone",
     heading: "platform.nav.group_growth",
-    keys: ["email.campaigns", "crm.segments", "automation.automations", "forms.forms", "email.templates", "site.website", "site.booking_links", "assistant.overview", "crm.inbox"],
+    keys: ["email.campaigns", "crm.segments", "automation.automations", "forms.forms", "email.templates", "site.website", "site.booking_links", "assistant.overview"],
     labels: { "email.templates": "platform.nav.email_templates", "assistant.overview": "platform.nav.assistant" },
   },
   {
@@ -106,7 +109,7 @@ const GROUPS: ReadonlyArray<{ key: string; label: string; icon: string; keys: st
     label: "platform.nav.section_settings",
     icon: "settings",
     bottom: true,
-    keys: ["platform.settings", "booking.rules", "booking.templates", "booking.exceptions", "platform.users", "platform.roles", "finance.settings", "ops.privacy", "platform.system"],
+    keys: ["platform.settings", "booking.rules", "platform.users", "platform.roles", "finance.settings", "ops.privacy", "platform.system"],
     labels: { "platform.settings": "platform.nav.general", "finance.settings": "platform.nav.billing", "ops.privacy": "platform.nav.privacy", "platform.system": "platform.nav.technical" },
   },
 ];
@@ -166,6 +169,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         href: unique[0]!.href,
         icon: g.icon,
         items: unique.length > 1 ? unique : [],
+        ...(unique.length === 1 && "badge" in unique[0]! ? { badge: unique[0].badge } : {}),
         ...(g.heading ? { group: soft(g.heading) } : {}),
         ...(g.bottom ? { placement: "bottom" as const } : {}),
       },
@@ -274,6 +278,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     >
       <AutoFilter />
       <NavProgress />
+      {can("bookings.read") || can("email.write") ? (
+        <BookingCardHost loadMessage={loadMessageCard} labels={{ title: tr("booking.card.title"), close: tr("booking.common.close"), back: tr("booking.common.back"), error: tr("booking.card.error") }} />
+      ) : null}
       {can("persons.write") ? <MailDialogHost labels={mailLabels} /> : null}
       {hasPermission(actor, "bookings.write") ? (
         <BookingDialogHost canOverride={hasPermission(actor, "bookings.override")} canAddClient={hasPermission(actor, "persons.write")} locale={locale} labels={bookingFlowLabels(tr)} />

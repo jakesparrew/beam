@@ -101,6 +101,10 @@ primitives (their own `ui/kit.tsx` delegates to them).
   middle (Ctrl+K or ⌘K), the "+" with quick actions, the tester badge and the language switch.
 - One search field per screen: the top bar suggests clients, companies and pages from the first
   letter and, on a list, also filters that list (`ListSearch` registers it). A list has no own field.
+- One pop-up for details (`BookingCardHost`): a plain click on a link to a booking, a day, a weekly
+  time or an email opens its card over the page; the same card is the link's own page. A new booking
+  and "Send an email" have their own pop-ups. A new kind of card is one line in `CARDS` and a server
+  action that returns the card.
 - Every click on a link shows the gold bar at the top at once (`NavProgress`).
 - Below `lg` the sidebar moves into the menu sheet and the container goes edge to edge.
 

@@ -27,7 +27,7 @@ vi.mock("@/registry/jobs.generated", async (importOriginal) => {
 });
 
 const api = await import("./api");
-const { getThread, listThreads, countOpenUnassignedThreads, listReplyTemplates } = await import("./queries");
+const { getThread, listThreads, countThreads, lastMailReceivedAt, countOpenUnassignedThreads, listReplyTemplates } = await import("./queries");
 const { openingHoursDueAt, runCloseStaleThreads, runEscalateThreads } = await import("./jobs");
 const { and, eq, setAppDb, sql } = await import("@/lib/ctx");
 const { makeCtx, makeJobCtx, resetRuntime, staffActor } = await import("@/lib/testing");
@@ -179,7 +179,7 @@ describe("rules 3.50 and 3.57: replies, notes and states", () => {
     const { messageId } = await api.replyStaffThread(staff(), { threadId, body: "Bonjour, c'est noté." });
     const sent = await h.db.select().from(emailMessages).where(eq(emailMessages.idempotencyKey, `inbox_reply:${messageId}`));
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ toEmail: p.email, locale: "fr-BE", replyTo: api.INBOX_REPLY_TO, extraHeaders: { "In-Reply-To": msg.messageId, References: msg.messageId } });
+    expect(sent[0]).toMatchObject({ toEmail: p.email, locale: "fr-BE", replyTo: null, extraHeaders: { "In-Reply-To": msg.messageId, References: msg.messageId } });
     const [m] = await h.db.select().from(inboxMessages).where(eq(inboxMessages.id, messageId));
     expect(m).toMatchObject({ direction: "out", emailMessageId: sent[0]!.id, sentByUserId: agentId });
     const sendJobs = await h.db.select().from(jobs).where(and(eq(jobs.kind, "email.send"), sql`${jobs.payload}->>'emailMessageId' = ${sent[0]!.id}`));
@@ -193,7 +193,7 @@ describe("rules 3.50 and 3.57: replies, notes and states", () => {
     const { threadId, messageId } = await api.startStaffThread(staff(), { personId: p.id, subject: "Your visit on Friday", body: "See you then!" });
     const sent = await h.db.select().from(emailMessages).where(eq(emailMessages.idempotencyKey, `inbox_reply:${messageId}`));
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ toEmail: p.email, replyTo: api.INBOX_REPLY_TO });
+    expect(sent[0]).toMatchObject({ toEmail: p.email, replyTo: null });
     const queued = await h.db.select().from(jobs).where(and(eq(jobs.kind, "email.send"), sql`${jobs.payload}->>'emailMessageId' = ${sent[0]!.id}`));
     expect(queued.map((j) => (j.payload as { template: string }).template)).toEqual([api.STAFF_MAIL_TEMPLATE]);
     const answer = await inbound({ from: p.email!, subject: "Re: Your visit on Friday", text: "Thanks" }, at(10, 12));
@@ -313,6 +313,11 @@ describe("queries and templates", () => {
   it("lists threads by status, assignee and escalation and counts open unassigned threads", async () => {
     const { threadId } = await inbound({ subject: "List me" });
     const open = await listThreads(h.db, { status: "open", limit: 500 });
+    expect((await countThreads(h.db)).open).toBe(open.length);
+    const word = open.find((t) => /^[a-z]{4,}/i.test(t.lastMessagePreview))!;
+    expect((await listThreads(h.db, { status: "all", q: word.lastMessagePreview.slice(0, 12).toUpperCase(), limit: 500 })).map((t) => t.id)).toContain(word.id);
+    expect(await listThreads(h.db, { status: "all", q: "100%_nothing", limit: 500 })).toEqual([]);
+    expect(await lastMailReceivedAt(h.db)).toBeInstanceOf(Date);
     expect(open.find((r) => r.id === threadId)).toMatchObject({ subject: "List me", status: "open", assigneeUserId: null });
     expect(await countOpenUnassignedThreads(h.db)).toBeGreaterThanOrEqual(1);
     await api.updateStaffThread(staff(), { threadId, assigneeUserId: agentId });

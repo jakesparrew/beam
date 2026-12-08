@@ -35,7 +35,7 @@ import type {
   TemplateInfo,
   TemplateKind,
 } from "@beam/core/email";
-import { and, desc, eq, gte, inArray, sql, type Ctx } from "@/lib/ctx";
+import { and, desc, eq, gte, inArray, isNotNull, sql, type Ctx } from "@/lib/ctx";
 import * as campaigns from "./server/campaigns";
 import * as contentLibrary from "./server/content-library";
 import * as context from "./server/context";
@@ -197,6 +197,20 @@ export async function listPersonEmails(db: DbOrTx, personId: string, page = 1): 
     campaignId: r.campaignId,
   }));
   return { items, nextPage: rows.length > PERSON_EMAILS_PAGE_SIZE ? p + 1 : null };
+}
+
+export type PersonReading = { sent: number; opened: number; clicked: number; recent: { at: Date; subject: string; opened: boolean; clicked: boolean }[] };
+
+/** What the person does with newsletters and automated mails (the only ones with open and click tracking). A click counts as opened. */
+export async function getPersonReading(db: DbOrTx, personId: string): Promise<PersonReading> {
+  const mine = and(eq(emailMessages.personId, personId), inArray(emailMessages.kind, ["campaign", "automation"]), isNotNull(emailMessages.sentAt));
+  const opened = sql<boolean>`(${emailMessages.openedAt} is not null or ${emailMessages.clickedAt} is not null)`;
+  const clicked = sql<boolean>`(${emailMessages.clickedAt} is not null)`;
+  const [[totals], recent] = await Promise.all([
+    db.select({ sent: sql<number>`count(*)::int`, opened: sql<number>`(count(*) filter (where ${opened}))::int`, clicked: sql<number>`(count(*) filter (where ${clicked}))::int` }).from(emailMessages).where(mine),
+    db.select({ at: emailMessages.sentAt, subject: emailMessages.subject, opened, clicked }).from(emailMessages).where(mine).orderBy(desc(emailMessages.sentAt)).limit(40),
+  ]);
+  return { sent: totals!.sent, opened: totals!.opened, clicked: totals!.clicked, recent: recent.map((r) => ({ ...r, at: r.at!, subject: r.subject ?? "" })) };
 }
 
 /** Per campaign: the frozen snapshot when present, else `v_campaign_stats` (rule 62). Unknown ids are left out. */

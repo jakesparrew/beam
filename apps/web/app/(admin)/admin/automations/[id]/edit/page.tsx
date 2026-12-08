@@ -45,7 +45,7 @@ export default async function EditAutomationPage({ params }: { params: Promise<{
   const draft = a.draftDefinition ?? detail.currentVersion?.definition ?? null;
   return (
     <div className="grid gap-6">
-      <AutomationHeader id={a.id} name={a.name} slug={a.slug} status={a.status} current="edit" l={l} />
+      <AutomationHeader id={a.id} name={a.name} status={a.status} current="edit" l={l} />
       <DefinitionEditor
         automation={{ id: a.id, slug: a.slug, name: a.name, description: a.description, groupKey: detail.group.key, priority: a.priority, isMarketing: a.isMarketing, purpose: a.purpose }}
         draft={draft}

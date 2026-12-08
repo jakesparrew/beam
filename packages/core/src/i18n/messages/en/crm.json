@@ -493,7 +493,9 @@
         "interaction_occurred_at": "When (empty = now)",
         "book_short": "Book",
         "sell_pos": "Sell at the till",
-        "new_task": "New task"
+        "new_task": "New task",
+        "mail": "Send an email",
+        "sell_short": "Sell"
       },
       "sensitive": {
         "hidden": "Sensitive data is hidden.",
@@ -519,7 +521,9 @@
         "packages": "Packages & membership",
         "payments": "Payments & invoices",
         "timeline": "Timeline",
-        "details": "Details & consents"
+        "details": "Details & consents",
+        "back": "Profile of {name}",
+        "insights": "Insights"
       },
       "cols": {
         "date": "Date",
@@ -1416,14 +1420,12 @@
     },
     "inbox": {
       "title": "Inbox",
-      "empty": "Inbox zero.",
+      "empty": "Everything is answered.",
       "empty_filtered": "No threads match these filters.",
       "filter_status": "Status",
       "filter_assignee": "Assignee",
       "filter_channel": "Channel",
       "filter_escalated": "Escalated only",
-      "filter": "Filter",
-      "all_statuses": "All statuses",
       "all_channels": "All channels",
       "anyone": "Anyone",
       "me": "Assigned to me",
@@ -1435,28 +1437,18 @@
       "back": "Back to the inbox",
       "list_label": "Threads",
       "thread": {
-        "from": "From",
-        "channel": "Channel",
-        "status": "Status",
         "assignee": "Assignee",
-        "assign": "Assign",
-        "received": "Received",
-        "first_response": "First response",
-        "escalated_at": "Escalated",
-        "resolve": "Resolve",
+        "resolve": "Finish",
         "reopen": "Reopen",
         "sensitive": "Sensitive",
-        "mark_sensitive": "Mark as sensitive",
-        "unmark_sensitive": "Mark as not sensitive",
         "sensitive_hint": "Sensitive threads are never sent to AI tools.",
-        "sent_by": "Sent by {name}",
         "attachments": "{count} attachments (not stored)",
         "not_delivered": "Not delivered: {reason}",
         "delivering": "Sending…",
-        "email_status": "Email: {status}",
-        "saved": "Saved.",
         "error": "The change could not be saved. Try again.",
-        "conflict": "This change is not possible in the current status."
+        "conflict": "This change is not possible in the current status.",
+        "no_text": "(no text)",
+        "messages": "Messages"
       },
       "reply": {
         "reply": "Reply",
@@ -1467,7 +1459,6 @@
         "add_note": "Add note",
         "sending": "Sending…",
         "template": "Template",
-        "no_template": "No template",
         "window_closed": "Meta's 24-hour reply window has closed. You can no longer reply in this channel.",
         "window_closes": "Reply before {time}: Meta closes the conversation 24 hours after the customer's last message.",
         "meta_disabled": "Replies through Instagram and Messenger are switched off.",
@@ -1477,24 +1468,22 @@
         "note_saved": "Note saved."
       },
       "person": {
-        "title": "Person",
         "status": "Status",
         "credits": "Credits",
         "no_credits": "No credits",
-        "membership": "Membership",
         "next_booking": "Next booking",
         "no_booking": "No upcoming booking",
         "open": "Open profile",
-        "unlinked": "This thread is not linked to a person.",
-        "search": "Find a person",
+        "unlinked": "This sender is not linked to a client yet.",
         "search_placeholder": "Name, email or customer number",
-        "search_button": "Search",
-        "link": "Link",
         "no_results": "No person found.",
         "create": "Create person from sender",
-        "create_locale": "Language",
         "linked": "Person linked.",
-        "error": "The person could not be linked."
+        "error": "The person could not be linked.",
+        "book": "Book",
+        "link_or_create": "Link or add",
+        "link_title": "Who is this sender?",
+        "or": "Not a client yet?"
       },
       "delivery": {
         "window_closed": "the 24-hour window had closed",
@@ -1503,24 +1492,17 @@
         "other": "Meta refused the message"
       },
       "ai": {
-        "title": "AI draft",
-        "hint": "Claude drafts a reply from the profile, the conversation and the BEAM policies. Nothing is sent until you edit it and press Send.",
         "request": "Draft a reply with AI",
         "regenerate": "Draft again",
         "pending": "Drafting a reply…",
         "ready": "Check and edit the draft before you send it.",
-        "use": "Send this reply",
         "discard": "Discard",
-        "sending": "Sending…",
         "failed": "The draft could not be made (the AI budget may be used up). Write the reply yourself or try again later.",
         "blocked": "This conversation looks sensitive, so nothing was sent to AI. Write the reply yourself.",
         "thread_sensitive": "This thread is marked sensitive: AI drafts are off.",
-        "used": "The AI draft was used for a reply.",
-        "discarded": "The draft was discarded.",
         "error": "That did not work. Try again.",
         "pending_conflict": "A draft is already being made.",
-        "no_permission": "You cannot request AI drafts.",
-        "sent": "Reply sent."
+        "no_permission": "You cannot request AI drafts."
       },
       "knowledge": {
         "title": "Knowledge base",
@@ -1546,6 +1528,55 @@
         "error_missing": "Fill in the title and the text in every language.",
         "error_too_long": "A title or text is too long.",
         "error_forbidden": "You cannot edit the knowledge base."
+      },
+      "view_open": "To answer",
+      "view_pending": "Waiting for client",
+      "view_resolved": "Done",
+      "view_all": "All",
+      "new_mail": "New email",
+      "none_open": "Everything is answered",
+      "none_open_hint": "New emails appear here on their own.",
+      "search_placeholder": "Search messages",
+      "connect": {
+        "button": "Connect mailbox",
+        "title": "Connect your mailbox",
+        "close": "Close",
+        "intro": "Forward your mail to BEAM once. From then on every new email also arrives here and you answer from here. Your own mailbox keeps working as before.",
+        "step_address": "Your BEAM address",
+        "address_hint": "Find it in Resend under Emails, the Receiving tab, the three dots, Receiving address. Any address on that domain works, for example inbox@…",
+        "address_missing": "An administrator still has to set this address.",
+        "save": "Save",
+        "saved": "Address saved",
+        "error": "Saving failed. Check the address.",
+        "copy": "Copy",
+        "copied": "Copied",
+        "change": "Change",
+        "step_forward": "Forward your mailbox",
+        "step_test": "Test it",
+        "test": "From another address, send an email to your normal address. It shows up here within a minute.",
+        "last_received": "Last email received: {time}",
+        "never_received": "No email received yet.",
+        "not_ready": "Receiving is not switched on for this site yet.",
+        "not_ready_steps": "Once: in Resend, create a webhook to {url} with the event email.received, and put its signing secret in Vercel as RESEND_WEBHOOK_SECRET.",
+        "answers": "Clients who answer an email from BEAM write to {address}. So connect that mailbox in any case.",
+        "gmail": {
+          "name": "Gmail",
+          "step_1": "Open Gmail on a computer: gear, See all settings, Forwarding and POP/IMAP.",
+          "step_2": "Choose Add a forwarding address and paste the BEAM address.",
+          "step_3": "Google sends a code to that address. The email with the code appears here in the inbox; enter the code in Gmail.",
+          "step_4": "Choose Forward a copy of incoming mail, let Gmail keep its copy, and save."
+        },
+        "outlook": {
+          "name": "Outlook",
+          "step_1": "Open Outlook on the web: gear, Mail, Forwarding.",
+          "step_2": "Switch forwarding on, paste the BEAM address and tick that a copy stays in your mailbox.",
+          "step_3": "Blocked? The Microsoft 365 administrator then has to allow external forwarding for this mailbox."
+        },
+        "other": {
+          "name": "Other",
+          "step_1": "Find the forwarding setting at your mail provider and enter the BEAM address.",
+          "step_2": "Choose forwarding that keeps the original sender, and keep a copy in your own mailbox."
+        }
       }
     },
     "mail": {

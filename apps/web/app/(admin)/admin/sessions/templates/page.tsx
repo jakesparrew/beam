@@ -1,165 +1,106 @@
 import Link from "next/link";
 import type { Route } from "next";
-import { cn, EmptyState } from "@beam/ui";
-import { BOOKING_CONFLICT_REASONS, brusselsDate } from "@beam/core/booking";
+import { cn, NavIcon } from "@beam/ui";
+import { brusselsDate, type SessionKind } from "@beam/core/booking";
 import { formatDate, type Locale, type LocalizedText } from "@beam/core/i18n";
 import { requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
 import { adminLocale, translator } from "@/lib/i18n";
-import { listProductOptions, listTemplates } from "@/modules/booking/queries";
-import { TemplateActiveToggle, TemplateForm, type TemplateFormLabels } from "@/modules/booking/ui/template-form";
-import { PageHeader, StatusPill, stepFormLabels, Surface, td, th } from "@/modules/platform/ui/admin-kit";
-import { aboveRow, rowClass, rowLink } from "@/modules/platform/ui/admin-list-kit";
+import { getSetting } from "@/lib/settings";
+import { listTemplates, type TemplateRow } from "@/modules/booking/queries";
+import { endTime } from "@/modules/booking/ui/end-time";
+import { PrimaryAction, StatusPill, Surface } from "@/modules/platform/ui/admin-kit";
+import { PlanningHeader } from "../planning-header";
 
 const show = (text: LocalizedText | null | undefined, locale: Locale) => text?.[locale] || text?.["nl-BE"] || text?.en || text?.["fr-BE"] || "";
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+const KIND: Record<SessionKind, { icon: string; edge: string }> = {
+  day: { icon: "sun", edge: "border-l-[var(--bo-gold)]" },
+  night: { icon: "moon", edge: "border-l-[var(--bo-navy)]" },
+  event: { icon: "ticket", edge: "border-l-[var(--status-info)]" },
+};
 
-/** The template form labels (shared with `/admin/sessions/templates/[id]` by copy). */
-function templateLabels(tr: (key: string, params?: Record<string, string | number>) => string): TemplateFormLabels {
-  const localeNames = { "nl-BE": tr("platform.shell.locale_nl"), "fr-BE": tr("platform.shell.locale_fr"), en: tr("platform.shell.locale_en") };
-  const localized = (field: string) => ({ field, locales: localeNames, missing: tr("platform.settings.locale_missing"), complete: tr("platform.settings.locale_complete") });
-  return {
-    kind: tr("booking.templates.kind"),
-    kinds: { day: tr("booking.kind.day"), night: tr("booking.kind.night"), event: tr("booking.kind.event") },
-    name: localized(tr("booking.templates.name")),
-    description: localized(tr("booking.templates.description")),
-    weekdays: tr("booking.templates.weekdays"),
-    weekdayNames: WEEKDAYS.map((d) => tr(`booking.weekday.${d}`)),
-    startTimes: tr("booking.templates.start_times"),
-    startTime: tr("booking.templates.start_time"),
-    duration: tr("booking.templates.duration"),
-    seats: tr("booking.templates.capacity_seats"),
-    beds: tr("booking.templates.capacity_beds"),
-    creditKind: tr("booking.templates.credit_kind"),
-    creditCost: tr("booking.templates.credit_cost"),
-    product: tr("booking.templates.product"),
-    none: "—",
-    memberOnly: tr("booking.templates.member_only"),
-    location: tr("booking.templates.location"),
-    activeFrom: tr("booking.templates.active_from"),
-    activeTo: tr("booking.templates.active_to"),
-    save: tr("booking.common.save"),
-    saving: tr("platform.settings.saving"),
-    saved: tr("booking.templates.regeneration_running"),
-    incompleteName: tr("booking.templates.incomplete_name"),
-    warningOverlap: tr("booking.session.warning_location_overlap"),
-    warningHours: tr("booking.session.warning_outside_business_hours"),
-    stepKind: tr("booking.session.step_kind"),
-    stepContent: tr("booking.session.step_content"),
-    stepSchedule: tr("booking.templates.step_schedule"),
-    stepAccess: tr("booking.session.step_access"),
-    errors: {
-      ...Object.fromEntries(BOOKING_CONFLICT_REASONS.map((r) => [r, tr(`booking.errors.${r}`)])),
-      validation: tr("platform.errors.validation"),
-      forbidden: tr("platform.errors.forbidden"),
-      not_found: tr("platform.errors.not_found"),
-    },
-  };
-}
+const seriesLink = (id: string) => `/admin/sessions/templates/${id}` as Route;
 
 /**
- * `/admin/sessions/templates` (`settings.write`, booking spec 5.1): the schedule table (kind,
- * name, weekdays, time, duration, capacity, credits, product, member-only, validity, active)
- * and "Add schedule", which creates one template per start time.
+ * `/admin/sessions/templates` (`settings.write`, booking spec 5.1; owner, December 2026): the week
+ * that repeats, one column per day with its opening hours and times. A time, or the plus under a
+ * day, opens the same pop-up (`SeriesCard`). What is switched off or over stands below the week.
  */
-export default async function TemplatesPage() {
+export default async function PlanningWeekPage() {
   await requireStaff({ permission: "settings.write" });
   const locale = await adminLocale();
   const tr = translator(locale);
+  const p = (k: string, v?: Record<string, string | number>) => tr(`booking.planning.${k}`, v);
   const db = await getAppDb();
-  const [templates, products] = await Promise.all([listTemplates(db), listProductOptions(db)]);
-  const productName = new Map(products.map((p) => [p.id, show(p.name, locale)]));
-  const labels = templateLabels(tr);
-  const toggle = { activate: tr("booking.templates.activate"), deactivate: tr("booking.templates.deactivate"), incomplete: tr("booking.templates.incomplete_name"), error: tr("platform.errors.conflict") };
+  const [templates, hours] = await Promise.all([listTemplates(db), getSetting(db, "business_hours")]);
+  const today = brusselsDate(new Date());
+  const runs = (t: TemplateRow) => t.isActive && (!t.activeToOn || t.activeToOn >= today);
+  const off = templates.filter((t) => !runs(t));
+  const span = (t: TemplateRow) => `${t.startTime.slice(0, 5)} – ${endTime(t.startTime, t.durationMinutes)}`;
+  const places = (t: TemplateRow) => (t.kind === "night" ? tr("booking.common.beds", { count: t.capacityBeds ?? 0 }) : tr("booking.common.places", { count: t.capacitySeats ?? 0 }));
 
   return (
-    <div className="grid gap-4">
-      <PageHeader title={tr("booking.templates.title")} description={tr("booking.templates.subtitle")} />
-      {templates.length === 0 ? (
-        <EmptyState title={tr("booking.templates.empty")} />
-      ) : (
-        <Surface flush>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[64rem] text-[0.8125rem]">
-              <caption className="sr-only">{tr("booking.templates.title")}</caption>
-              <thead className="bg-[#faf9f6]">
-                <tr className="border-b border-border">
-                  <th scope="col" className={th}>{tr("booking.templates.name")}</th>
-                  <th scope="col" className={cn(th, "w-36")}>{tr("booking.templates.weekdays")}</th>
-                  <th scope="col" className={cn(th, "w-20 text-right")}>{tr("booking.templates.start_time")}</th>
-                  <th scope="col" className={cn(th, "w-20 text-right")}>{tr("booking.templates.duration")}</th>
-                  <th scope="col" className={cn(th, "w-28 text-right")}>{tr("booking.session.capacity")}</th>
-                  <th scope="col" className={cn(th, "w-32")}>{tr("booking.templates.credit_cost")}</th>
-                  <th scope="col" className={cn(th, "w-40")}>{tr("booking.templates.product")}</th>
-                  <th scope="col" className={cn(th, "w-44")}>{tr("booking.templates.active_from")}</th>
-                  <th scope="col" className={cn(th, "w-40")}>{tr("booking.templates.active")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {templates.map((t) => (
-                  <tr key={t.id} className={rowClass}>
-                    <td className={td}>
-                      <span className="grid leading-tight">
-                        <span className="flex flex-wrap items-center gap-1.5">
-                          <Link href={`/admin/sessions/templates/${t.id}` as Route} className={cn(rowLink, "font-semibold hover:underline")}>
-                            {show(t.name as LocalizedText, locale)}
-                          </Link>
-                          {t.isMemberOnly ? <StatusPill tone="info">{tr("booking.templates.member_only")}</StatusPill> : null}
-                        </span>
-                        <span className="text-[0.75rem] text-muted-foreground">
-                          {tr(`booking.kind.${t.kind}`)}
-                          {t.location ? ` · ${t.location}` : ""}
-                        </span>
-                      </span>
-                    </td>
-                    <td className={td}>{t.weekdays.map((d) => tr(`booking.weekday.${WEEKDAYS[d - 1]}`).slice(0, 2)).join(" ")}</td>
-                    <td className={cn(td, "text-right font-semibold tabular-nums")}>{t.startTime.slice(0, 5)}</td>
-                    <td className={cn(td, "text-right tabular-nums")}>{t.durationMinutes}</td>
-                    <td className={cn(td, "text-right tabular-nums")}>{t.kind === "night" ? tr("booking.common.beds", { count: t.capacityBeds ?? 0 }) : tr("booking.common.places", { count: t.capacitySeats ?? 0 })}</td>
-                    <td className={td}>{t.creditKind ? `${t.creditCost} × ${tr(`booking.kind.${t.creditKind}`)}` : "–"}</td>
-                    <td className={cn(td, "text-muted-foreground")}>{t.productId ? (productName.get(t.productId) ?? "–") : "–"}</td>
-                    <td className={cn(td, "whitespace-nowrap")}>
-                      {formatDate(t.activeFromOn, locale)}
-                      {t.activeToOn ? ` – ${formatDate(t.activeToOn, locale)}` : ""}
-                    </td>
-                    <td className={td}>
-                      <span className={cn(aboveRow, "flex items-center gap-2")}>
-                        <StatusPill tone={t.isActive ? "ok" : "muted"}>{t.isActive ? tr("booking.templates.active") : tr("booking.session.draft")}</StatusPill>
-                        <TemplateActiveToggle id={t.id} isActive={t.isActive} labels={toggle} />
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+    <div className="grid gap-5">
+      <PlanningHeader tr={tr} active="week" actions={<PrimaryAction href={"/admin/sessions/templates/new" as Route}>+ {p("new")}</PrimaryAction>} />
+      <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7" data-testid="planning-week">
+        {WEEKDAYS.map((wd, i) => {
+          const n = (i + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7;
+          const open = hours.week[n];
+          const day = templates.filter((t) => runs(t) && t.weekdays.includes(n)).sort((a, b) => a.startTime.localeCompare(b.startTime));
+          const name = tr(`booking.weekday.${wd}`);
+          return (
+            <li key={wd} className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-2.5">
+              <div className="px-1 pb-1">
+                <h2 className="text-[0.8125rem] font-semibold first-letter:uppercase">{name}</h2>
+                <p className="text-[0.75rem] text-muted-foreground tabular-nums">{open ? `${open.opens_at} – ${open.closes_at}` : tr("booking.rules.hours_closed")}</p>
+              </div>
+              {day.map((t) => (
+                <Link
+                  key={t.id}
+                  href={seriesLink(t.id)}
+                  className={cn("grid gap-0.5 rounded-lg border border-l-[3px] border-border bg-background px-2.5 py-2 transition-[transform,box-shadow] hover:shadow-md motion-safe:hover:-translate-y-0.5", KIND[t.kind].edge)}
+                >
+                  <span className="flex items-center justify-between gap-1 text-[0.8125rem] font-semibold tabular-nums">
+                    {span(t)}
+                    <NavIcon icon={KIND[t.kind].icon} className="size-3.5 shrink-0 text-muted-foreground" />
+                  </span>
+                  <span className="truncate text-[0.75rem]">{show(t.name, locale)}</span>
+                  <span className="text-[0.75rem] text-muted-foreground">{places(t)}</span>
+                  {t.activeFromOn > today ? <span className="text-[0.75rem] text-[var(--status-warn)]">{p("starts_on", { date: formatDate(t.activeFromOn, locale) })}</span> : null}
+                  {t.activeToOn ? <span className="text-[0.75rem] text-[var(--status-warn)]">{p("ends_on", { date: formatDate(t.activeToOn, locale) })}</span> : null}
+                </Link>
+              ))}
+              <Link
+                href={`/admin/sessions/templates/new?day=${n}` as Route}
+                aria-label={p("new_on", { day: name })}
+                className="mt-auto grid h-9 place-items-center rounded-lg border border-dashed border-border text-muted-foreground transition-colors hover:border-[var(--bo-gold)] hover:text-foreground"
+              >
+                <NavIcon icon="plus" className="size-4" />
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+      {off.length ? (
+        <Surface flush aria-labelledby="planning-off">
+          <h2 id="planning-off" className="border-b border-border px-5 py-3 text-[0.8125rem] font-semibold">
+            {p("off_title")}
+          </h2>
+          <ul>
+            {off.map((t) => (
+              <li key={t.id} className="border-b border-border last:border-b-0">
+                <Link href={seriesLink(t.id)} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-2.5 text-[0.8125rem] hover:bg-[var(--bo-row-hover)]">
+                  <span className="w-28 font-semibold tabular-nums">{span(t)}</span>
+                  <span className="min-w-40 flex-1">{show(t.name, locale)}</span>
+                  <span className="text-muted-foreground">{t.weekdays.map((d) => tr(`booking.weekday.${WEEKDAYS[d - 1]}`).slice(0, 2)).join(" ")}</span>
+                  <StatusPill tone="muted">{t.isActive && t.activeToOn ? p("ended_on", { date: formatDate(t.activeToOn, locale) }) : p("off")}</StatusPill>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </Surface>
-      )}
-      <Surface className="grid gap-4" aria-labelledby="add-schedule">
-        <h2 id="add-schedule" className="text-[0.9375rem] font-semibold">
-          {tr("booking.templates.add")}
-        </h2>
-        <TemplateForm
-          initial={{
-            kind: "day",
-            name: {},
-            description: {},
-            weekdays: [2, 3, 4, 5, 6, 7],
-            startTimes: ["09:00", "11:30", "14:00", "16:30"],
-            durationMinutes: 120,
-            capacity: 12,
-            creditKind: "day",
-            creditCost: 1,
-            productId: "",
-            isMemberOnly: false,
-            location: "",
-            activeFromOn: brusselsDate(new Date()),
-            activeToOn: "",
-          }}
-          products={products.map((p) => ({ id: p.id, label: `${show(p.name, locale)} (${p.sku})` }))}
-          labels={{ ...labels, steps: stepFormLabels(tr) }}
-        />
-      </Surface>
+      ) : null}
     </div>
   );
 }

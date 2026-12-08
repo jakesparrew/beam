@@ -366,7 +366,58 @@
           "morning": "Morning",
           "afternoon": "Afternoon",
           "evening": "Evening"
+        },
+        "spend": "Spent per month",
+        "noSpend": "Nothing spent yet."
+      },
+      "deep": {
+        "title": "Deep analysis",
+        "intro": "Let the AI read everything BEAM knows about this client: bookings, payments, opened emails, conversations and use of the app. You get a report with insights and next steps, saved on this page.",
+        "run": "Run deep analysis",
+        "again": "Run again",
+        "generating": "Generating report…",
+        "generatingHint": "This usually takes one to two minutes. You can leave this page: the report is saved.",
+        "failed": "The analysis did not work. Please try again.",
+        "retry": "Try again",
+        "budget": "The AI budget for today or this month is used up. You can raise it in the AI assistant's settings.",
+        "full": "Full report",
+        "approach": "How to reach this client:",
+        "steps": "Next steps",
+        "older": "Earlier reports",
+        "privacy": "Name, contact details and health information are not sent to the AI.",
+        "read": "Read: {bookings, plural, one {# booking} other {# bookings}}, {orders, plural, one {# order} other {# orders}}, {emails, plural, one {# email} other {# emails}} and {messages, plural, one {# message} other {# messages}}",
+        "source": {
+          "bookings": "Bookings",
+          "payments": "Payments",
+          "emails": "Emails",
+          "messages": "Messages",
+          "app": "Use of the app"
+        },
+        "topic": {
+          "booking": "Booking",
+          "spending": "Spending",
+          "reading": "Reading emails",
+          "communication": "Contact",
+          "app": "App and website"
+        },
+        "ring": {
+          "spend": "Spends",
+          "spendSub": "more than {pct}% of clients",
+          "spendNone": "nothing spent yet",
+          "visits": "Visits",
+          "visitsSub": "more often than {pct}% of clients",
+          "visitsNone": "no visit yet",
+          "shows": "Shows up",
+          "showsSub": "{came} of {total} times",
+          "reads": "Opens emails",
+          "readsSub": "{opened} of {sent} opened",
+          "readsNone": "no newsletter received yet"
         }
+      },
+      "weekly": {
+        "title": "Weekly analysis of all clients",
+        "soon": "Coming soon",
+        "text": "Every week the AI reads how all clients behave and reports what changes: who may drop out, which hours run empty and which emails work."
       }
     }
   }

@@ -10,10 +10,10 @@
  */
 import Link from "next/link";
 import type { Route } from "next";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button, Textarea, cn } from "@beam/ui";
 import { checkIn, markNoShow, revertNoShow, undoCheckIn, updateBookingNotes } from "../actions/attendance";
+import { useBookingRefresh } from "./booking-refresh";
 import { CancelDialog, type CancelDialogLabels } from "./cancel-dialog";
 import { Initials, StatusPill, td, th, type Tone } from "./kit";
 
@@ -57,8 +57,9 @@ export type AttendeeListLabels = {
 
 const STATUS_TONE: Record<string, Tone> = { attended: "ok", confirmed: "info", reserved: "warn", no_show: "bad", cancelled: "muted", late_cancelled: "muted" };
 
-function NotesCell({ row, labels, canWrite, onError }: { row: AttendeeRowView; labels: AttendeeListLabels; canWrite: boolean; onError: (e: string | null) => void }) {
-  const router = useRouter();
+/** The staff note of one booking, editable in place (attendee list and booking card). */
+export function NotesCell({ row, labels, canWrite, onError }: { row: AttendeeRowView; labels: AttendeeListLabels; canWrite: boolean; onError: (e: string | null) => void }) {
+  const refresh = useBookingRefresh();
   const [editing, setEditing] = useState(false);
   const [notes, setNotes] = useState(row.notes ?? "");
   const [pending, setPending] = useState(false);
@@ -72,7 +73,7 @@ function NotesCell({ row, labels, canWrite, onError }: { row: AttendeeRowView; l
       else {
         onError(null);
         setEditing(false);
-        router.refresh();
+        refresh();
       }
     } finally {
       setPending(false);
@@ -112,7 +113,7 @@ function NotesCell({ row, labels, canWrite, onError }: { row: AttendeeRowView; l
 }
 
 export function AttendeeList({ rows, labels, canWrite, canOverride }: { rows: AttendeeRowView[]; labels: AttendeeListLabels; canWrite: boolean; canOverride: boolean }) {
-  const router = useRouter();
+  const refresh = useBookingRefresh();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -122,7 +123,7 @@ export function AttendeeList({ rows, labels, canWrite, canOverride }: { rows: At
     try {
       const res = await fn();
       if (!res.ok) setError(labels.errors[res.error!.message] ?? labels.errors[res.error!.code] ?? res.error!.code);
-      else router.refresh();
+      else refresh();
     } finally {
       setBusy(null);
     }

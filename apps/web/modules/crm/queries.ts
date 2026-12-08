@@ -19,8 +19,10 @@ export { getPerson360, type Person360 } from "./person360/queries";
 export { getOpportunity, getOpportunityFormOptions, getPipelineBoard, listPlaybookStages, type BoardColumn, type OpportunityCard, type OpportunityDetail, type OpportunityFormOptions, type PipelineBoard } from "./pipeline/queries";
 export {
   countOpenUnassignedThreads,
+  countThreads,
   getPersonSidebar,
   getThread,
+  lastMailReceivedAt,
   listInboxAssignees,
   listReplyTemplates,
   listThreads,

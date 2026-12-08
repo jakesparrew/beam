@@ -91,12 +91,11 @@ export default async function FormsPage({ searchParams }: { searchParams: Promis
       ) : (
         <Surface flush>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[52rem] text-[0.8125rem]" data-testid="forms-list">
+            <table className="w-full min-w-[40rem] text-[0.8125rem]" data-testid="forms-list">
               <caption className="sr-only">{t("title")}</caption>
               <thead className="bg-[#faf9f6]">
                 <tr className="border-b border-border">
                   <th scope="col" className={th}>{t("name")}</th>
-                  <th scope="col" className={cn(th, "w-36")}>{t("kind")}</th>
                   <th scope="col" className={cn(th, "w-44")}>{t("status")}</th>
                   <th scope="col" className={cn(th, "w-28")}>{t("locales")}</th>
                   <th scope="col" className={cn(th, "w-28 text-right")}>{t("started")}</th>
@@ -112,13 +111,9 @@ export default async function FormsPage({ searchParams }: { searchParams: Promis
                         <Link href={`/admin/forms/${r.id}`} className={cn(rowLink, "font-semibold hover:underline")}>
                           {r.name[locale] || r.slug}
                         </Link>
-                        <span className="font-mono text-[0.6875rem] text-muted-foreground">
-                          {r.slug}
-                          {r.currentVersion ? ` · v${r.currentVersion}` : ""}
-                        </span>
+                        <span className="text-[0.75rem] text-muted-foreground">{tr(`forms.kind.${r.kind}`)}</span>
                       </span>
                     </td>
-                    <td className={td}>{tr(`forms.kind.${r.kind}`)}</td>
                     <td className={td}>
                       <span className="flex flex-wrap gap-1">
                         <StatusPill tone={TONE[r.status]}>{tr(`forms.status.${r.status}`)}</StatusPill>

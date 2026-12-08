@@ -22,6 +22,7 @@ import { transitionActor } from "../server/cancel";
 import { recordBookingFact } from "../server/facts";
 import { checkInWindow, isInCheckInWindow, markNoShowRow, revertNoShowUntil } from "../jobs/attendance";
 import { codeFromScan } from "../queries/attendance";
+import { sendBookingMailNow } from "../server/mails";
 
 type AttendanceResult = { bookingId: string; personName: string; sessionTitle: string; status: BookingStatus; attendedAt: Date | null; alreadyCheckedIn: boolean };
 
@@ -197,6 +198,21 @@ export const revertNoShow = action(
     if (ctx.now.getTime() > until.getTime()) throw new OutsideWindowError({ bookingId: booking.id, until });
     const row = await attend(ctx, booking, session);
     return { status: row.status };
+  },
+);
+
+/** Staff send the confirmation or the reminder of a coming visit again, or early. */
+export const sendBookingMail = action(
+  {
+    name: "booking.send_mail",
+    audience: "staff",
+    permission: "bookings.write",
+    input: z.object({ bookingId: z.uuid(), mail: z.enum(["confirmation", "reminder"]) }),
+    audit: { entityType: "booking", entityId: (i) => i.bookingId },
+  },
+  async (ctx, input): Promise<{ queued: true }> => {
+    await sendBookingMailNow(ctx, input);
+    return { queued: true };
   },
 );
 

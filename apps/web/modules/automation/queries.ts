@@ -188,6 +188,9 @@ export type AutomationListRow = {
   currentVersion: number | null;
   /** Derived from the trigger of the published version, else of the draft (`automationCategory`). */
   category: AutomationCategory;
+  /** The trigger of that version, and the type of each of its steps. */
+  trigger: unknown;
+  stepTypes: string[];
 } & AutomationStats;
 
 /** The list screen: automations with group, category and `v_automation_stats`, by group priority, priority and slug. */
@@ -207,6 +210,7 @@ export async function listAutomations(db: DbOrTx, input: { status?: AutomationSt
       groupIsExclusive: automationGroups.isExclusive,
       currentVersion: automationVersions.version,
       trigger: sql<unknown>`coalesce(${automationVersions.definition}, ${automations.draftDefinition})->'trigger'`,
+      stepTypes: sql<string[] | null>`jsonb_path_query_array(coalesce(${automationVersions.definition}, ${automations.draftDefinition}), '$.steps[*].type')`,
       ...statsColumns,
     })
     .from(automations)
@@ -221,7 +225,7 @@ export async function listAutomations(db: DbOrTx, input: { status?: AutomationSt
       ),
     )
     .orderBy(asc(automationGroups.priority), asc(automations.priority), asc(automations.slug));
-  return rows.map(({ trigger, ...r }) => ({ ...r, category: automationCategory(trigger) }));
+  return rows.map((r) => ({ ...r, stepTypes: r.stepTypes ?? [], category: automationCategory(r.trigger) }));
 }
 
 export type AutomationDetail = {

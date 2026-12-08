@@ -3,7 +3,7 @@
  * email-P1 keeps its name and fields and adds `sendBatch`, `getDomain` and `deleteContact`.
  *
  * Calls: `POST /emails`, `POST /emails/batch`, `GET /domains/{id}` (or `GET /domains` to find the
- * id by name), `DELETE /contacts/{email}`. Every call is reported through `onCall` (operation,
+ * id by name), `GET /emails/receiving/{id}`, `DELETE /contacts/{email}`. Every call is reported through `onCall` (operation,
  * status, duration; never bodies). Failures throw `IntegrationError { provider: 'resend',
  * retryable }`: retryable for network errors, timeouts, 429 and 5xx; other 4xx are permanent.
  */
@@ -16,6 +16,7 @@ import {
   RESEND_BATCH_MAX,
   type EmailAttachment,
   type OutgoingEmail,
+  type ReceivedEmail,
   type ResendClient,
   type ResendClientOptions,
   type ResendDomain,
@@ -27,6 +28,7 @@ export type {
   EmailAttachment,
   EmailTag,
   OutgoingEmail,
+  ReceivedEmail,
   ResendClient,
   ResendClientOptions,
   ResendDomain,
@@ -45,6 +47,15 @@ const DomainResponse = z.object({
   records: z
     .array(z.object({ record: z.string().optional(), type: z.string().optional(), name: z.string().optional(), status: z.string().optional() }).passthrough())
     .default([]),
+});
+const ReceivedResponse = z.object({
+  from: z.string(),
+  subject: z.string().nullish(),
+  text: z.string().nullish(),
+  html: z.string().nullish(),
+  message_id: z.string().nullish(),
+  headers: z.record(z.string(), z.unknown()).nullish(),
+  attachments: z.array(z.unknown()).nullish(),
 });
 const DomainList = z.object({ data: z.array(z.object({ id: z.string(), name: z.string() }).passthrough()) });
 
@@ -169,6 +180,15 @@ export function createResendClient(options: ResendClientOptions): ResendClient {
           status: domainStatusOf(parsed.data.status),
           records: parsed.data.records.map((r) => ({ type: r.type ?? r.record ?? "unknown", name: r.name ?? "", status: r.status ?? "unknown" })),
         };
+      });
+    },
+
+    getReceivedEmail(id) {
+      return call("emails.receiving.get", { method: "GET", path: `/emails/receiving/${encodeURIComponent(id)}`, digestPath: "/emails/receiving/:id" }, async (res): Promise<ReceivedEmail> => {
+        const parsed = ReceivedResponse.safeParse(await res.json().catch(() => null));
+        if (!parsed.success) throw invalid("emails.receiving.get", res.status, "unexpected response");
+        const d = parsed.data;
+        return { from: d.from, subject: d.subject ?? "", text: d.text ?? null, html: d.html ?? null, messageId: d.message_id ?? null, headers: d.headers ?? {}, attachments: d.attachments ?? [] };
       });
     },
 

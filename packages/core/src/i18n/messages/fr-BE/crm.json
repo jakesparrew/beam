@@ -493,7 +493,9 @@
         "interaction_occurred_at": "Quand (vide = maintenant)",
         "book_short": "Réserver",
         "sell_pos": "Vendre à la caisse",
-        "new_task": "Nouvelle tâche"
+        "new_task": "Nouvelle tâche",
+        "mail": "Envoyer un e-mail",
+        "sell_short": "Vendre"
       },
       "sensitive": {
         "hidden": "Les données sensibles sont masquées.",
@@ -519,7 +521,9 @@
         "packages": "Forfaits et abonnement",
         "payments": "Paiements et factures",
         "timeline": "Historique",
-        "details": "Données et consentements"
+        "details": "Données et consentements",
+        "back": "Profil de {name}",
+        "insights": "Aperçu"
       },
       "cols": {
         "date": "Date",
@@ -1416,14 +1420,12 @@
     },
     "inbox": {
       "title": "Boîte de réception",
-      "empty": "Boîte de réception vide.",
+      "empty": "Tout est traité.",
       "empty_filtered": "Aucune conversation ne correspond à ces filtres.",
       "filter_status": "Statut",
       "filter_assignee": "Attribué à",
       "filter_channel": "Canal",
       "filter_escalated": "Escaladées uniquement",
-      "filter": "Filtrer",
-      "all_statuses": "Tous les statuts",
       "all_channels": "Tous les canaux",
       "anyone": "Tout le monde",
       "me": "Attribuées à moi",
@@ -1435,28 +1437,18 @@
       "back": "Retour à la boîte de réception",
       "list_label": "Conversations",
       "thread": {
-        "from": "De",
-        "channel": "Canal",
-        "status": "Statut",
         "assignee": "Attribué à",
-        "assign": "Attribuer",
-        "received": "Reçu",
-        "first_response": "Première réponse",
-        "escalated_at": "Escaladée",
-        "resolve": "Résoudre",
+        "resolve": "Terminer",
         "reopen": "Rouvrir",
         "sensitive": "Sensible",
-        "mark_sensitive": "Marquer comme sensible",
-        "unmark_sensitive": "Marquer comme non sensible",
         "sensitive_hint": "Les conversations sensibles ne sont jamais envoyées aux outils d’IA.",
-        "sent_by": "Envoyé par {name}",
         "attachments": "{count} pièces jointes (non conservées)",
         "not_delivered": "Non distribué : {reason}",
         "delivering": "Envoi en cours…",
-        "email_status": "E-mail : {status}",
-        "saved": "Enregistré.",
         "error": "La modification n’a pas pu être enregistrée. Réessayez.",
-        "conflict": "Cette modification n’est pas possible dans le statut actuel."
+        "conflict": "Cette modification n’est pas possible dans le statut actuel.",
+        "no_text": "(sans texte)",
+        "messages": "Messages"
       },
       "reply": {
         "reply": "Répondre",
@@ -1467,7 +1459,6 @@
         "add_note": "Ajouter la note",
         "sending": "Envoi en cours…",
         "template": "Modèle",
-        "no_template": "Aucun modèle",
         "window_closed": "La fenêtre de réponse de 24 heures de Meta est fermée. Vous ne pouvez plus répondre sur ce canal.",
         "window_closes": "Répondez avant {time} : Meta ferme la conversation 24 heures après le dernier message du client.",
         "meta_disabled": "Les réponses via Instagram et Messenger sont désactivées.",
@@ -1477,24 +1468,22 @@
         "note_saved": "Note enregistrée."
       },
       "person": {
-        "title": "Personne",
         "status": "Statut",
         "credits": "Crédits",
         "no_credits": "Aucun crédit",
-        "membership": "Abonnement",
         "next_booking": "Prochaine réservation",
         "no_booking": "Aucune réservation à venir",
         "open": "Ouvrir le profil",
-        "unlinked": "Cette conversation n’est liée à aucune personne.",
-        "search": "Chercher une personne",
+        "unlinked": "Cet expéditeur n'est pas encore lié à un client.",
         "search_placeholder": "Nom, e-mail ou numéro de client",
-        "search_button": "Chercher",
-        "link": "Lier",
         "no_results": "Aucune personne trouvée.",
         "create": "Créer la personne à partir de l’expéditeur",
-        "create_locale": "Langue",
         "linked": "Personne liée.",
-        "error": "La personne n’a pas pu être liée."
+        "error": "La personne n’a pas pu être liée.",
+        "book": "Réserver",
+        "link_or_create": "Lier ou ajouter",
+        "link_title": "Qui est cet expéditeur ?",
+        "or": "Pas encore client ?"
       },
       "delivery": {
         "window_closed": "la fenêtre de 24 heures était fermée",
@@ -1503,24 +1492,17 @@
         "other": "Meta a refusé le message"
       },
       "ai": {
-        "title": "Brouillon IA",
-        "hint": "Claude rédige une réponse à partir du profil, de la conversation et des règles de BEAM. Rien n'est envoyé tant que vous ne l'avez pas modifiée et envoyée.",
         "request": "Faire rédiger une réponse par l'IA",
         "regenerate": "Rédiger à nouveau",
         "pending": "Rédaction de la réponse…",
         "ready": "Vérifiez et modifiez le brouillon avant de l'envoyer.",
-        "use": "Envoyer cette réponse",
         "discard": "Rejeter",
-        "sending": "Envoi…",
         "failed": "Le brouillon n'a pas pu être rédigé (le budget IA est peut-être épuisé). Rédigez la réponse vous-même ou réessayez plus tard.",
         "blocked": "Cette conversation semble sensible : rien n'a été envoyé à l'IA. Rédigez la réponse vous-même.",
         "thread_sensitive": "Cette conversation est marquée comme sensible : les brouillons IA sont désactivés.",
-        "used": "Le brouillon IA a servi pour une réponse.",
-        "discarded": "Le brouillon a été rejeté.",
         "error": "Cela n'a pas fonctionné. Réessayez.",
         "pending_conflict": "Un brouillon est déjà en cours de rédaction.",
-        "no_permission": "Vous ne pouvez pas demander de brouillons IA.",
-        "sent": "Réponse envoyée."
+        "no_permission": "Vous ne pouvez pas demander de brouillons IA."
       },
       "knowledge": {
         "title": "Base de connaissances",
@@ -1546,6 +1528,55 @@
         "error_missing": "Remplissez le titre et le texte dans chaque langue.",
         "error_too_long": "Un titre ou un texte est trop long.",
         "error_forbidden": "Vous ne pouvez pas modifier la base de connaissances."
+      },
+      "view_open": "À traiter",
+      "view_pending": "En attente du client",
+      "view_resolved": "Traités",
+      "view_all": "Tous",
+      "new_mail": "Nouvel e-mail",
+      "none_open": "Tout est traité",
+      "none_open_hint": "Les nouveaux e-mails apparaissent ici automatiquement.",
+      "search_placeholder": "Rechercher dans les messages",
+      "connect": {
+        "button": "Connecter une boîte mail",
+        "title": "Connectez votre boîte mail",
+        "close": "Fermer",
+        "intro": "Transférez une seule fois vos e-mails vers BEAM. Ensuite, chaque nouvel e-mail arrive aussi ici et vous répondez d'ici. Votre propre boîte continue de fonctionner.",
+        "step_address": "Votre adresse BEAM",
+        "address_hint": "Vous la trouvez dans Resend : Emails, onglet Receiving, les trois points, Receiving address. Toute adresse de ce domaine fonctionne, par exemple inbox@…",
+        "address_missing": "Un administrateur doit encore configurer cette adresse.",
+        "save": "Enregistrer",
+        "saved": "Adresse enregistrée",
+        "error": "L'enregistrement a échoué. Vérifiez l'adresse.",
+        "copy": "Copier",
+        "copied": "Copié",
+        "change": "Modifier",
+        "step_forward": "Transférez votre boîte mail",
+        "step_test": "Testez",
+        "test": "Depuis une autre adresse, envoyez un e-mail à votre adresse habituelle. Il apparaît ici en moins d'une minute.",
+        "last_received": "Dernier e-mail reçu : {time}",
+        "never_received": "Aucun e-mail reçu pour le moment.",
+        "not_ready": "La réception n'est pas encore activée pour ce site.",
+        "not_ready_steps": "Une seule fois : créez dans Resend un webhook vers {url} avec l'événement email.received, et placez le signing secret dans Vercel sous RESEND_WEBHOOK_SECRET.",
+        "answers": "Les clients qui répondent à un e-mail de BEAM écrivent à {address}. Connectez donc en tout cas cette boîte.",
+        "gmail": {
+          "name": "Gmail",
+          "step_1": "Ouvrez Gmail sur un ordinateur : roue dentée, Voir tous les paramètres, Transfert et POP/IMAP.",
+          "step_2": "Choisissez Ajouter une adresse de transfert et collez l'adresse BEAM.",
+          "step_3": "Google envoie un code à cette adresse. L'e-mail avec le code apparaît ici dans la boîte ; saisissez le code dans Gmail.",
+          "step_4": "Choisissez de transférer une copie des messages reçus, laissez Gmail garder la copie et enregistrez."
+        },
+        "outlook": {
+          "name": "Outlook",
+          "step_1": "Ouvrez Outlook sur le web : roue dentée, Courrier, Transfert.",
+          "step_2": "Activez le transfert, collez l'adresse BEAM et cochez la conservation d'une copie.",
+          "step_3": "Bloqué ? L'administrateur de Microsoft 365 doit autoriser le transfert externe pour cette boîte."
+        },
+        "other": {
+          "name": "Autre",
+          "step_1": "Cherchez chez votre fournisseur le réglage de transfert (forwarding) et saisissez l'adresse BEAM.",
+          "step_2": "Choisissez un transfert qui conserve l'expéditeur et gardez une copie dans votre propre boîte."
+        }
       }
     },
     "mail": {

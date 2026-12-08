@@ -6,8 +6,9 @@
  * - The event is stored once in `email_events` (`resend_event_id` = the `svix-id`, unique: a
  *   second delivery is a no-op); unknown types and unknown `resend_id`s change nothing (the raw
  *   payload stays in `webhook_events`).
- * - R3 (email-P9): `email.received` (Resend Inbound on `in.beam.be`) is not an outbound event. The
- *   payload is mapped to crm's input (`messageId` from the Message-ID header, `inReplyTo`, `from`,
+ * - R3 (email-P9): `email.received` (Resend Inbound) is not an outbound event. Resend's webhook has
+ *   no body and no headers, so the mail is fetched first (`getReceivedEmail`). It is mapped to
+ *   crm's input (`messageId` from the Message-ID header, `inReplyTo`, `from`,
  *   `fromName`, `subject`, `text`, `attachmentCount`, `receivedAt`) and passed to
  *   `crm.ingestInboundEmail` in this transaction (never the raw payload, cross-module D10);
  *   nothing is stored in `email_*` tables. crm is idempotent on `messageId`; the platform stores
@@ -25,6 +26,7 @@ import { emailEvents, emailMessages, webhookEvents } from "@beam/db/schema";
 import { bounceTypeOf, mapResendEventType, messageEventPatch, type EmailEventType } from "@beam/core/email";
 import { and, eq, gte, isNotNull, ne, sql } from "@/lib/ctx";
 import { logger } from "@/lib/logger";
+import { getSetting } from "@/lib/settings";
 import { rowsOf } from "@/lib/sensitive";
 import type { JobCtx } from "@/lib/job-runner";
 import { addSuppression, ingestInboundEmail } from "@/modules/crm/api";
@@ -56,7 +58,7 @@ type ResendPayload = {
 };
 
 export type ProcessOutcome =
-  | { outcome: "ignored"; reason: "unknown_type" | "no_message_id" | "unknown_message" | "duplicate" }
+  | { outcome: "ignored"; reason: "unknown_type" | "no_message_id" | "unknown_message" | "duplicate" | "own_mail" }
   | { outcome: "processed"; messageId: string; type: EmailEventType }
   | { outcome: "inbound"; threadId: string };
 
@@ -135,7 +137,8 @@ export function inboundEmailInput(p: ResendPayload): InboundEmailInput | null {
   const messageId = messageIdOf(headerOf(d.headers, "message-id") ?? str(d.message_id));
   if (!messageId) return null;
   const inReplyTo = messageIdOf(headerOf(d.headers, "in-reply-to") ?? str(d.in_reply_to));
-  const from = parseAddress(str(d.from) ?? headerOf(d.headers, "from"));
+  // `data.from` is the bare address; the header has the name too.
+  const from = parseAddress(headerOf(d.headers, "from") ?? str(d.from));
   const text = str(d.text) ?? (str(d.html) ? htmlToPlainText(d.html as string) : "");
   return {
     messageId,
@@ -147,6 +150,14 @@ export function inboundEmailInput(p: ResendPayload): InboundEmailInput | null {
     attachmentCount: Array.isArray(d.attachments) ? d.attachments.length : 0,
     receivedAt: occurredAt(p),
   };
+}
+
+/** The payload with the body and headers Resend leaves out of its webhook. A failed fetch fails the job, which retries. */
+async function withContent(ctx: JobCtx, p: ResendPayload): Promise<ResendPayload> {
+  const id = str(p.data?.email_id);
+  if (!id || str(p.data?.text) || str(p.data?.html)) return p;
+  const mail = await ctx.integrations.resend.getReceivedEmail(id);
+  return { ...p, data: { ...p.data, from: mail.from || p.data?.from, subject: mail.subject || p.data?.subject, text: mail.text, html: mail.html, message_id: mail.messageId ?? p.data?.message_id, headers: mail.headers, attachments: mail.attachments } };
 }
 
 function occurredAt(p: ResendPayload): Date {
@@ -176,11 +187,14 @@ export async function processResendEvent(ctx: JobCtx, event: { id: string; paylo
   const type = mapResendEventType(str(p.type) ?? "");
   if (type === null) return { outcome: "ignored", reason: "unknown_type" };
   if (type === "received") {
-    const input = inboundEmailInput(p);
+    const input = inboundEmailInput(await withContent(ctx, p));
     if (!input) {
       logger.info({ webhookEventId: event.id }, "email: inbound mail without a Message-ID (no_message_id)");
       return { outcome: "ignored", reason: "no_message_id" };
     }
+    // A forwarded mailbox that also receives BEAM's own mails must not fill the inbox with them.
+    const { senders } = await getSetting(ctx.tx, "email_config");
+    if ([senders.transactional, senders.marketing].some((s) => parseAddress(s).address === input.from)) return { outcome: "ignored", reason: "own_mail" };
     const { threadId } = await ingestInboundEmail(ctx.tx, ctx, input);
     return { outcome: "inbound", threadId };
   }

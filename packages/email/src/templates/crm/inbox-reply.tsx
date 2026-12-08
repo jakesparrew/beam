@@ -1,7 +1,7 @@
 /**
  * `crm.inbox_reply` (crm rule 3.50, section 6): a staff reply to an email or web-form thread of
  * the unified inbox. The body is the staff member's plain text, one paragraph per blank-line
- * block. Copy: `crm.email.inbox_reply.<slot>`. The send passes Reply-To `hello@beam.be` and the
+ * block. Copy: `crm.email.inbox_reply.<slot>`. The send passes the Reply-To of `email_config` and the
  * thread's `In-Reply-To` and `References`, so the reply threads in the customer's mail client.
  */
 import { z } from "zod";

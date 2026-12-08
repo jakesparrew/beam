@@ -105,3 +105,5 @@ export { addCompanyContact, getCompany, listPartnerCompanies, listPersonCompanie
 
 // R3 inbox entry points
 export { createInboxThreadFromForm, ingestInboundEmail } from "./inbox/api";
+// the deep analysis of the assistant: what was said with one client, screened and masked
+export { listClientMessages, type ClientMessage } from "./inbox/client-log";

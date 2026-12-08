@@ -232,7 +232,7 @@ export function ContactList({
 
   return (
     <Surface flush aria-label={labels.title} data-testid="contact-list">
-      <header className="flex min-h-12 items-center justify-between gap-3 border-b border-border px-5 py-2">
+      <header className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-5 py-2">
         <h2 className="text-[0.875rem] font-semibold">{labels.title}</h2>
         {canEdit && open !== "add" ? (
           <Button type="button" size="sm" onClick={() => setOpen("add")}>

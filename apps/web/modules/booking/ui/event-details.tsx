@@ -10,7 +10,7 @@ import { useState, type FormEvent } from "react";
 import { Alert, AlertDescription, Button, FormField, Input, LocalizedInput, type LocalizedInputLabels, type LocalizedValue } from "@beam/ui";
 import { updateSession } from "../actions/sessions";
 import { addSessionMaterial, removeSessionImage, removeSessionMaterial, setMaterialsReleased, uploadSessionImage } from "../actions/event-media";
-import { eurosToCents } from "./template-form";
+import { eurosToCents } from "./session-form";
 
 type Locale = "nl-BE" | "fr-BE" | "en";
 const LOCALES: readonly Locale[] = ["nl-BE", "fr-BE", "en"];

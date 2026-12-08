@@ -3365,7 +3365,7 @@ Top-level snake_case keys (check `^[a-z_]+$`), every field inside snake_case (Co
 | `retention_defaults` | ops | V1 | owner's screen | thresholds of the eight retention lists, `webinar_lead_window_days` |
 | `ads` | ops | R3 | generic editor | `meta_account_ids: string[]`, `google_customer_ids: string[]` |
 | `site` | site | V1 | owner's screen | `canonical_origin` `https://www.beam.be`, `analytics_enabled` false, `ga_measurement_id`, `default_og_image_media_id`, `social_links`, `brand_voice`, R3 `google_ads_conversion_id`, `meta_pixel_id` |
-| `inbox` | crm | R3 | generic editor | `escalation_hours` 24, `stale_pending_days` 14, `default_assignee_role` `customer_service`, `meta_enabled` false (DM-10) |
+| `inbox` | crm | R3 | generic editor | `escalation_hours` 24, `stale_pending_days` 14, `default_assignee_role` `customer_service`, `meta_enabled` false, `address` empty (where the mailbox forwards to, set on `/admin/inbox`; DM-10) |
 
 ### 5.5 Feature flag catalogue (`feature_flags.key`)
 
@@ -4253,7 +4253,7 @@ These decisions are binding like D1 to D69. The owning specs and `01-architectur
 - **DM-7 `v_person_status` follows D28 exactly.** Credits' `ever_member` CTE no longer makes a person a customer; it feeds only `member_since_at`. An imported former member is a customer only through a paid order or an `import` grant of kind `day` or `night` (ops imports the history that way). crm rule 3.8 already matches.
 - **DM-8 No generic retention sweep.** Every policy whose action is not `keep` has a `sweep[key]` function in its owner's `privacy.ts` (site's three keys and platform's `platform.webhook_events`, `platform.integration_calls` included); `GENERIC_SWEEP_TABLES` does not exist; ops runs each handler under `SET LOCAL beam.allow_rewrite = 'on'`; the ownership test fails on a key without a handler.
 - **DM-9 WebinarGeek history.** D44's "source `webinargeek`" means `imports.kind = 'history'`, `imports.source = 'webinar_tool'` with the `webinargeek` preset; crm's `external_ids` key is `webinargeek`. No new enum value.
-- **DM-10 crm `inbox` setting (R3).** Declared in `apps/web/modules/crm/config.ts`: `{ escalation_hours: 24, stale_pending_days: 14, default_assignee_role: 'customer_service', meta_enabled: false }`; read by `crm.escalate_threads` and `crm.close_stale_threads`.
+- **DM-10 crm `inbox` setting (R3).** Declared in `apps/web/modules/crm/config.ts`: `{ escalation_hours: 24, stale_pending_days: 14, default_assignee_role: 'customer_service', meta_enabled: false, address: '' }`; read by `crm.escalate_threads` and `crm.close_stale_threads`.
 - **DM-11 `persons.external_ids` keys.** D13's seven import sources (`simplybook`, `lightspeed`, `mailchimp`, `sheet`, `webinargeek`, `typeform`, `scoreapp`), written through `updatePersonFields`, plus R3 `meta_psid`, written only by crm's inbox code. No `billit` key: the Billit party lives in finance's `billit_parties`.
 - **DM-12 `crm.createTask` due date.** `dueAt?: Date` stays optional (crm's published signature; a task without a date shows under "No date"). D14 is read as "source required"; callers with a deadline pass it (credits passes `ctx.now + 24 h` for merge and late-payment reviews; ops always passes one).
 - **DM-13 Voucher redemption field.** Commerce's `api.ts` re-exports its server action `redeemVoucher`, so credits' portal packages page can submit it without importing commerce internals.

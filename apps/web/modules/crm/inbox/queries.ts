@@ -18,6 +18,8 @@ export type ThreadFilter = {
   escalatedOnly?: boolean;
   /** Hide Instagram and Messenger threads (flag `ff_crm_inbox_meta` off). */
   hideMeta?: boolean;
+  /** Words in the sender, the subject or a message. */
+  q?: string;
   limit?: number;
 };
 
@@ -45,6 +47,13 @@ export async function listThreads(db: DbOrTx, filter: ThreadFilter = {}): Promis
   if (status !== "all") where.push(eq(inboxThreads.status, status));
   if (filter.channel && filter.channel !== "all") where.push(eq(inboxThreads.channel, filter.channel));
   if (filter.hideMeta) where.push(sql`${inboxThreads.channel} not in ('instagram', 'messenger')`);
+  const q = filter.q?.trim();
+  if (q) {
+    const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+    where.push(sql`(${inboxThreads.subject} ilike ${like} or ${inboxThreads.fromAddress} ilike ${like} or ${inboxThreads.fromName} ilike ${like}
+      or concat_ws(' ', ${persons.firstName}, ${persons.lastName}) ilike ${like}
+      or exists (select 1 from inbox_messages s where s.thread_id = inbox_threads.id and s.body ilike ${like}))`);
+  }
   if (filter.escalatedOnly) where.push(isNotNull(inboxThreads.escalatedAt));
   if (filter.assignee === "unassigned") where.push(isNull(inboxThreads.assigneeUserId));
   else if (filter.assignee === "me" && filter.userId) where.push(eq(inboxThreads.assigneeUserId, filter.userId));
@@ -81,6 +90,27 @@ export async function listThreads(db: DbOrTx, filter: ThreadFilter = {}): Promis
       escalated: !!t.escalatedAt,
     };
   });
+}
+
+/** Conversations per status, for the views of the inbox. */
+export async function countThreads(db: DbOrTx, opts: { hideMeta?: boolean } = {}): Promise<Record<InboxThreadStatus, number>> {
+  const rows = await db
+    .select({ status: inboxThreads.status, n: sql<number>`count(*)::int` })
+    .from(inboxThreads)
+    .where(opts.hideMeta ? sql`${inboxThreads.channel} not in ('instagram', 'messenger')` : undefined)
+    .groupBy(inboxThreads.status);
+  return { open: 0, pending: 0, resolved: 0, ...Object.fromEntries(rows.map((r) => [r.status, Number(r.n)])) };
+}
+
+/** When the last mail came in (null before the first one): the proof that a mailbox is connected. */
+export async function lastMailReceivedAt(db: DbOrTx): Promise<Date | null> {
+  const [row] = await db
+    .select({ at: inboxThreads.lastInboundAt })
+    .from(inboxThreads)
+    .where(and(eq(inboxThreads.channel, "email"), isNotNull(inboxThreads.lastInboundAt)))
+    .orderBy(desc(inboxThreads.lastInboundAt))
+    .limit(1);
+  return row?.at ?? null;
 }
 
 /** The nav badge: open threads nobody is assigned to. */

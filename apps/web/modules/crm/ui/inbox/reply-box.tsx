@@ -1,127 +1,136 @@
 "use client";
 /**
- * The reply box of a thread (crm spec 5.1, rule 3.50): a reply or an internal note, with the
- * reply templates (their body in the thread's language is inserted for editing). When replying
- * is not possible (a closed Meta window, Meta switched off, no address) the reply mode is
- * disabled and the reason is shown; notes stay possible.
+ * The reply field of a conversation (crm spec 5.1, rule 3.50): a reply or an internal note, with
+ * the standard answers and an AI draft that lands in the field to be edited. When replying is not
+ * possible (a closed Meta window, Meta switched off, no address) the reason is shown and only a
+ * note can be added.
  */
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type FormEvent } from "react";
-import { Alert, AlertDescription, Button, Textarea } from "@beam/ui";
+import { useCallback, useState, type FormEvent } from "react";
+import { Button, Textarea, cn, toast } from "@beam/ui";
 import { addThreadNote, replyToThread } from "../../inbox/actions";
+import { useAiDraft } from "./use-ai-draft";
 
 export type ReplyTemplateOption = { key: string; name: string; body: string };
+export type ReplyBoxLabels = Record<"reply" | "note" | "placeholderReply" | "placeholderNote" | "send" | "addNote" | "sending" | "template" | "error" | "sent" | "noteSaved", string>;
 
-export type ReplyBoxLabels = {
-  reply: string;
-  note: string;
-  placeholderReply: string;
-  placeholderNote: string;
-  send: string;
-  addNote: string;
-  sending: string;
-  template: string;
-  noTemplate: string;
-  error: string;
-  sent: string;
-  noteSaved: string;
-};
-
-const selectClass =
-  "h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
-export function ReplyBox({
-  threadId,
-  templates,
-  blockedReason,
-  hint,
-  labels,
-}: {
-  threadId: string;
-  templates: ReplyTemplateOption[];
-  /** Why a reply cannot be sent now (translated), or null. */
-  blockedReason: string | null;
-  /** A note under the box, such as when the Meta window closes. */
-  hint: string | null;
-  labels: ReplyBoxLabels;
-}) {
+export function ReplyBox({ threadId, templates, blockedReason, hint, labels }: { threadId: string; templates: ReplyTemplateOption[]; blockedReason: string | null; hint: string | null; labels: ReplyBoxLabels }) {
   const router = useRouter();
   const [mode, setMode] = useState<"reply" | "note">(blockedReason ? "note" : "reply");
   const [body, setBody] = useState("");
   const [templateKey, setTemplateKey] = useState("");
-  const [status, setStatus] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [draftOf, setDraftOf] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const reply = mode === "reply";
 
-  function onTemplate(key: string) {
-    setTemplateKey(key);
-    const t = templates.find((x) => x.key === key);
-    if (t) setBody((current) => (current.trim() ? `${current.trimEnd()}\n\n${t.body}` : t.body));
-  }
+  const onDraft = useCallback((text: string, messageId: string) => {
+    setBody((current) => (current.trim() ? current : text));
+    setDraftOf(messageId);
+    setMode("reply");
+  }, []);
+  const ai = useAiDraft(threadId, onDraft);
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = body.trim();
-    if (!text) return;
-    setStatus(null);
-    startTransition(async () => {
-      const result =
-        mode === "reply" ? await replyToThread({ threadId, body: text, ...(templateKey ? { templateKey } : {}) }) : await addThreadNote({ threadId, body: text });
-      if (!result.ok) {
-        setStatus({ kind: "error", text: result.error.code === "conflict" && blockedReason ? blockedReason : labels.error });
-        return;
-      }
-      setBody("");
-      setTemplateKey("");
-      setStatus({ kind: "ok", text: mode === "reply" ? labels.sent : labels.noteSaved });
-      router.refresh();
-    });
+    if (!text || busy) return;
+    setBusy(true);
+    setError(false);
+    const r = await (reply ? replyToThread({ threadId, body: text, ...(templateKey ? { templateKey } : {}), ...(draftOf ? { usedAiDraftMessageId: draftOf } : {}) }) : addThreadNote({ threadId, body: text })).catch(() => null);
+    setBusy(false);
+    if (!r?.ok) return setError(true);
+    setBody("");
+    setTemplateKey("");
+    setDraftOf(null);
+    toast.success(reply ? labels.sent : labels.noteSaved);
+    router.refresh();
   }
 
-  const replyDisabled = !!blockedReason;
+  const tab = (m: "reply" | "note", label: string, disabled = false) => (
+    <button
+      type="button"
+      aria-pressed={mode === m}
+      disabled={disabled}
+      onClick={() => setMode(m)}
+      className={cn("h-7 rounded-md px-2.5 text-[0.75rem] font-semibold transition-colors disabled:opacity-40", mode === m ? "bg-card text-foreground shadow-[var(--bo-shadow)]" : "text-muted-foreground hover:text-foreground")}
+    >
+      {label}
+    </button>
+  );
+
   return (
-    <form onSubmit={onSubmit} className="grid gap-3 rounded-md border p-4" aria-busy={pending}>
-      <div role="tablist" className="flex gap-2">
-        <Button type="button" role="tab" aria-selected={mode === "reply"} variant={mode === "reply" ? "default" : "outline"} disabled={replyDisabled} onClick={() => setMode("reply")}>
-          {labels.reply}
-        </Button>
-        <Button type="button" role="tab" aria-selected={mode === "note"} variant={mode === "note" ? "default" : "outline"} onClick={() => setMode("note")}>
-          {labels.note}
-        </Button>
-      </div>
-      {blockedReason ? (
-        <Alert>
-          <AlertDescription>{blockedReason}</AlertDescription>
-        </Alert>
-      ) : null}
-      {mode === "reply" && templates.length > 0 ? (
-        <label className="flex items-center gap-2 text-sm">
-          <span>{labels.template}</span>
-          <select className={selectClass} value={templateKey} onChange={(e) => onTemplate(e.target.value)}>
-            <option value="">{labels.noTemplate}</option>
+    <form onSubmit={onSubmit} aria-busy={busy} className="grid gap-2.5 border-t border-border px-4 py-3 sm:px-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex rounded-lg bg-muted p-0.5">
+          {tab("reply", labels.reply, !!blockedReason)}
+          {tab("note", labels.note)}
+        </div>
+        {reply && templates.length ? (
+          <select
+            aria-label={labels.template}
+            value={templateKey}
+            onChange={(e) => {
+              const t = templates.find((x) => x.key === e.target.value);
+              setTemplateKey(e.target.value);
+              if (t) setBody((current) => (current.trim() ? `${current.trimEnd()}\n\n${t.body}` : t.body));
+            }}
+            className="h-8 max-w-44 rounded-lg border border-input bg-card px-2 text-[0.75rem] font-medium text-muted-foreground"
+          >
+            <option value="">{labels.template}</option>
             {templates.map((t) => (
               <option key={t.key} value={t.key}>
                 {t.name}
               </option>
             ))}
           </select>
-        </label>
-      ) : null}
+        ) : null}
+        {reply && (ai.request || ai.pending) ? (
+          <button
+            type="button"
+            disabled={ai.pending}
+            onClick={() => void ai.request?.()}
+            className={cn("ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--bo-gold)]/40 bg-[var(--status-gold-soft)] px-2.5 text-[0.75rem] font-semibold text-[var(--status-gold)] hover:border-[var(--bo-gold)]", ai.pending && "shimmer")}
+          >
+            <span aria-hidden="true">✦</span>
+            <span role="status">{ai.label}</span>
+          </button>
+        ) : null}
+      </div>
+      {blockedReason ? <p className="text-[0.75rem] text-muted-foreground">{blockedReason}</p> : null}
       <Textarea
-        name="body"
         value={body}
         onChange={(e) => setBody(e.target.value)}
-        rows={6}
         maxLength={20_000}
-        placeholder={mode === "reply" ? labels.placeholderReply : labels.placeholderNote}
-        aria-label={mode === "reply" ? labels.reply : labels.note}
+        placeholder={reply ? labels.placeholderReply : labels.placeholderNote}
+        aria-label={reply ? labels.reply : labels.note}
+        className={cn("max-h-64 min-h-24 [scrollbar-width:none]", !reply && "border-dashed border-[var(--bo-gold)]/60 bg-[var(--status-gold-soft)]")}
       />
-      {hint && mode === "reply" ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       <div className="flex items-center justify-between gap-3">
-        <span role="status" className={status?.kind === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
-          {status?.text ?? ""}
-        </span>
-        <Button type="submit" disabled={pending || !body.trim() || (mode === "reply" && replyDisabled)}>
-          {pending ? labels.sending : mode === "reply" ? labels.send : labels.addNote}
+        <p className={cn("min-w-0 flex-1 text-[0.75rem]", error ? "font-medium text-[var(--status-bad)]" : "text-muted-foreground")} role={error ? "alert" : undefined}>
+          {error ? (
+            labels.error
+          ) : reply && draftOf ? (
+            <>
+              {ai.readyHint}{" "}
+              <button
+                type="button"
+                className="font-semibold underline underline-offset-2 hover:text-foreground"
+                onClick={() => {
+                  setBody("");
+                  setDraftOf(null);
+                  void ai.discard();
+                }}
+              >
+                {ai.discardLabel}
+              </button>
+            </>
+          ) : reply ? (
+            (ai.notice ?? hint)
+          ) : null}
+        </p>
+        <Button type="submit" size="sm" disabled={busy || !body.trim() || (reply && !!blockedReason)}>
+          {busy ? labels.sending : reply ? labels.send : labels.addNote}
         </Button>
       </div>
     </form>

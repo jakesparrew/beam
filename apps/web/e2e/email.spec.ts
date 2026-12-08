@@ -65,6 +65,7 @@ test("marketing builds a newsletter with a dynamic block, previews it as lead an
   await signInStaff(page, "marketing", { returnTo: "/admin/templates?kind=marketing" });
   await page.goto("/admin/templates?kind=marketing");
 
+  await page.locator("details:has(#new-template-name) > summary").click();
   await page.locator("#new-template-name").fill(NAME);
   await page.locator("#new-template-purpose").selectOption("newsletter");
   await page.locator("#new-template-name").press("Enter");
@@ -142,6 +143,7 @@ test("a newsletter from a starting point fills every language; a block saved as 
   const section = `E2E section ${RUN}`;
   await signInStaff(page, "marketing", { returnTo: "/admin/templates?kind=marketing" });
   await page.goto("/admin/templates?kind=marketing");
+  await page.locator("details:has(#new-template-name) > summary").click();
   await page.locator("#new-template-name").fill(`${NAME} starter`);
   await page.locator("#new-template-name").press("Enter");
   await page.waitForURL(/\/admin\/templates\/[0-9a-f-]{36}$/);

@@ -46,7 +46,7 @@ async function archive(form: FormData) {
 /**
  * `/admin/templates` (`email.write`), email spec section 5, in the back-office kit (owner review,
  * November 2026): a search, tabs Marketing and Transactional (status and module behind "Filters"), with
- * name, slug, status, current version, locale badges and last published; new marketing template,
+ * name, status, locale badges and last published; new marketing template,
  * duplicate and archive (`email.send`); filter by owning module on the transactional tab.
  */
 export default async function TemplatesPage({ searchParams }: { searchParams: Promise<Search> }) {
@@ -84,25 +84,25 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
         description={t("subtitle")}
         actions={
           kind === "marketing" ? (
-            <form action={create} className="flex flex-wrap items-center gap-2" aria-label={t("new")}>
-              <label className="sr-only" htmlFor="new-template-name">
-                {t("new_name")}
-              </label>
-              <input id="new-template-name" name="name" required maxLength={160} placeholder={t("new_name_placeholder")} className="h-9 w-56 rounded-lg border border-input bg-card px-3 text-[0.8125rem]" />
-              <label className="sr-only" htmlFor="new-template-purpose">
-                {t("new_purpose")}
-              </label>
-              <select id="new-template-purpose" name="purpose" defaultValue="newsletter" className="h-9 rounded-lg border border-input bg-card px-2.5 text-[0.8125rem]">
-                {MARKETING_PURPOSES.map((p) => (
-                  <option key={p} value={p}>
-                    {tr(`email.templates.purpose_${p}`)}
-                  </option>
-                ))}
-              </select>
-              <button type="submit" className="inline-flex h-9 items-center rounded-lg bg-primary px-3.5 text-[0.8125rem] font-semibold text-primary-foreground hover:opacity-90">
-                + {t("new")}
-              </button>
-            </form>
+            <Disclosure label={`+ ${t("new")}`} align="right">
+              <form action={create} className="grid gap-3">
+                <Field label={t("new_name")}>
+                  <input id="new-template-name" name="name" required maxLength={160} placeholder={t("new_name_placeholder")} className={fieldClass} />
+                </Field>
+                <Field label={t("new_purpose")}>
+                  <select id="new-template-purpose" name="purpose" defaultValue="newsletter" className={fieldClass}>
+                    {MARKETING_PURPOSES.map((p) => (
+                      <option key={p} value={p}>
+                        {tr(`email.templates.purpose_${p}`)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <button type="submit" className="inline-flex h-9 items-center justify-center rounded-lg bg-primary px-3.5 text-[0.8125rem] font-semibold text-primary-foreground hover:opacity-90">
+                  {t("new")}
+                </button>
+              </form>
+            </Disclosure>
           ) : null
         }
       />
@@ -143,13 +143,12 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
       ) : (
         <Surface flush>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[52rem] text-[0.8125rem]">
+            <table className="w-full min-w-[44rem] text-[0.8125rem]">
               <caption className="sr-only">{t("title")}</caption>
               <thead className="bg-[#faf9f6]">
                 <tr className="border-b border-border">
                   <th scope="col" className={th}>{t("col_name")}</th>
                   <th scope="col" className={cn(th, "w-56")}>{t("col_status")}</th>
-                  <th scope="col" className={cn(th, "w-28 text-right")}>{t("col_version")}</th>
                   <th scope="col" className={cn(th, "w-32")}>{t("col_locales")}</th>
                   <th scope="col" className={cn(th, "w-44")}>{t("col_published")}</th>
                   <th scope="col" className={cn(th, "w-40")}>
@@ -161,12 +160,9 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
                 {list.items.map((r) => (
                   <tr key={r.id} className={rowClass}>
                     <td className={td}>
-                      <span className="grid leading-tight">
-                        <Link className={cn(rowLink, "font-semibold hover:underline")} href={`/admin/templates/${r.id}`}>
-                          {r.name}
-                        </Link>
-                        <span className="font-mono text-[0.6875rem] text-muted-foreground">{r.slug}</span>
-                      </span>
+                      <Link className={cn(rowLink, "font-semibold hover:underline")} href={`/admin/templates/${r.id}`}>
+                        {r.name}
+                      </Link>
                     </td>
                     <td className={td}>
                       <span className="flex flex-wrap gap-1">
@@ -174,7 +170,6 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
                         {r.hasDraft ? <StatusPill tone="gold">{t("draft_pending")}</StatusPill> : null}
                       </span>
                     </td>
-                    <td className={cn(td, "text-right tabular-nums")}>{r.currentVersion ? `v${r.currentVersion}` : "–"}</td>
                     <td className={cn(td, "text-muted-foreground")}>{r.locales.map((l) => l.slice(0, 2).toUpperCase()).join(" · ")}</td>
                     <td className={cn(td, "whitespace-nowrap text-muted-foreground")}>{r.lastPublishedAt ? dateFmt.format(r.lastPublishedAt) : "–"}</td>
                     <td className={cn(td, "text-right")}>

@@ -8,10 +8,10 @@
  * The same file holds the other staff change dialogs of the booking screens: reschedule (R31),
  * add a guest (R54-R56) and cancel the whole session (R33). Every text comes from the page.
  */
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Alert, AlertDescription, Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, FormField, Input, Label, Textarea } from "@beam/ui";
 import { addGuest, cancelBooking, cancelSession, rescheduleBooking } from "../actions/bookings";
+import { useBookingRefresh } from "./booking-refresh";
 
 export type CancelDialogLabels = {
   trigger: string;
@@ -47,7 +47,7 @@ export function CancelDialog({
   canOverride: boolean;
   labels: CancelDialogLabels;
 }) {
-  const router = useRouter();
+  const refresh = useBookingRefresh();
   const [open, setOpen] = useState(false);
   const [includeGuests, setIncludeGuests] = useState(true);
   const [reason, setReason] = useState("");
@@ -63,7 +63,7 @@ export function CancelDialog({
       const res = await cancelBooking({ bookingId, expectedVersion, includeGuests, reason, ...(force !== "none" ? { force } : {}) });
       if (res.ok) {
         setOpen(false);
-        router.refresh();
+        refresh();
         return;
       }
       const key = res.error.code === "validation" ? "validation" : res.error.message;
@@ -111,7 +111,7 @@ export function CancelDialog({
               <AlertDescription className="flex flex-wrap items-center gap-2">
                 {error.text}
                 {error.stale ? (
-                  <Button type="button" variant="link" size="sm" onClick={() => router.refresh()}>
+                  <Button type="button" variant="link" size="sm" onClick={() => refresh()}>
                     {labels.reload}
                   </Button>
                 ) : null}
@@ -147,9 +147,10 @@ function ChangeDialog({
   reasonRequired: boolean;
   destructive?: boolean;
   children?: ReactNode;
-  onSubmit: (reason: string) => Promise<{ ok: true } | { ok: false; error: { code: string; message: string } }>;
+  /** `bookingId`: the booking to show next, when the change made a new one (a move). */
+  onSubmit: (reason: string) => Promise<{ ok: true; bookingId?: string } | { ok: false; error: { code: string; message: string } }>;
 }) {
-  const router = useRouter();
+  const refresh = useBookingRefresh();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState(false);
@@ -163,7 +164,7 @@ function ChangeDialog({
       const res = await onSubmit(reason.trim());
       if (res.ok) {
         setOpen(false);
-        router.refresh();
+        refresh(res.bookingId);
         return;
       }
       setError({ text: labels.errors[res.error.message] ?? labels.errors[res.error.code] ?? labels.errors.internal ?? res.error.code, stale: res.error.message === "stale_version" });
@@ -193,7 +194,7 @@ function ChangeDialog({
               <AlertDescription className="flex flex-wrap items-center gap-2">
                 {error.text}
                 {error.stale ? (
-                  <Button type="button" variant="link" size="sm" onClick={() => router.refresh()}>
+                  <Button type="button" variant="link" size="sm" onClick={() => refresh()}>
                     {labels.reload}
                   </Button>
                 ) : null}
@@ -233,7 +234,7 @@ export function RescheduleDialog({
       reasonRequired
       onSubmit={async (reason) => {
         const res = await rescheduleBooking({ bookingId, expectedVersion, targetSessionId: target, reason });
-        return res.ok ? { ok: true } : res;
+        return res.ok ? { ok: true, bookingId: res.data.newBookingId } : res;
       }}
     >
       <FormField label={labels.target} required requiredMark=" *">

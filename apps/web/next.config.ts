@@ -49,7 +49,7 @@ const nextConfig: NextConfig = {
   // `pnpm typecheck` covers it before every push. Drop this on a larger build machine.
   typescript: { ignoreBuildErrors: true },
   experimental: {
-    // 3 MB: forms' `uploadImportCsv` takes a CSV of 1 to 2 MB; the 1 MB default rejects it.
+    // 6 MB: email images may be 5 MB and the forms CSV import takes up to 2 MB; the default is 1 MB.
     serverActions: { allowedOrigins: host ? [host] : [], bodySizeLimit: "6mb" },
     // `@beam/ui` and `radix-ui` are barrels of client components: without this, a page importing
     // one of them ships all of them (every radix primitive, cmdk, sonner, the admin shell) in its

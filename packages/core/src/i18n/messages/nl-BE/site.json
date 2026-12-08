@@ -1060,7 +1060,7 @@
         "signInBody": "Meld je aan om je gegevens en je pakketten te gebruiken.",
         "signedIn": "Je boekt als {name} ({email}).",
         "payTitle": "Hoe wil je betalen?",
-        "payOrder": "Betaal deze sessie: {price}",
+        "payOrder": "{count, plural, one {Betaal deze sessie} other {Betaal deze # sessies}}: {price}",
         "payOrderHint": "Bancontact, kaart of Apple Pay: je kiest op de beveiligde betaalpagina.",
         "payCredit": "Met mijn pakket",
         "payCreditHint": "{count, plural, one {Nog # sessie} other {Nog # sessies}}",
@@ -1101,7 +1101,9 @@
         "packagePick": "Pakket",
         "removeSession": "{when} verwijderen",
         "extraAdd": "Toevoegen",
-        "inPackage": "Inbegrepen in je pakket"
+        "inPackage": "Inbegrepen in je pakket",
+        "termsMissing": "Vink aan dat je akkoord gaat om verder te gaan.",
+        "fieldMissing": "Kijk dit veld nog na: {field}"
       },
       "packages": {
         "title": "Of koop een pakket",

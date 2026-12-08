@@ -13,7 +13,7 @@
  * stays one adult); the extra sessions are picked on the moment page (step 2) and only listed here,
  * each removable; extras are tiles with an icon under the booking summary; a discount code or gift
  * voucher. The running total is an estimate from the public prices shown; the next step shows the
- * order's own quote.
+ * order's own quote. The terms sit right above the button, and what still stops the booking is said there.
  */
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
@@ -45,6 +45,8 @@ export type GuestBookLabels = {
   emergencyName: string;
   emergencyPhone: string;
   acceptTerms: string;
+  termsMissing: string;
+  fieldMissing: string;
   readTerms: string;
   submit: string;
   companionsTitle: string;
@@ -84,7 +86,7 @@ export type GuestBookFormProps = {
   /** False for a guest (the details fields are shown). */
   signedIn: boolean;
   loginHref: string;
-  /** "credit" (own package) and "order" (this session). */
+  /** "credit" (own package) and "order" (every chosen session; `{price}` in the label is their sum). */
   payOptions: Array<{ value: string; label: string; hint: string | null }>;
   /** The packages to buy now (`pay=package`, `packagePick=<productId>`), smallest first; `kind` is what they pay for. */
   packages: { title: string; items: Array<{ productId: string; name: string; label: string; detail: string; priceCents: number; kind: string }> } | null;
@@ -116,7 +118,7 @@ const LEGEND = "font-display mb-1 text-xl";
 const OPTION =
   "flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border-2 border-border bg-card p-4 transition hover:border-[#212842]/40 has-[input:checked]:border-[#212842] has-[input:checked]:bg-[#fffaef]";
 const INPUT =
-  "h-12 w-full rounded-xl border border-input bg-card px-4 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-[invalid=true]:border-destructive";
+  "h-12 w-full rounded-xl border border-input bg-card px-4 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 aria-[invalid=true]:border-destructive scroll-mt-40";
 const SECTION = "rounded-2xl border border-border p-5";
 const SUMMARY = "cursor-pointer font-display text-xl";
 const ROUND =
@@ -144,6 +146,12 @@ export function GuestBookForm(p: GuestBookFormProps) {
   const errId = "guest-book-error";
   const formRef = useRef<HTMLFormElement>(null);
   const packageRadio = useRef<HTMLInputElement>(null);
+  // What the last press on the button still missed: the terms, or the name of a field.
+  const [missing, setMissing] = useState<"terms" | { field: string } | null>(null);
+  const check = () => {
+    const first = [...(formRef.current?.elements ?? [])].find((e): e is HTMLInputElement => e instanceof HTMLInputElement && !e.validity.valid);
+    setMissing(!first ? null : first.name === "acceptTerms" ? "terms" : { field: first.labels?.[0]?.firstChild?.textContent ?? "" });
+  };
   // What the running total and the conditional fields read: the form's current values (after a
   // server answer, the values it returned).
   const [typed, setTyped] = useState<{ n: number; values: Record<string, string> }>({ n: state.n, values: state.values });
@@ -210,10 +218,9 @@ export function GuestBookForm(p: GuestBookFormProps) {
   const buying = payValue === "package" ? pkg : undefined;
   const ownSeatFree = (s: BookFormSession) => payValue === "credit" || (!!buying && buying.kind === s.kind);
   const fmt = (cents: number) => new Intl.NumberFormat(p.locale, { style: "currency", currency: "EUR" }).format(cents / 100);
-  const lineCents = (s: BookFormSession) => {
-    const seat = s.priceCents ?? 0;
-    return (ownSeatFree(s) ? 0 : seat) + seat * companionCount + (s.childrenAllowed ? kidAges.filter((a) => a === "youth").length * (s.youthCents ?? 0) : 0);
-  };
+  const fullCents = (s: BookFormSession) => (s.priceCents ?? 0) * (1 + companionCount) + (s.childrenAllowed ? kidAges.filter((a) => a === "youth").length * (s.youthCents ?? 0) : 0);
+  const lineCents = (s: BookFormSession) => fullCents(s) - (ownSeatFree(s) ? (s.priceCents ?? 0) : 0);
+  const sessionsCents = chosen.reduce((sum, s) => sum + fullCents(s), 0);
   let total = buying?.priceCents ?? 0;
   for (const s of chosen) total += lineCents(s);
   for (const e of visibleExtras) total += e.priceCents * (extras[e.productId] ?? 0);
@@ -276,9 +283,44 @@ export function GuestBookForm(p: GuestBookFormProps) {
           {fmt(total)}
         </span>
       </p>
+      {p.terms ? (
+        <div
+          key={state.n}
+          className={`grid gap-1 rounded-2xl border-2 p-4 text-sm transition-colors ${missing === "terms" ? "border-destructive bg-destructive/5" : "border-[#d4ae5c] bg-[#fffaef]"}`}
+          data-testid="terms-box"
+        >
+          <label className="flex cursor-pointer items-start gap-3 font-medium">
+            <input
+              type="checkbox"
+              name="acceptTerms"
+              form={FORM_ID}
+              required
+              defaultChecked={v("acceptTerms") === "on"}
+              onChange={() => setMissing(null)}
+              // The message under this box says it; the browser's own bubble would cover the text.
+              onInvalid={(e) => e.preventDefault()}
+              aria-invalid={missing === "terms" || undefined}
+              className="mt-0.5 size-5 shrink-0 accent-[#212842]"
+              data-testid="accept-terms"
+            />
+            <span>{p.labels.acceptTerms}</span>
+          </label>
+          {p.terms.href ? (
+            <a href={p.terms.href} target="_blank" rel="noreferrer" className="ml-8 justify-self-start text-muted-foreground underline underline-offset-4">
+              {p.labels.readTerms}
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+      {missing || state.error ? (
+        <p role="alert" className="-my-1 text-sm font-medium text-destructive!" data-testid="book-missing">
+          {missing === "terms" ? p.labels.termsMissing : missing ? p.labels.fieldMissing.replace("{field}", missing.field) : state.error}
+        </p>
+      ) : null}
       <button
         type="submit"
         form={FORM_ID}
+        onClick={check}
         disabled={pending}
         data-testid="guest-book-submit"
         className="site-gold inline-flex min-h-14 w-full items-center justify-center text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
@@ -301,7 +343,7 @@ export function GuestBookForm(p: GuestBookFormProps) {
         <input key={s.sessionId} type="hidden" name={`more.${s.sessionId}`} value="on" />
       ))}
       {state.error ? (
-        <p id={errId} role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/5 p-4 text-sm" data-testid="guest-book-error">
+        <p id={errId} className="rounded-2xl border border-destructive/40 bg-destructive/5 p-4 text-sm" data-testid="guest-book-error">
           {state.error}
         </p>
       ) : null}
@@ -339,7 +381,9 @@ export function GuestBookForm(p: GuestBookFormProps) {
           <label key={o.value} className={OPTION}>
             <input type="radio" name="pay" value={o.value} defaultChecked={o.value === checkedPay} className="mt-1 size-5 accent-[#212842]" data-testid={`pay-${o.value}`} />
             <span className="flex flex-col">
-              <span className="font-medium">{o.label}</span>
+              <span className="font-medium" suppressHydrationWarning>
+                {o.label.replace("{price}", fmt(sessionsCents))}
+              </span>
               {o.hint ? <span className="text-sm text-muted-foreground">{o.hint}</span> : null}
             </span>
           </label>
@@ -515,20 +559,6 @@ export function GuestBookForm(p: GuestBookFormProps) {
             })}
           </ul>
         </section>
-      ) : null}
-
-      {p.terms ? (
-        <div className="space-y-1">
-          <label className="flex min-h-11 items-center gap-3 font-medium">
-            <input type="checkbox" name="acceptTerms" required defaultChecked={v("acceptTerms") === "on"} className="size-5 accent-[#212842]" data-testid="accept-terms" />
-            <span>{p.labels.acceptTerms}</span>
-          </label>
-          {p.terms.href ? (
-            <a href={p.terms.href} target="_blank" rel="noreferrer" className="ml-8 text-sm text-muted-foreground underline underline-offset-4">
-              {p.labels.readTerms}
-            </a>
-          ) : null}
-        </div>
       ) : null}
 
     </form>

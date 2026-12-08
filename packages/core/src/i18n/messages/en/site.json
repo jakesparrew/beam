@@ -1060,7 +1060,7 @@
         "signInBody": "Sign in to use your saved details and your packages.",
         "signedIn": "You are booking as {name} ({email}).",
         "payTitle": "How would you like to pay?",
-        "payOrder": "Pay for this session: {price}",
+        "payOrder": "{count, plural, one {Pay for this session} other {Pay for these # sessions}}: {price}",
         "payOrderHint": "Bancontact, card or Apple Pay: you choose on the secure payment page.",
         "payCredit": "Use my package",
         "payCreditHint": "{count, plural, one {# session left} other {# sessions left}}",
@@ -1101,7 +1101,9 @@
         "packagePick": "Package",
         "removeSession": "Remove {when}",
         "extraAdd": "Add",
-        "inPackage": "Included in your package"
+        "inPackage": "Included in your package",
+        "termsMissing": "Tick the box to accept and continue.",
+        "fieldMissing": "Please check this field: {field}"
       },
       "packages": {
         "title": "Or buy a package",

@@ -1060,7 +1060,7 @@
         "signInBody": "Connectez-vous pour utiliser vos coordonnées et vos forfaits.",
         "signedIn": "Vous réservez en tant que {name} ({email}).",
         "payTitle": "Comment souhaitez-vous payer ?",
-        "payOrder": "Payer cette séance : {price}",
+        "payOrder": "{count, plural, one {Payer cette séance} other {Payer ces # séances}} : {price}",
         "payOrderHint": "Bancontact, carte ou Apple Pay : vous choisissez sur la page de paiement sécurisée.",
         "payCredit": "Avec mon forfait",
         "payCreditHint": "{count, plural, one {Encore # séance} other {Encore # séances}}",
@@ -1101,7 +1101,9 @@
         "packagePick": "Forfait",
         "removeSession": "Retirer {when}",
         "extraAdd": "Ajouter",
-        "inPackage": "Inclus dans votre forfait"
+        "inPackage": "Inclus dans votre forfait",
+        "termsMissing": "Cochez la case pour accepter et continuer.",
+        "fieldMissing": "Vérifiez encore ce champ : {field}"
       },
       "packages": {
         "title": "Ou achetez un forfait",

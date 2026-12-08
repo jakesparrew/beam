@@ -208,7 +208,7 @@ export default async function PublicBookSessionPage({ params, searchParams }: { 
     payOptions.push({ value: "credit", label: tr("site.bookFlow.guest.payCredit"), hint: creditsLeft !== null ? tr("site.bookFlow.guest.payCreditHint", { count: creditsLeft }) : null });
   }
   if (card.productId && prices.singleCents !== null) {
-    payOptions.push({ value: "order", label: tr("site.bookFlow.guest.payOrder", { price: money(prices.singleCents) }), hint: tr("site.bookFlow.guest.payOrderHint") });
+    payOptions.push({ value: "order", label: tr("site.bookFlow.guest.payOrder", { count: 1 + moreSessions.length, price: "{price}" }), hint: tr("site.bookFlow.guest.payOrderHint") });
   }
   // Owner: one "buy a package" option with a dropdown of the packages and their saving.
   const bestPct = Math.max(0, ...prices.offers.map((o) => o.savingPct ?? 0));
@@ -427,6 +427,8 @@ export default async function PublicBookSessionPage({ params, searchParams }: { 
             emergencyName: tr("booking.portalSession.emergency_name"),
             emergencyPhone: tr("booking.portalSession.emergency_phone"),
             acceptTerms: tr("booking.portalSession.accept_terms"),
+            termsMissing: tr("site.bookFlow.guest.termsMissing"),
+            fieldMissing: tr("site.bookFlow.guest.fieldMissing", { field: "{field}" }),
             readTerms: tr("booking.portalSession.read_terms"),
             submit: tr("site.bookFlow.guest.submit"),
             companionsTitle: tr("site.bookFlow.guest.companionsTitle"),

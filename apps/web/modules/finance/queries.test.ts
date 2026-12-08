@@ -142,7 +142,7 @@ describe("getInvoice", () => {
     const extra = await paidB2c(h.db);
     const out = await reissueToCompany(asTx(h.db), ctxAt(h.db), {
       invoiceId: extra.invoiceId,
-      billing: { isCompany: true, legalName: "Nova Health BV", vatNumber: "BE0123456749", address: { line1: "Markt 2", postal_code: "3000", city: "Leuven", country: "BE" } },
+      billing: { isCompany: true, legalName: "Nova Health BV", vatNumber: "BE0987654394", address: { line1: "Markt 2", postal_code: "3000", city: "Leuven", country: "BE" } },
       reason: "Reissued to company",
     });
     expect((await getInvoice(h.db, extra.invoiceId))?.replacedBy?.id).toBe(out.invoiceId);

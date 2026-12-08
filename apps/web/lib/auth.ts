@@ -179,10 +179,10 @@ export function signedInKey(userId: string, now: Date): string {
   return `signin:${userId}:${localDateKey(wallClock(now))}`;
 }
 
-/** The Auth.js adapter's `createSession` (magic link): a customer session with both expiries, and `platform.signed_in`. */
+/** The Auth.js adapter's `createSession` (magic link, Google): a customer session with both expiries, and `platform.signed_in`. */
 export async function insertCustomerSession(
   db: DbOrTx,
-  input: { sessionToken: string; userId: string; ip?: string | null; userAgent?: string | null; now?: Date },
+  input: { sessionToken: string; userId: string; ip?: string | null; userAgent?: string | null; now?: Date; method?: "magic_link" | "google" },
 ): Promise<{ sessionToken: string; userId: string; expires: Date }> {
   const now = input.now ?? new Date();
   const { expires } = await createAuthSession(db, { ...input, token: input.sessionToken, audience: "customer", roleKey: null, now });
@@ -196,7 +196,7 @@ export async function insertCustomerSession(
     await writeEvent(db, { kind: "customer", id: input.userId }, {
       kind: "platform.signed_in",
       personId: user.personId,
-      data: { method: "magic_link" },
+      data: { method: input.method ?? "magic_link" },
       dedupeKey: signedInKey(input.userId, now),
       occurredAt: now,
     });
@@ -531,7 +531,15 @@ export async function storeTotpCounter(tx: DbOrTx, userId: string, counter: numb
  */
 export async function createCustomerAccount(
   db: Db,
-  input: { email: string; locale: Locale; cookies: { get(name: string): { value: string } | undefined }; searchParams?: URLSearchParams },
+  input: {
+    email: string;
+    firstName?: string;
+    lastName?: string;
+    method?: "magic_link" | "google";
+    locale: Locale;
+    cookies: { get(name: string): { value: string } | undefined };
+    searchParams?: URLSearchParams;
+  },
 ): Promise<{ userId: string; personId: string; email: string; created: boolean }> {
   const email = input.email.trim().toLowerCase();
   const referralCode = readReferralCode(input.cookies, input.searchParams);
@@ -543,6 +551,8 @@ export async function createCustomerAccount(
     if (existing) return { userId: existing.id, personId: existing.personId!, email, created: false };
     const { personId } = await findOrCreatePersonByEmail(tx, ctx, {
       email,
+      firstName: input.firstName,
+      lastName: input.lastName,
       locale: input.locale,
       acquisition: { source: "website", medium: "portal_signup", ...(referralCode ? { referral_code: referralCode } : {}) },
     });
@@ -552,12 +562,35 @@ export async function createCustomerAccount(
       .insert(users)
       .values({ audience: "customer", email, personId, locale: input.locale, emailVerified: ctx.now })
       .returning({ id: users.id });
-    await ctx.recordEvent({ kind: "platform.account_created", personId, data: { user_id: user!.id, method: "magic_link" }, dedupeKey: `account:${user!.id}` });
+    await ctx.recordEvent({ kind: "platform.account_created", personId, data: { user_id: user!.id, method: input.method ?? "magic_link" }, dedupeKey: `account:${user!.id}` });
     enqueued = ctxState(ctx).enqueuedIds;
     return { userId: user!.id, personId, email, created: true };
   });
   scheduleJobs(enqueued);
   return result;
+}
+
+/**
+ * Whether a Google account we have not seen before may open the BEAM account of its address; a
+ * string is the error page's code. Google vouches for an address only when it runs the mailbox
+ * (Gmail, or Workspace with `hd`). Any other address may have changed hands since Google checked
+ * it, so it may start a new account but never open an existing client's history: that client
+ * signs in with an emailed link.
+ */
+export async function googleSignInProblem(
+  db: DbOrTx,
+  profile: { email?: string | null; email_verified?: boolean | null; hd?: unknown },
+): Promise<"StaffEmail" | "AccessDenied" | "EmailCheck" | null> {
+  const email = profile.email?.trim().toLowerCase();
+  if (!email || profile.email_verified !== true) return "EmailCheck";
+  const [user] = await db.select().from(users).where(sql`lower(${users.email}) = ${email}`);
+  if (user?.audience === "staff") return "StaffEmail";
+  if (user?.status === "disabled") return "AccessDenied";
+  if (user && !user.emailVerified) return "EmailCheck";
+  if (email.endsWith("@gmail.com") || profile.hd) return null;
+  if (user) return "EmailCheck";
+  const known = rowsOf(await db.execute(sql`select 1 from persons where lower(email) = ${email} and erased_at is null limit 1`));
+  return known.length ? "EmailCheck" : null;
 }
 
 export type SecurityChange = "password_changed" | "password_reset" | "mfa_reset" | "recovery_codes_regenerated";

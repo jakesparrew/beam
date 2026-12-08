@@ -81,5 +81,5 @@ export async function SessionWaitlistTab(props: { sessionId: string }) {
   const tr = translator(locale);
   if (!hasPermission(actor, "waitlist.manage")) return <p className="rounded-xl border border-border bg-card px-5 py-6 text-center text-[0.8125rem] text-muted-foreground">{tr("booking.waitlist.empty")}</p>;
   const { rows } = await listWaitlistRows(await getAppDb(), { sessionId: props.sessionId });
-  return <WaitlistTable rows={toTableRows(rows, locale)} labels={waitlistTableLabels(tr)} showSession={false} />;
+  return <WaitlistTable rows={toTableRows(rows, locale)} labels={waitlistTableLabels(tr)} locale={locale} showSession={false} />;
 }

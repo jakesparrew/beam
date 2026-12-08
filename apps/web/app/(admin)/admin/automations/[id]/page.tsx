@@ -136,7 +136,7 @@ export default async function AutomationPage({ params }: { params: Promise<{ id:
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="grid gap-2 pt-6 text-sm">
+          <CardContent className="grid gap-2 text-sm">
             <dl className="grid grid-cols-[8rem_1fr] gap-1">
               <dt className="text-muted-foreground">{l["detail.group"]}</dt>
               <dd>

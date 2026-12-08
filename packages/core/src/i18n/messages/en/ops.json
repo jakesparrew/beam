@@ -971,7 +971,7 @@
       },
       "watch_time_profiling": {
         "title": "Watch-time profiling",
-        "description": "Webinar watch time in segments and behaviour journeys"
+        "description": "Webinar watch time in audiences and behaviour journeys"
       },
       "b2b_prospecting": {
         "title": "Advanced B2B prospecting",
@@ -1007,7 +1007,7 @@
       "privacy": "Privacy requests near their due date: {due}, needing manual follow-up: {manual}",
       "imports": "Imports: {done} finished, {failed} failed",
       "no_handler": "Retention policies without handler: {keys}",
-      "segments": "Segment refresh errors: {count}",
+      "segments": "Audience refresh errors: {count}",
       "forms": "Forms: {completions} completions, {starts} starts, {import_failures} import failures, {broken_ctas} broken calls to action",
       "check_form": "Check form {slug}: {views} views, 0 completions",
       "booking": "Bookings: materialised through {date}, {offers} overdue offers, {reservations} overdue reservations, {unsent} unsent confirmations",
@@ -1342,9 +1342,9 @@
         "kpi": "KPI",
         "period": "Period",
         "compare": "Compare with the previous period",
-        "segment": "Segment (optional)",
+        "segment": "Audience (optional)",
         "segment_none": "Everyone",
-        "segment_unavailable": "This KPI cannot be limited to a segment.",
+        "segment_unavailable": "This KPI cannot be limited to an audience.",
         "viz": "Display",
         "error": "This figure is unavailable.",
         "forbidden": "You do not have access to this figure."

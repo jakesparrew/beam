@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { belgianPublicHolidays, brusselsDate, brusselsDayBounds, brusselsInstant, sendWindowWarnings } from "./send-window";
+import { belgianPublicHolidays, brusselsDate, brusselsDayBounds, brusselsInstant, firstGoodMoment, sendWindowWarnings } from "./send-window";
 
 describe("belgianPublicHolidays", () => {
   it("lists the ten legal holidays of 2027 with the Easter-based ones computed", () => {
@@ -81,4 +81,10 @@ describe("Brussels calendar helpers", () => {
     const autumn = brusselsDayBounds(new Date("2027-10-31T12:00:00Z"));
     expect(autumn.end.getTime() - autumn.start.getTime()).toBe(25 * 3_600_000);
   });
+});
+
+it("firstGoodMoment: in an hour, or 10:00 on the next working day", () => {
+  expect(firstGoodMoment(new Date("2026-12-07T10:05:00Z"))).toBe("2026-12-07T12:15"); // Mon 11:05
+  expect(firstGoodMoment(new Date("2026-12-07T22:20:00Z"))).toBe("2026-12-08T10:00"); // Mon 23:20
+  expect(firstGoodMoment(new Date("2026-12-12T20:30:00Z"))).toBe("2026-12-14T10:00"); // Sat 21:30, skips Sunday
 });

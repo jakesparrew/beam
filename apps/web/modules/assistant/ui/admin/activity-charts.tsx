@@ -89,7 +89,7 @@ export function StackedBars({ title, labels, series, emptyText, tableLabel, tota
                     return isTop ? (
                       <path key={p.si} d={topRounded(x, top, barW, h, 4)} fill={SERIES_COLORS[p.si]} />
                     ) : (
-                      <rect key={p.si} x={x} y={top} width={barW} height={h} fill={SERIES_COLORS[p.si]} />
+                      <rect key={p.si} x={x} y={top} width={barW} height={h} fill={SERIES_COLORS[p.si]} className="bar-rise" />
                     );
                   })}
                   {i % every === 0 || i === n - 1 ? (

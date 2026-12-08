@@ -1,12 +1,13 @@
 /**
  * crm's transactional templates (crm spec 4.4, rules 3.21 and 3.50). Registry keys and
  * `email_templates.slug` values: `crm.confirm_resubscribe`, `crm.preference_link` and R3
- * `crm.inbox_reply`. Copy lives in crm's catalogue under `crm.email.<name>.<slot>`.
+ * `crm.inbox_reply` with `crm.staff_mail`. Copy lives in crm's catalogue under `crm.email.<name>.<slot>`.
  */
 import { defineTemplate } from "../define";
 import { ConfirmResubscribe, ConfirmResubscribeProps, confirmResubscribeSlots } from "./confirm-resubscribe";
 import { InboxReply, InboxReplyProps, inboxReplySlots } from "./inbox-reply";
 import { PreferenceLink, PreferenceLinkProps, preferenceLinkSlots } from "./preference-link";
+import { StaffMail, StaffMailProps, staffMailSlots } from "./staff-mail";
 
 export const templates = [
   defineTemplate({
@@ -29,5 +30,12 @@ export const templates = [
     props: InboxReplyProps,
     slots: inboxReplySlots,
     sample: { subject: "Question about my sauna booking", body: "Hello Sofie,\n\nThank you for your message. Your booking is confirmed.\n\nKind regards,\nBEAM" },
+  }),
+  defineTemplate({
+    name: "staff_mail",
+    component: StaffMail,
+    props: StaffMailProps,
+    slots: staffMailSlots,
+    sample: { subject: "Your visit on Friday", body: "Hello Sofie,\n\nWe look forward to seeing you.\n\nKind regards,\nBEAM" },
   }),
 ];

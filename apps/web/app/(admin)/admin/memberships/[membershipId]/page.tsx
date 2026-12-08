@@ -5,9 +5,10 @@ import { formatDate, formatDateTime, formatMoney } from "@beam/core/i18n";
 import { hasPermission, requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
 import { adminLocale, softTranslator, translator } from "@/lib/i18n";
-import { creditsLabels, getMembership } from "@/modules/credits/queries";
+import { creditsLabels, getMembership, listDiscountableProducts } from "@/modules/credits/queries";
 import { MembershipActions, MembershipNotes } from "@/modules/credits/ui/membership-detail";
 import { unitsText } from "@/modules/credits/ui/grants-table";
+import { discountLines, productNames } from "@/modules/credits/ui/plan-text";
 
 /** `/admin/memberships/[membershipId]` (`credits.read` or `memberships.write`), credits spec section 5. */
 export default async function MembershipPage({ params }: { params: Promise<{ membershipId: string }> }) {
@@ -18,7 +19,8 @@ export default async function MembershipPage({ params }: { params: Promise<{ mem
   const tr = translator(locale);
   const soft = softTranslator(locale);
   const t = (k: string, p?: Record<string, string | number>) => tr(`credits.admin.membership.${k}`, p);
-  const d = await getMembership(await getAppDb(), membershipId).catch((e: unknown) => {
+  const db = await getAppDb();
+  const d = await getMembership(db, membershipId).catch((e: unknown) => {
     if ((e as { code?: string }).code === "not_found") notFound();
     throw e;
   });
@@ -32,13 +34,16 @@ export default async function MembershipPage({ params }: { params: Promise<{ mem
   };
   const canWrite = hasPermission(actor, "memberships.write");
   const labels = canWrite ? creditsLabels(locale, ["admin.common", "admin.membership", "errors"]) : {};
+  const discount = d.discountRules.length
+    ? discountLines(d.discountRules, locale, (k, p) => tr(`credits.plan_text.${k}`, p), productNames(await listDiscountableProducts(db), locale)).join("; ") || none
+    : t("discount_value", { pct: Number(m.discountPct) });
   const facts: [string, string][] = [
     [t("plan"), d.planName[locale] ?? d.planName.en ?? ""],
     [t("member_since"), date(m.startedAt)],
     [t("current_period"), t("period_value", { start: date(m.currentPeriodStartAt), end: date(m.currentPeriodEndAt) })],
     [t("next_charge"), date(m.nextChargeAt)],
     [t("dunning"), String(m.dunningAttempt)],
-    [t("discount"), t("discount_value", { pct: Number(m.discountPct) })],
+    [t("discount"), discount],
     [t("mandate"), d.mandate ? tr(`credits.enum.mandate_status.${d.mandate.status}`) : t("mandate_none")],
   ];
   if (m.cancelAt) facts.push([t("cancel_at"), date(m.cancelAt)]);
@@ -60,7 +65,7 @@ export default async function MembershipPage({ params }: { params: Promise<{ mem
         </div>
       </header>
       <Card>
-        <CardContent className="pt-6">
+        <CardContent>
           <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
             {facts.map(([k, v]) => (
               <div key={k}>

@@ -73,9 +73,25 @@
       "open_go_live": "Open de go-live-checklist",
       "more": "Meer",
       "website": "Naar de website",
-      "search_label": "Klanten zoeken",
-      "search_placeholder": "Zoek een klant…",
-      "soon": "Binnenkort"
+      "search_label": "Zoeken",
+      "search_placeholder": "Zoek een klant, bedrijf of pagina…",
+      "soon": "Binnenkort",
+      "search_open": "Zoeken",
+      "search_close": "Sluiten",
+      "search_persons": "Klanten",
+      "search_companies": "Bedrijven",
+      "search_pages": "Pagina's",
+      "search_in_list": "Zoek “{q}” in deze lijst",
+      "search_all": "Toon alle klanten met “{q}”",
+      "search_none": "Geen klant of bedrijf gevonden met “{q}”.",
+      "search_busy": "Zoeken…",
+      "quick": "Snelle acties",
+      "quick_booking": "Nieuwe boeking",
+      "quick_client": "Nieuwe klant",
+      "quick_mail": "E-mail sturen",
+      "quick_sale": "Verkoop aan de kassa",
+      "quick_newsletter": "Nieuwe nieuwsbrief",
+      "quick_session": "Nieuwe sessie"
     },
     "permissions": {
       "settings_write": "Instellingen van het platform en de modules wijzigen",
@@ -395,8 +411,8 @@
       "col_duration": "Duur (ms)"
     },
     "portal_login": {
-      "title": "Aanmelden bij uw BEAM-account",
-      "intro": "Voer uw e-mailadres in en we sturen u een aanmeldlink. Geen wachtwoord nodig.",
+      "title": "Aanmelden of account maken",
+      "intro": "Nieuw hier? Uw account wordt vanzelf aangemaakt. Geen wachtwoord nodig.",
       "email": "E-mailadres",
       "submit": "Stuur mij een link",
       "submitting": "Bezig met versturen…",
@@ -418,7 +434,12 @@
       "error_body": "Aanmeldlinks werken één keer en 15 minuten lang. Vraag hieronder een nieuwe aan.",
       "error_staff": "Dit adres hoort bij een medewerkersaccount. Gebruik een ander adres.",
       "error_denied": "U kunt niet aanmelden met dit account. Neem contact op als u denkt dat dit een vergissing is.",
-      "back": "Terug naar aanmelden"
+      "back": "Terug naar aanmelden",
+      "google": "Doorgaan met Google",
+      "or": "of met uw e-mailadres",
+      "google_failed": "Aanmelden met Google is niet gelukt. Probeer opnieuw of gebruik de link via e-mail hieronder.",
+      "error_title_other": "U bent nog niet aangemeld",
+      "error_email_check": "Voor dit adres controleren we eerst of de mailbox van u is. Vraag hieronder een link aan en u bent binnen."
     },
     "portal_security": {
       "title": "Beveiliging",
@@ -450,7 +471,6 @@
       "search": "Zoeken",
       "clear_all": "Wis alles",
       "remove_filter": "Filter verwijderen",
-      "search_shortcut": "Druk op / om te zoeken",
       "more_actions": "Meer acties"
     },
     "settings": {

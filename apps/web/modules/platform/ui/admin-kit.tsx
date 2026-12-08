@@ -17,19 +17,19 @@ type Href = Route | UrlObject;
 
 export function PageHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3" data-slot="page-header">
+    <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 md:flex-nowrap" data-slot="page-header">
       <div className="grid min-w-0 gap-1">
         <h1>{title}</h1>
         {description ? <p className="max-w-2xl text-[0.8125rem] text-muted-foreground">{description}</p> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap items-center gap-2 md:max-w-[65%] md:shrink-0 md:justify-end">{actions}</div> : null}
     </header>
   );
 }
 
-export function PrimaryAction({ href, children }: { href: Href; children: ReactNode }) {
+export function PrimaryAction({ href, children, ...rest }: { href: Href; children: ReactNode; "data-testid"?: string }) {
   return (
-    <Link href={href} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[0.8125rem] font-semibold text-primary-foreground shadow-[var(--bo-shadow)] hover:opacity-90">
+    <Link href={href} {...rest} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[0.8125rem] font-semibold text-primary-foreground shadow-[var(--bo-shadow)] hover:opacity-90">
       {children}
     </Link>
   );
@@ -108,9 +108,9 @@ export function PeriodSwitch({ label, previous, next, today, todayLabel, previou
 export type Tone = StatusTone;
 
 /** A status as a pill with a coloured dot (`@beam/ui`'s `StatusPill`). */
-export function StatusPill({ tone, children, className }: { tone: Tone; children: ReactNode; className?: string }) {
+export function StatusPill({ tone, children, className, live }: { tone: Tone; children: ReactNode; className?: string; live?: boolean }) {
   return (
-    <UiStatusPill tone={tone} className={className}>
+    <UiStatusPill tone={tone} className={className} live={live}>
       {children}
     </UiStatusPill>
   );

@@ -1,20 +1,20 @@
 "use client";
 /**
- * The campaign report of `/admin/campaigns/[id]/report` (email spec rule 61, section 5):
- * `v_campaign_stats` tiles and rates (from the frozen snapshot when present, rule 62), skipped by
- * reason, not sent (stopped), sends per 15 minutes, clicks per link, the per-locale table and the
- * bounces and complaints list; "Export CSV" (ids, statuses, open and click times). R3
- * (email-P9): attributed revenue, orders and first purchases (last click within 7 days).
+ * The results of a newsletter on `/admin/campaigns/[id]` (email spec rule 61, section 5), from
+ * `v_campaign_stats` (the frozen snapshot when present, rule 62): sent, delivered, opened and
+ * clicked as bars; the revenue it brought (last click within 7 days) with who did not get it or
+ * left; clicks per link; per language when there is more than one; bounces and complaints when
+ * there are any; "Export CSV" (ids, statuses, open and click times).
  *
  * Also the package's other client controls: `ResendMessageButton` (message detail and the
  * person history; `persons.write`) and `CancelScheduledButton` (`email.send`).
  */
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, AlertDescription, Badge, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@beam/ui";
+import { Alert, AlertDescription, Button, cn, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@beam/ui";
 import { cancelScheduledMessage, exportCampaignReport, resendMessage } from "../actions";
 import type { CampaignReport as Report } from "../queries";
-import { formatCount, formatRate, KpiTiles, type KpiTile } from "./KpiTiles";
+import { formatCount } from "./KpiTiles";
 
 export type Labels = Readonly<Record<string, string>>;
 
@@ -25,187 +25,150 @@ export const lab = (labels: Labels, key: string, params: Record<string, string |
 const errorText = (labels: Labels, error: { code: string; message?: string }) =>
   labels[`error_${error.message ?? ""}`] ?? labels[`error_${error.code}`] ?? lab(labels, "error_generic");
 
+const card = "grid min-w-0 content-start gap-4 rounded-xl border border-border bg-card p-5 shadow-[var(--bo-shadow)]";
+const heading = "text-[0.9375rem] font-semibold";
+
+/** One line of the results: what, how many, the share, and the bar of that share. */
+function Bar({ id, label, value, share, width, title }: { id: string; label: string; value: string; share?: string; width: number; title?: string }) {
+  return (
+    <li className="grid gap-1.5" data-kpi={id} title={title}>
+      <span className="flex items-baseline gap-2 text-[0.8125rem]">
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <span className="font-semibold tabular-nums" data-kpi-value>
+          {value}
+        </span>
+        {share ? <span className="w-14 text-right text-muted-foreground tabular-nums">{share}</span> : null}
+      </span>
+      <span className="h-2 overflow-hidden rounded-full bg-[var(--bo-track)]" aria-hidden="true">
+        <span className="bar-fill block h-full rounded-full bg-[var(--bo-gold)]" style={{ width: `${Math.min(100, width)}%` }} />
+      </span>
+    </li>
+  );
+}
+
+function Line({ id, label, value, bad = false }: { id: string; label: string; value: string; bad?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 py-1.5" data-kpi={id}>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className={cn("font-semibold tabular-nums", bad && "text-[var(--status-bad)]")} data-kpi-value>
+        {value}
+      </dd>
+    </div>
+  );
+}
+
 export function CampaignReport(props: { report: Report; locale: string; labels: Labels; localeNames: Readonly<Record<string, string>>; canExport: boolean }) {
   const { report: r, locale, labels } = props;
   const s = r.stats;
   const n = (v: number) => formatCount(locale, v);
-  const pct = (v: number | null) => formatRate(locale, v);
+  const part = (v: number, of: number) => (of ? (v / of) * 100 : 0);
+  const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 });
+  const pct = (v: number, of: number) => (of ? percent.format(v / of) : "–");
+  const rate = (v: number | null) => (v === null ? "–" : percent.format(v));
   const time = new Intl.DateTimeFormat(locale, { timeZone: "Europe/Brussels", dateStyle: "short", timeStyle: "short" });
-  const skipped = Object.entries(r.skippedByReason).filter(([, v]) => v > 0);
-
-  const tiles: KpiTile[] = [
-    { key: "recipients", label: lab(labels, "tile_recipients"), value: n(s.recipients) },
-    { key: "skipped", label: lab(labels, "tile_skipped"), value: n(s.skipped) },
-    ...(r.campaign.status === "stopped" ? [{ key: "not_sent_stopped", label: lab(labels, "tile_not_sent_stopped"), value: n(r.notSentStopped), tone: "warning" as const }] : []),
-    { key: "sent", label: lab(labels, "tile_sent"), value: n(s.sent) },
-    { key: "delivered", label: lab(labels, "tile_delivered"), value: n(s.delivered) },
-    {
-      key: "unique_opens",
-      label: lab(labels, "tile_unique_opens"),
-      value: n(s.uniqueOpens),
-      hint: s.privacyProxyOpens ? lab(labels, "tile_privacy_opens", { count: n(s.privacyProxyOpens) }) : null,
-    },
-    { key: "unique_clicks", label: lab(labels, "tile_unique_clicks"), value: n(s.uniqueClicks) },
-    { key: "hard_bounced", label: lab(labels, "tile_hard_bounces"), value: n(s.hardBounced), tone: s.hardBounced ? "warning" : "default" },
-    { key: "soft_bounced", label: lab(labels, "tile_soft_bounces"), value: n(s.softBounced) },
-    { key: "complained", label: lab(labels, "tile_complaints"), value: n(s.complained), tone: s.complained ? "danger" : "default" },
-    { key: "unsubscribed", label: lab(labels, "tile_unsubscribes"), value: n(s.unsubscribed) },
-  ];
-  const rates: KpiTile[] = [
-    { key: "open_rate", label: lab(labels, "rate_open"), value: pct(s.openRate) },
-    { key: "click_rate", label: lab(labels, "rate_click"), value: pct(s.clickRate) },
-    { key: "click_to_open_rate", label: lab(labels, "rate_cto"), value: pct(s.clickToOpenRate) },
-    { key: "bounce_rate", label: lab(labels, "rate_bounce"), value: pct(s.bounceRate) },
-    { key: "complaint_rate", label: lab(labels, "rate_complaint"), value: pct(s.complaintRate) },
-    { key: "unsubscribe_rate", label: lab(labels, "rate_unsubscribe"), value: pct(s.unsubscribeRate) },
-  ];
   const money = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
-  const attribution: KpiTile[] = [
-    { key: "attributed_revenue", label: lab(labels, "tile_revenue"), value: money.format(r.attribution.revenueCents / 100) },
-    { key: "attributed_orders", label: lab(labels, "tile_orders"), value: n(r.attribution.orders) },
-    { key: "first_purchases", label: lab(labels, "tile_first_purchases"), value: n(r.attribution.firstPurchases) },
-  ];
-  const maxBucket = Math.max(1, ...r.timeline.map((b) => b.sent));
-
-  if (s.recipients === 0 && s.sent === 0) {
-    return (
-      <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground" data-testid="report-empty">
-        {r.campaign.scheduledAt ? lab(labels, "empty", { at: time.format(new Date(r.campaign.scheduledAt)) }) : lab(labels, "empty_unscheduled")}
-      </p>
-    );
-  }
+  const skipped = Object.entries(r.skippedByReason).filter(([, v]) => v > 0);
+  const topClicks = Math.max(1, ...r.clicksByLink.map((l) => l.uniqueClicks));
+  const locales = r.byLocale.filter((l) => l.recipients > 0);
 
   return (
-    <div className="grid gap-8" data-testid="campaign-report">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {r.frozenAt ? <Badge variant="secondary">{lab(labels, "frozen", { date: time.format(new Date(r.frozenAt)) })}</Badge> : <span />}
-        {props.canExport ? <ExportCsvButton campaignId={r.campaign.id} labels={labels} /> : null}
-      </div>
-      <KpiTiles tiles={tiles} testId="report-tiles" />
-      <section className="grid gap-3">
-        <h2 className="text-lg font-semibold">{lab(labels, "rates_title")}</h2>
-        <KpiTiles tiles={rates} testId="report-rates" />
-      </section>
-      <section className="grid gap-3">
-        <h2 className="text-lg font-semibold">{lab(labels, "attribution_title")}</h2>
-        <KpiTiles tiles={attribution} testId="report-attribution" />
-        <p className="text-sm text-muted-foreground">{lab(labels, "attribution_hint", { days: 7 })}</p>
-      </section>
-
-      {skipped.length ? (
-        <section className="grid gap-2">
-          <h2 className="text-lg font-semibold">{lab(labels, "skipped_title")}</h2>
-          <ul className="grid gap-1 text-sm">
-            {skipped.map(([reason, count]) => (
-              <li key={reason} className="flex justify-between gap-4 border-b py-1" data-skipped={reason}>
-                <span>{lab(labels, `reason_${reason}`)}</span>
-                <span className="tabular-nums">{n(count)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      <section className="grid gap-2">
-        <h2 className="text-lg font-semibold">{lab(labels, "timeline_title")}</h2>
-        {r.timeline.length ? (
-          <ol className="grid gap-1 text-sm" data-testid="report-timeline">
-            {r.timeline.map((b) => (
-              <li key={b.at} className="grid grid-cols-[8rem_1fr_4rem] items-center gap-2">
-                <span className="text-muted-foreground">{time.format(new Date(b.at))}</span>
-                <span className="h-2 rounded bg-primary" style={{ width: `${Math.max(2, (100 * b.sent) / maxBucket)}%` }} aria-hidden="true" />
-                <span className="text-right tabular-nums">{n(b.sent)}</span>
-              </li>
-            ))}
+    <div className="grid gap-4" data-testid="campaign-report">
+      <div className="grid gap-4 md:grid-cols-2">
+        <section className={card}>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className={heading}>{lab(labels, "results_title")}</h2>
+            {props.canExport ? <ExportCsvButton campaignId={r.campaign.id} labels={labels} /> : null}
+          </div>
+          <ol className="grid gap-3.5">
+            <Bar id="sent" label={lab(labels, "tile_sent")} value={n(s.sent)} share={pct(s.sent, s.recipients)} width={part(s.sent, s.recipients)} />
+            <Bar id="delivered" label={lab(labels, "tile_delivered")} value={n(s.delivered)} share={pct(s.delivered, s.sent)} width={part(s.delivered, s.sent)} />
+            <Bar
+              id="unique_opens"
+              label={lab(labels, "row_opened")}
+              value={n(s.uniqueOpens)}
+              share={rate(s.openRate)}
+              width={(s.openRate ?? 0) * 100}
+              title={s.privacyProxyOpens ? lab(labels, "tile_privacy_opens", { count: n(s.privacyProxyOpens) }) : undefined}
+            />
+            <Bar id="unique_clicks" label={lab(labels, "row_clicked")} value={n(s.uniqueClicks)} share={rate(s.clickRate)} width={(s.clickRate ?? 0) * 100} />
           </ol>
-        ) : (
-          <p className="text-sm text-muted-foreground">{lab(labels, "timeline_empty")}</p>
-        )}
-      </section>
+          {r.frozenAt ? <p className="text-[0.75rem] text-muted-foreground">{lab(labels, "frozen", { date: time.format(new Date(r.frozenAt)) })}</p> : null}
+        </section>
 
-      <section className="grid gap-2">
-        <h2 className="text-lg font-semibold">{lab(labels, "links_title")}</h2>
-        {r.clicksByLink.length ? (
-          <Table data-testid="report-links">
-            <TableHeader>
-              <TableRow>
-                <TableHead>{lab(labels, "col_link")}</TableHead>
-                <TableHead>{lab(labels, "col_url")}</TableHead>
-                <TableHead className="text-right">{lab(labels, "col_unique_clicks")}</TableHead>
-                <TableHead className="text-right">{lab(labels, "col_clicks")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {r.clicksByLink.map((l) => (
-                <TableRow key={l.linkIndex} data-link-index={l.linkIndex}>
-                  <TableCell>{l.linkIndex + 1}</TableCell>
-                  <TableCell className="max-w-[28rem] truncate">{l.url ?? "–"}</TableCell>
-                  <TableCell className="text-right tabular-nums">{n(l.uniqueClicks)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{n(l.clicks)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : (
-          <p className="text-sm text-muted-foreground">{lab(labels, "links_empty")}</p>
-        )}
-      </section>
-
-      <section className="grid gap-2">
-        <h2 className="text-lg font-semibold">{lab(labels, "locales_title")}</h2>
-        <Table data-testid="report-locales">
-          <TableHeader>
-            <TableRow>
-              <TableHead>{lab(labels, "col_locale")}</TableHead>
-              <TableHead className="text-right">{lab(labels, "col_recipients")}</TableHead>
-              <TableHead className="text-right">{lab(labels, "col_sent")}</TableHead>
-              <TableHead className="text-right">{lab(labels, "col_delivered")}</TableHead>
-              <TableHead className="text-right">{lab(labels, "col_opens")}</TableHead>
-              <TableHead className="text-right">{lab(labels, "col_locale_clicks")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {r.byLocale.map((l) => (
-              <TableRow key={l.locale} data-locale={l.locale}>
-                <TableCell>{props.localeNames[l.locale] ?? l.locale}</TableCell>
-                <TableCell className="text-right tabular-nums">{n(l.recipients)}</TableCell>
-                <TableCell className="text-right tabular-nums">{n(l.sent)}</TableCell>
-                <TableCell className="text-right tabular-nums">{n(l.delivered)}</TableCell>
-                <TableCell className="text-right tabular-nums">{n(l.uniqueOpens)}</TableCell>
-                <TableCell className="text-right tabular-nums">{n(l.uniqueClicks)}</TableCell>
-              </TableRow>
+        <section className={card}>
+          <div className="grid gap-1" data-kpi="attributed_revenue">
+            <h2 className={heading}>{lab(labels, "attribution_title")}</h2>
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-[1.75rem] leading-9 font-semibold tabular-nums" data-kpi-value>
+                {money.format(r.attribution.revenueCents / 100)}
+              </span>
+              <span className="text-[0.8125rem] text-muted-foreground" title={lab(labels, "attribution_hint", { days: 7 })}>
+                {lab(labels, "revenue_orders", { orders: n(r.attribution.orders), first: n(r.attribution.firstPurchases) })}
+              </span>
+            </p>
+          </div>
+          <dl className="divide-y divide-border border-t border-border text-[0.8125rem]">
+            <Line id="recipients" label={lab(labels, "tile_recipients")} value={n(s.recipients)} />
+            {skipped.map(([reason, count]) => (
+              <Line key={reason} id={reason} label={`${lab(labels, "tile_skipped")}: ${lab(labels, `reason_${reason}`).toLowerCase()}`} value={n(count)} />
             ))}
-          </TableBody>
-        </Table>
-      </section>
+            {r.campaign.status === "stopped" ? <Line id="not_sent_stopped" label={lab(labels, "tile_not_sent_stopped")} value={n(r.notSentStopped)} /> : null}
+            <Line id="hard_bounced" label={lab(labels, "tile_hard_bounces")} value={n(s.hardBounced)} bad={s.hardBounced > 0} />
+            {s.softBounced ? <Line id="soft_bounced" label={lab(labels, "tile_soft_bounces")} value={n(s.softBounced)} /> : null}
+            <Line id="unsubscribed" label={lab(labels, "tile_unsubscribes")} value={n(s.unsubscribed)} />
+            <Line id="complained" label={lab(labels, "tile_complaints")} value={n(s.complained)} bad={s.complained > 0} />
+          </dl>
+        </section>
+      </div>
 
-      <section className="grid gap-2">
-        <h2 className="text-lg font-semibold">{lab(labels, "bounces_title")}</h2>
-        {r.bounces.length ? (
+      <div className={cn("grid gap-4", locales.length > 1 && "md:grid-cols-2")}>
+        <section className={card}>
+          <h2 className={heading}>{lab(labels, "links_title")}</h2>
+          {r.clicksByLink.length ? (
+            <ol className="grid gap-3.5" data-testid="report-links">
+              {r.clicksByLink.map((l) => (
+                <Bar key={l.linkIndex} id={`link_${l.linkIndex}`} label={l.url?.replace(/^https?:\/\/(www\.)?/, "") ?? "–"} title={l.url ?? undefined} value={n(l.uniqueClicks)} width={part(l.uniqueClicks, topClicks)} />
+              ))}
+            </ol>
+          ) : (
+            <p className="text-[0.8125rem] text-muted-foreground">{lab(labels, "links_empty")}</p>
+          )}
+        </section>
+        {locales.length > 1 ? (
+          <section className={card}>
+            <h2 className={heading}>{lab(labels, "locales_title")}</h2>
+            <ul className="grid gap-3.5" data-testid="report-locales">
+              {locales.map((l) => (
+                <Bar key={l.locale} id={`locale_${l.locale}`} label={props.localeNames[l.locale] ?? l.locale} value={lab(labels, "locale_opened", { opened: n(l.uniqueOpens), sent: n(l.sent) })} share={pct(l.uniqueOpens, l.delivered)} width={part(l.uniqueOpens, l.delivered)} />
+              ))}
+            </ul>
+          </section>
+        ) : null}
+      </div>
+
+      {r.bounces.length ? (
+        <section className="grid gap-2">
+          <h2 className={heading}>{lab(labels, "bounces_title")}</h2>
           <Table data-testid="report-bounces">
             <TableHeader>
               <TableRow>
-                <TableHead>{lab(labels, "col_time")}</TableHead>
                 <TableHead>{lab(labels, "col_recipient")}</TableHead>
                 <TableHead>{lab(labels, "col_type")}</TableHead>
+                <TableHead>{lab(labels, "col_time")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {r.bounces.map((b) => (
                 <TableRow key={b.emailMessageId}>
-                  <TableCell>{b.at ? time.format(new Date(b.at)) : "–"}</TableCell>
                   <TableCell>{b.email ?? "–"}</TableCell>
-                  <TableCell>
-                    <Badge variant={b.kind === "soft" ? "secondary" : "destructive"}>{lab(labels, `type_${b.kind}`)}</Badge>
-                  </TableCell>
+                  <TableCell>{lab(labels, `type_${b.kind}`)}</TableCell>
+                  <TableCell>{b.at ? time.format(new Date(b.at)) : "–"}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-        ) : (
-          <p className="text-sm text-muted-foreground">{lab(labels, "bounces_empty")}</p>
-        )}
-      </section>
+        </section>
+      ) : null}
     </div>
   );
 }
@@ -227,8 +190,8 @@ export function ExportCsvButton(props: { campaignId: string; labels: Labels }) {
     URL.revokeObjectURL(url);
   }
   return (
-    <div className="grid gap-1">
-      <Button variant="outline" onClick={() => void run()} disabled={busy} data-testid="report-export">
+    <div className="grid justify-items-end gap-1">
+      <Button variant="outline" size="sm" onClick={() => void run()} disabled={busy} data-testid="report-export">
         {lab(props.labels, busy ? "exporting" : "export_csv")}
       </Button>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}

@@ -9,12 +9,12 @@ export const events = [
   defineEvent({
     kind: "platform.account_created",
     subject: "person",
-    data: z.object({ user_id: z.string().uuid(), method: z.enum(["magic_link", "booking_flow"]) }),
+    data: z.object({ user_id: z.string().uuid(), method: z.enum(["magic_link", "google", "booking_flow"]) }),
   }),
   defineEvent({
     kind: "platform.signed_in",
     subject: "person",
-    data: z.object({ method: z.enum(["magic_link", "password"]) }),
+    data: z.object({ method: z.enum(["magic_link", "password", "google"]) }),
   }),
   defineEvent({
     kind: "platform.password_set",

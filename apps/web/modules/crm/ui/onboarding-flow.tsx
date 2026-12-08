@@ -228,7 +228,7 @@ export function OnboardingFlow({ start, homeHref, profileHref, prefill, purposes
           aria-valuetext={labels.progress.replace("{step}", String(index + 1)).replace("{total}", String(total))}
           className="h-2 overflow-hidden rounded-full bg-[#212842]/10"
         >
-          <div className="h-full rounded-full bg-[#d1a64a] transition-all duration-500" style={{ width: `${((index + 1) / total) * 100}%` }} />
+          <div className="bar-fill h-full rounded-full bg-[#d1a64a]" style={{ width: `${((index + 1) / total) * 100}%` }} />
         </div>
         <p className="text-sm text-[#212842]/60">{labels.progress.replace("{step}", String(index + 1)).replace("{total}", String(total))}</p>
       </header>

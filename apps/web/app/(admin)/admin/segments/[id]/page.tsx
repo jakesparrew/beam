@@ -6,6 +6,8 @@ import { adminLocale, softTranslator, translator } from "@/lib/i18n";
 import { getSegment, listSegments, listTags } from "@/modules/crm/queries";
 import { listSegmentMembers, segmentBuilderLabels } from "@/modules/crm/segments/queries";
 import { RefreshNowButton, SegmentBuilder, StaticMembers } from "@/modules/crm/ui/segment-builder";
+import { PageHeader } from "@/modules/platform/ui/admin-kit";
+import { BackLink } from "@/modules/platform/ui/admin-list-kit";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -40,17 +42,15 @@ export default async function SegmentPage({ params, searchParams }: { params: Pr
   const dateFmt = new Intl.DateTimeFormat(locale, { timeZone: "Europe/Brussels", dateStyle: "medium", timeStyle: "short" });
 
   return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="grid gap-1">
-          <h1 className="text-2xl font-semibold">{segment.name}</h1>
-          <p className="text-sm text-muted-foreground">
-            {segment.lastCount !== null ? b("count", { count: segment.lastCount }) : "—"}
-            {segment.lastCountedAt ? ` · ${b("last_counted", { date: dateFmt.format(segment.lastCountedAt) })}` : ""}
-          </p>
-        </div>
-        {canEdit ? <RefreshNowButton segmentId={id} labels={{ refresh: b("refresh_now"), queued: b("refresh_queued"), error: tr("crm.common.error") }} /> : null}
-      </div>
+    <div className="grid gap-4">
+      <BackLink href="/admin/segments">{tr("crm.segments.list.title")}</BackLink>
+      <PageHeader
+        title={segment.name}
+        description={
+          segment.lastCount === null ? undefined : `${b("count", { count: segment.lastCount })}${segment.lastCountedAt ? ` · ${b("last_counted", { date: dateFmt.format(segment.lastCountedAt) })}` : ""}`
+        }
+        actions={canEdit ? <RefreshNowButton segmentId={id} labels={{ refresh: b("refresh_now"), queued: b("refresh_queued"), error: tr("crm.common.error") }} /> : null}
+      />
       {segment.refreshError ? (
         <Alert variant="destructive">
           <AlertDescription>{b("refresh_error", { error: segment.refreshError })}</AlertDescription>

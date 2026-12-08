@@ -2,7 +2,8 @@
  * crm-P6 companies (rule 3.45, crm spec 2.7): `upsertCompany` matches on VAT then name and is
  * idempotent, `addCompanyContact` twice creates one row, a partner company lists the persons it
  * referred, VAT normalisation and uniqueness, one person as customer and contact, the partial
- * unique primary contact, and ending a contact keeps its history.
+ * unique primary contact, and ending a contact keeps its history. The screens: a new company with
+ * its main contact in one save, who to call in the list, the search, and the worded history.
  */
 import { randomBytes, randomInt } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -27,7 +28,8 @@ vi.mock("next/server", () => ({ after: () => undefined }));
 
 const api = await import("./api");
 const actions = await import("./actions");
-const { getCompany: getCompanyDetail, listCompanies } = await import("./queries");
+const { getCompany: getCompanyDetail, getCompanyHistory, listCompanies } = await import("./queries");
+const { translator } = await import("@/lib/i18n");
 const auth = await import("@/lib/auth");
 const { and, eq, setAppDb } = await import("@/lib/ctx");
 const { makeCtx, resetRuntime, staffActor } = await import("@/lib/testing");
@@ -230,6 +232,53 @@ describe("contacts", () => {
   });
 });
 
+describe("the companies screens", () => {
+  it("creates a company with its main contact in one save, and nothing when the contact's email is a client's", async () => {
+    const owner = await makeUser(h.db, { roleKey: "owner" });
+    const { token } = await auth.createAuthSession(h.db, { userId: owner.id, audience: "staff", roleKey: "owner", now: new Date(), mfaAt: new Date() });
+    jar.set(auth.SESSION_COOKIE, token);
+    const name = `One Save ${randomInt(1e9)}`;
+    const email = `one-save-${randomInt(1e9)}@example.com`;
+    const input = { name, status: "customer", isPartner: false, contact: { newPerson: { firstName: "Ann", lastName: "Peeters", email, locale: "nl-BE", acquisition: { source: "manual" } } } } as const;
+    expect(await actions.saveCompany(input)).toMatchObject({ ok: true });
+    const [row] = await listCompanies(h.db, { q: name });
+    expect(row).toMatchObject({ contacts: 1, mainContact: { name: "Ann Peeters", email } });
+
+    expect(await actions.saveCompany({ ...input, name: `${name} again` })).toMatchObject({
+      ok: false,
+      error: { message: "email_taken", fields: { personId: row!.mainContact!.personId } },
+    });
+    expect(await listCompanies(h.db, { q: `${name} again` })).toEqual([]);
+  });
+
+  it("lists who to call (the main contact, else the first current one) and finds a company by its current contacts", async () => {
+    const company = await newCompany();
+    const surname = `Zoek${randomInt(1e9)}`;
+    const anna = await makePerson(h.db, { firstName: "Anna", lastName: surname });
+    const bram = await makePerson(h.db, { firstName: "Bram", lastName: surname });
+    const found = async () => (await listCompanies(h.db, { q: surname })).map((r) => [r.id, r.mainContact?.name, r.contacts]);
+    expect(await listCompanies(h.db, { q: company.name })).toEqual([expect.objectContaining({ contacts: 0, mainContact: null })]);
+    const first = await api.linkStaffContact(ctx(), { companyId: company.id, personId: anna.id, isPrimary: false });
+    const second = await api.linkStaffContact(ctx(), { companyId: company.id, personId: bram.id, isPrimary: true });
+    expect(await found()).toEqual([[company.id, `Bram ${surname}`, 2]]);
+    await api.updateStaffContact(ctx(), { contactId: second.contactId, endedOn: "2026-06-30" });
+    expect(await found()).toEqual([[company.id, `Anna ${surname}`, 1]]);
+    await api.updateStaffContact(ctx(), { contactId: first.contactId, endedOn: "2026-06-30" });
+    expect(await found()).toEqual([]);
+  });
+
+  it("words the history with the contacts' names and the form's labels", async () => {
+    const { companyId } = await api.saveStaffCompany(ctx(), { name: "Before BV", status: "customer", isPartner: false });
+    const person = await makePerson(h.db, { firstName: "Ann", lastName: "Peeters" });
+    const { contactId } = await api.linkStaffContact(ctx(), { companyId, personId: person.id, isPrimary: true });
+    await api.updateStaffContact(ctx(), { contactId, endedOn: "2026-06-30" });
+    await api.saveStaffCompany(ctx(), { id: companyId, name: "After BV", status: "customer", isPartner: true });
+    const history = await getCompanyHistory(h.db, (await getCompanyDetail(h.db, companyId))!, "en", translator("en"));
+    expect(history).toHaveLength(4);
+    expect(history.map((r) => r.summary)).toEqual(expect.arrayContaining(["Ann Peeters added as a contact", "Ann Peeters no longer works here", "Changed: Company name, Refers clients"]));
+  });
+});
+
 describe("partner companies", () => {
   it("lists the persons a partner company referred", async () => {
     const partner = await newCompany({ name: "Partner Gym", isPartner: true, partnerCommissionPct: "15.00" });
@@ -247,6 +296,6 @@ describe("partner companies", () => {
     expect(await api.listPartnerCompanies(h.db)).toContainEqual({ id: partner.id, name: "Partner Gym", commissionPct: 15 });
     expect(await api.getCompany(h.db, partner.id)).toEqual({ id: partner.id, name: "Partner Gym", vatNumber: null, status: "target", isPartner: true, commissionPct: 15 });
     expect(await api.getCompany(h.db, "00000000-0000-4000-8000-000000000000")).toBeNull();
-    expect((await listCompanies(h.db, { isPartner: true })).map((c) => c.id)).toContain(partner.id);
+    expect((await listCompanies(h.db, { status: "partner" })).map((c) => c.id)).toContain(partner.id);
   });
 });

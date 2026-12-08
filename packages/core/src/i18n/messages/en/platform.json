@@ -73,9 +73,25 @@
       "open_go_live": "Open the go-live gate",
       "more": "More",
       "website": "To the website",
-      "search_label": "Search clients",
-      "search_placeholder": "Search clients…",
-      "soon": "Coming soon"
+      "search_label": "Search",
+      "search_placeholder": "Search a client, company or page…",
+      "soon": "Coming soon",
+      "search_open": "Search",
+      "search_close": "Close",
+      "search_persons": "Clients",
+      "search_companies": "Companies",
+      "search_pages": "Pages",
+      "search_in_list": "Search “{q}” in this list",
+      "search_all": "Show all clients with “{q}”",
+      "search_none": "No client or company found for “{q}”.",
+      "search_busy": "Searching…",
+      "quick": "Quick actions",
+      "quick_booking": "New booking",
+      "quick_client": "New client",
+      "quick_mail": "Send an email",
+      "quick_sale": "Sell at the till",
+      "quick_newsletter": "New newsletter",
+      "quick_session": "New session"
     },
     "permissions": {
       "settings_write": "Change platform and module settings",
@@ -395,8 +411,8 @@
       "col_duration": "Duration (ms)"
     },
     "portal_login": {
-      "title": "Sign in to your BEAM account",
-      "intro": "Enter your email address and we send you a sign-in link. No password needed.",
+      "title": "Sign in or create an account",
+      "intro": "New here? Your account is created for you. No password needed.",
       "email": "Email address",
       "submit": "Send me a link",
       "submitting": "Sending…",
@@ -418,7 +434,12 @@
       "error_body": "Sign-in links work once and for 15 minutes. Request a new one below.",
       "error_staff": "This address belongs to a staff account. Use a different address.",
       "error_denied": "You cannot sign in with this account. Contact us if you think this is a mistake.",
-      "back": "Back to sign in"
+      "back": "Back to sign in",
+      "google": "Continue with Google",
+      "or": "or with your email address",
+      "google_failed": "Signing in with Google did not work. Try again, or use the email link below.",
+      "error_title_other": "You are not signed in yet",
+      "error_email_check": "For this address we first check that the mailbox is yours. Request a link below and you are in."
     },
     "portal_security": {
       "title": "Security",
@@ -450,7 +471,6 @@
       "search": "Search",
       "clear_all": "Clear all",
       "remove_filter": "Remove filter",
-      "search_shortcut": "Press / to search",
       "more_actions": "More actions"
     },
     "settings": {

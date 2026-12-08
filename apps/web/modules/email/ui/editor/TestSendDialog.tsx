@@ -6,6 +6,7 @@
  * assessment outcome, or a real contact for staff with `persons.read`). The subject arrives with
  * a `[TEST]` prefix.
  */
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   Alert,
@@ -48,10 +49,13 @@ export type TestSendDialogProps = {
   onSent?: () => void;
   /** The small, borderless trigger of the builder's top bar. */
   compact?: boolean;
+  /** A text link as trigger (the checklist of the Send step), which refreshes the page after sending. */
+  link?: boolean;
 };
 
 export function TestSendDialog(props: TestSendDialogProps) {
   const { labels } = props;
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [to, setTo] = useState(props.defaultTo);
   const [locales, setLocales] = useState<Locale[]>(["nl-BE"]);
@@ -76,6 +80,7 @@ export function TestSendDialog(props: TestSendDialogProps) {
       if (result.ok) {
         setMessage({ ok: true, text: lab(labels, "test_sent", { count: result.data.messageIds.length }) });
         props.onSent?.();
+        if (props.link) router.refresh();
       } else {
         const key = `error_${result.error.message}`;
         setMessage({ ok: false, text: labels[key] ? lab(labels, key) : lab(labels, "error_generic") });
@@ -88,7 +93,14 @@ export function TestSendDialog(props: TestSendDialogProps) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" size={props.compact ? "sm" : "default"} className={props.compact ? "bg-card" : undefined} disabled={props.disabled || (!props.hasDraft && !props.hasCurrent)} data-testid="test-send">
+        <Button
+          type="button"
+          variant={props.link ? "link" : "outline"}
+          size={props.compact ? "sm" : "default"}
+          className={props.link ? "h-auto p-0 text-[0.8125rem] font-semibold text-foreground underline" : props.compact ? "bg-card" : undefined}
+          disabled={props.disabled || (!props.hasDraft && !props.hasCurrent)}
+          data-testid="test-send"
+        >
           {lab(labels, "test_send")}
         </Button>
       </DialogTrigger>

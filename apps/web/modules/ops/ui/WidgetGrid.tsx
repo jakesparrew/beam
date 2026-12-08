@@ -106,7 +106,7 @@ function WidgetBody({ w, labels, locale }: { w: WidgetView; labels: WidgetGridLa
               <span className="tabular-nums">{b.value}</span>
             </div>
             <div className="h-2 rounded bg-muted" aria-hidden="true">
-              <div className="h-2 rounded bg-primary" style={{ width: `${Math.round((Math.abs(b.raw) / max) * 100)}%` }} />
+              <div className="bar-fill h-2 rounded bg-primary" style={{ width: `${Math.round((Math.abs(b.raw) / max) * 100)}%` }} />
             </div>
           </li>
         ))}

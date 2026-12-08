@@ -73,7 +73,7 @@ export function DayView({ items, banner, empty, canWrite, labels }: { items: Day
                   aria-valuenow={s.used}
                   aria-valuetext={s.bookedLabel}
                 >
-                  <div className={cn("h-full", pct >= 100 ? "bg-destructive" : "bg-primary")} style={{ width: `${pct}%` }} />
+                  <div className={cn("bar-fill h-full", pct >= 100 ? "bg-destructive" : "bg-primary")} style={{ width: `${pct}%` }} />
                 </div>
                 <span className="flex flex-wrap gap-2 text-sm text-muted-foreground">
                   <span>{s.bookedLabel}</span>

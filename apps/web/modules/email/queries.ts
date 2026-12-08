@@ -45,7 +45,7 @@ import { campaignAttributionTotals, type AttributionTotals } from "./server/attr
 import type { ComplaintState } from "./server/complaints";
 import { getCampaignReport as baseCampaignReport, type CampaignReport as BaseCampaignReport } from "./server/reports";
 import type { DeliveryCheck, EmailHealth } from "./server/delivery-watch";
-import { listCampaignRows, listRecipientRows, loadCampaignDetail, maskEmail, type CampaignDetail } from "./server/campaigns";
+import { listCampaignRows, listRecipientRows, loadCampaignDetail, loadSendProgress, maskEmail, type CampaignDetail } from "./server/campaigns";
 import { buildPreview, editorFrame, personRecipient, samplePersona, type EditorFrame, type PreviewResult } from "./server/preview";
 import { draftVersionOf, listTemplateRows, loadTemplateDetail, loadTemplateVersion, transactionalModules, versionById, type TemplateDetail } from "./server/templates";
 
@@ -124,6 +124,8 @@ export async function getPreview(db: DbOrTx, input: GetPreviewArgs, opts: { canR
   }
   return buildPreview(db, { template, version, locale: args.locale, recipient, ...(opts.now ? { now: opts.now } : {}) });
 }
+
+export { loadSendProgress };
 
 export function listCampaigns(db: DbOrTx, input: ListCampaignsArgs = {}) {
   return listCampaignRows(db, input);

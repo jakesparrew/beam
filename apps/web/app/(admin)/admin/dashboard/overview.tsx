@@ -59,10 +59,13 @@ const focusRing = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus
 // Card and row: the two clickable shapes of the page
 // ---------------------------------------------------------------------------------------------
 
-/** A titled list. With `href` the whole card opens its section; rows sit above that link. */
+/**
+ * A titled list. With `href` the whole card opens its section; rows sit above that link. Cards
+ * next to each other are equally high: the rows of the shorter one spread out (`LIST`, `ROW`).
+ */
 function Card({ title, href, note, children, footer, ...rest }: { title: string; href?: Href | null; note?: ReactNode; children: ReactNode; footer?: ReactNode; "data-testid"?: string }) {
   return (
-    <section className={cn("group/card relative min-w-0 rounded-xl border border-border bg-card shadow-[var(--bo-shadow)] transition-colors", href && "hover:border-foreground/20")} {...rest}>
+    <section className={cn("group/card @container relative flex min-w-0 flex-col rounded-xl border border-border bg-card shadow-[var(--bo-shadow)] transition-colors", href && "hover:border-foreground/20")} {...rest}>
       <header className="flex items-center justify-between gap-3 px-4 pt-3 pb-1.5">
         <h2 className="min-w-0 text-[0.875rem] leading-6 font-semibold tracking-[-0.01em]">
           {href ? (
@@ -78,18 +81,21 @@ function Card({ title, href, note, children, footer, ...rest }: { title: string;
           {href ? <NavIcon icon="chevron-right" className="size-4 shrink-0 transition-transform group-hover/card:translate-x-0.5" /> : null}
         </span>
       </header>
-      <div className="pb-2">{children}</div>
+      <div className="flex flex-1 flex-col pb-2">{children}</div>
       {footer ? <footer className="relative flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-[0.75rem] text-muted-foreground">{footer}</footer> : null}
     </section>
   );
 }
 
-const Empty = ({ children }: { children: ReactNode }) => <p className="px-4 py-5 text-center text-[0.8125rem] text-muted-foreground">{children}</p>;
+const LIST = "flex flex-1 flex-col";
+const ROW = "max-h-20 grow";
+
+const Empty = ({ children }: { children: ReactNode }) => <p className="grid flex-1 place-items-center px-4 py-5 text-center text-[0.8125rem] text-muted-foreground">{children}</p>;
 
 /** One person in a list: the row opens `href` (the booking, the payment), the name opens the client. */
 function PersonRow({ href, label, personId, name, sub, right, ...rest }: { href: Route | null; label: string; personId: string | null; name: string; sub?: ReactNode; right?: ReactNode; "data-testid"?: string }) {
   return (
-    <li className={cn("relative flex items-center gap-3 px-4 py-1.5", href && "transition-colors hover:bg-[var(--bo-row-hover)]")} {...rest}>
+    <li className={cn(ROW, "relative flex items-center gap-3 px-4 py-1.5", href && "transition-colors hover:bg-[var(--bo-row-hover)]")} {...rest}>
       {href ? <Link href={href} aria-label={label} className={cn("absolute inset-0", focusRing)} /> : null}
       <Initials name={name} />
       <span className="grid min-w-0 flex-1 leading-tight">
@@ -142,7 +148,7 @@ function SessionLine({ s, href, now, tr, locale }: { s: CapacitySlot; href: Rout
         {formatTime(s.startsAt, locale)} – {formatTime(s.endsAt, locale)}
       </span>
       <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-muted-foreground">{s.title || tr(`ops.dashboard.overview.kind_${s.kind}`)}</span>
-      {running ? <StatusPill tone="info">{tr(`${K}.now_running`)}</StatusPill> : over ? <StatusPill tone="muted">{tr(`${K}.status_past`)}</StatusPill> : full ? <StatusPill tone="full">{tr(`${K}.full`)}</StatusPill> : null}
+      {running ? <StatusPill tone="info" live>{tr(`${K}.now_running`)}</StatusPill> : over ? <StatusPill tone="muted">{tr(`${K}.status_past`)}</StatusPill> : full ? <StatusPill tone="full">{tr(`${K}.full`)}</StatusPill> : null}
       <HatchedBar value={s.booked + s.held} max={s.capacity} tone={over ? "muted" : full ? "full" : "gold"} className="hidden w-16 shrink-0 sm:block" />
       <span className="w-10 shrink-0 text-right text-[0.8125rem] font-semibold tabular-nums">
         {s.booked + s.held}
@@ -150,7 +156,7 @@ function SessionLine({ s, href, now, tr, locale }: { s: CapacitySlot; href: Rout
       </span>
     </>
   );
-  const cls = "relative flex items-center gap-3 bg-muted px-4 py-2";
+  const cls = "relative flex grow items-center gap-3 bg-muted px-4 py-2";
   return href ? (
     <Link href={href} className={cn(cls, "transition-colors hover:bg-[var(--bo-track)]", focusRing)} data-testid="daily-slot">
       {body}
@@ -170,12 +176,12 @@ function DayBookings({ slots, clients, day, today, access, now, tr, locale }: { 
       data-testid="daily-capacity"
     >
       {slots.length === 0 ? <Empty>{tr(`${K}.no_sessions`)}</Empty> : null}
-      <ol className="grid gap-1">
+      <ol className={cn(LIST, "gap-1 empty:hidden")}>
         {slots.map((s) => {
           const here = (clients ?? []).flatMap((c) => c.sessions.filter((x) => x.sessionId === s.sessionId).map((x) => ({ c, bookingId: x.bookingId })));
           const href = access.bookings ? (`/admin/sessions/${s.sessionId}` as Route) : null;
           return (
-            <li key={s.sessionId} className="min-w-0">
+            <li key={s.sessionId} className={cn("flex min-w-0 flex-col", here.length === 0 && ROW)}>
               <SessionLine s={s} href={href} now={now} tr={tr} locale={locale} />
               {here.length ? (
                 <ul className="py-1" data-testid="daily-clients">
@@ -316,7 +322,7 @@ function RecentBookings({ rows, today, tr, locale }: { rows: RecentBooking[]; to
   return (
     <Card title={tr(`${K}.recent_bookings`)} href="/admin/bookings" data-testid="recent-bookings">
       {rows.length === 0 ? <Empty>{tr(`${K}.recent_bookings_empty`)}</Empty> : null}
-      <ul>
+      <ul className={cn(LIST, "empty:hidden")}>
         {rows.map((b) => {
           const tone = BOOKING_TONE[b.status];
           return (
@@ -363,7 +369,7 @@ function RecentPayments({ rows, revenue, day, today, tr, locale }: { rows: Recen
       }
     >
       {rows.length === 0 ? <Empty>{tr(`${K}.recent_payments_empty`)}</Empty> : null}
-      <ul>
+      <ul className={cn(LIST, "empty:hidden")}>
         {rows.map((p) => {
           const name = p.name ?? tr("commerce.admin_orders.walk_in");
           return (
@@ -394,7 +400,7 @@ function FollowUp({ cards, cardHref, tr }: { cards: ActionCard[]; cardHref: (key
   return (
     <Card title={tr("ops.dashboard.overview.to_do")} data-testid="follow-up">
       {busy.length === 0 ? <Empty>{tr("ops.dashboard.overview.all_clear")}</Empty> : null}
-      <ul>
+      <ul className="grid @3xl:grid-cols-2 @5xl:grid-cols-4">
         {busy.map((c) => (
           <li key={c.key}>
             <Link href={cardHref(c.key)} title={tr(`ops.dashboard.card.${c.key}.hint`)} className={cn("flex items-center gap-3 px-4 py-1.5 transition-colors hover:bg-[var(--bo-row-hover)]", focusRing)} data-testid={`follow-up-${c.key}`}>
@@ -461,16 +467,13 @@ export async function DashboardOverview({ ctx, tr, day, access, errors, cards, c
   return (
     <div className="grid gap-4">
       <KpiStrip items={kpis} data-testid="daily-kpis" />
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-        <div className="grid min-w-0 gap-4">
-          <DayBookings slots={capacity.slots} clients={clients} day={day} today={today} access={access} now={now} tr={tr} locale={locale} />
-          <NextDays week={week} access={access} errors={errors} now={now} tr={tr} locale={locale} />
-          <FollowUp cards={cards} cardHref={cardHref} tr={tr} />
-        </div>
-        <div className="grid min-w-0 gap-4">
-          {bookings ? <RecentBookings rows={bookings} today={today} tr={tr} locale={locale} /> : null}
-          {payments ? <RecentPayments rows={payments} revenue={period("day")} day={day} today={today} tr={tr} locale={locale} /> : null}
-        </div>
+      {/* Pairs: each row of cards starts and ends on one line; an odd last card takes the full width. */}
+      <div className="grid gap-4 xl:grid-cols-2 xl:[&>:last-child:nth-child(odd)]:col-span-2">
+        <DayBookings slots={capacity.slots} clients={clients} day={day} today={today} access={access} now={now} tr={tr} locale={locale} />
+        {bookings ? <RecentBookings rows={bookings} today={today} tr={tr} locale={locale} /> : null}
+        <NextDays week={week} access={access} errors={errors} now={now} tr={tr} locale={locale} />
+        {payments ? <RecentPayments rows={payments} revenue={period("day")} day={day} today={today} tr={tr} locale={locale} /> : null}
+        <FollowUp cards={cards} cardHref={cardHref} tr={tr} />
       </div>
     </div>
   );

@@ -23,7 +23,7 @@ Stack, Google Search Console). Every step in the back-office needs `site.publish
 1. On WordPress: **Tools, Export**. Export pages, posts and media **separately** (one file per content
    type). The import refuses a file over 10 MB (rule 65); split further by date range if a file is
    still too large.
-2. On `staging`, open **Website, WordPress import** (`/admin/site/imports`). Upload each file with
+2. On `staging`, open **Website, More, WordPress import** (`/admin/site/imports`). Upload each file with
    the old site address `https://beam.be` and the default language `Nederlands`. Upload the
    **media file first**: pages then find their images in the media library.
 3. Wait for the status **Ready to map** (the screen refreshes itself). If the status is **Failed**
@@ -71,13 +71,14 @@ the rollback values.
 - **Redirect coverage at 100 %** of the old paths with traffic: on each import's page,
   "Old addresses without a page or redirect" lists every old path that resolves to neither a live
   page nor a redirect. Compare it with the top pages of the last 12 months in Google Analytics or
-  Search Console; add redirects under **Website, Redirects** for every path with traffic.
+  Search Console; add redirects under **Website, More, Redirects** for every path with traffic.
 - **Legal pages** published in nl, fr and en: privacy notice (names Vibrant Lifestyle Collective
   BV), terms with every chapter of rule 62 (general conditions, house rules, health
   self-declaration, cancellation policy, no right of withdrawal for date-specific bookings next to
   the 14-day withdrawal for undated purchases, membership conditions), cookie notice,
   **accessibility statement** (WCAG 2.1 AA, known exceptions, date of the last check, contact
-  email) and **guardian consent**. `/admin/site` shows no red go-live banner.
+  email) and **guardian consent**. The line of points to check on
+  `/admin/site` is gone or has no red dot.
 - **Company details** in `/admin/settings`: legal name, registered address, enterprise number, support
   email and phone; the footer shows them on every page.
 - Opening hours set (`opening_hours_missing` absent on `/admin/site`), the three menus complete.
@@ -106,7 +107,7 @@ the rollback values.
   expects status 200 and the keyword from `settings.company.trade_name`, alert after 2 failures to
   `#beam-alerts`, severity Critical (the public site is the booking entry). It counts towards the
   99.5 % monthly uptime target of the monthly report.
-- During the first week, check daily: **Website, Redirects** (redirects with hits show which old
+- During the first week, check daily: **Website, More, Redirects** (redirects with hits show which old
   links are used), Search Console coverage errors (404s from old URLs: add a redirect for each), and
   the 404 log in Sentry.
 

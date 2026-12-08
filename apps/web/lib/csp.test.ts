@@ -49,7 +49,7 @@ describe("buildCsp (PL-67)", () => {
     expect(csp).not.toContain("unsafe-eval");
     expect(directive(csp, "object-src")).toBe("object-src 'none'");
     expect(directive(csp, "base-uri")).toBe("base-uri 'self'");
-    expect(directive(csp, "form-action")).toBe("form-action 'self' https://www.mollie.com");
+    expect(directive(csp, "form-action")).toBe("form-action 'self' https://www.mollie.com https://accounts.google.com");
     expect(directive(csp, "default-src")).toBe("default-src 'self'");
   });
 });

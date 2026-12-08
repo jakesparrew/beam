@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Route } from "next";
-import { cn } from "@beam/ui";
+import { buttonVariants, cn, DayTile, NavIcon } from "@beam/ui";
 import { addDays, brusselsDate, brusselsTime, isoWeekday, zonedTimeToUtc, type SessionKind } from "@beam/core/booking";
 import { formatDate, formatTime, type Locale, type LocalizedText } from "@beam/core/i18n";
 import { hasPermission, requireStaff } from "@/lib/auth";
@@ -8,10 +8,11 @@ import { getAppDb } from "@/lib/ctx";
 import { adminLocale, translator } from "@/lib/i18n";
 import { listExceptions, listSessionsInRange, type SessionBlock } from "@/modules/booking/queries";
 import { CalendarWeek, type CalendarDay } from "@/modules/booking/ui/calendar-week";
-import { OccupancyBar, PageHeader, PeriodSwitch, PrimaryAction, Segmented, StatusPill, Surface, td, th, type Tone } from "@/modules/platform/ui/admin-kit";
+import { OccupancyBar, PeriodSwitch, PrimaryAction, Segmented, StatusPill, Surface, td, th, type Tone } from "@/modules/platform/ui/admin-kit";
 import { ListToolbar, listToolbarLabels } from "@/modules/platform/ui/admin-list-kit";
 
 const KINDS = ["day", "night", "event"] as const;
+const KIND_ICON: Partial<Record<SessionKind, string>> = { day: "sun", night: "moon" };
 const L = "booking.list";
 
 const show = (text: LocalizedText | null | undefined, locale: Locale) => text?.[locale] || text?.["nl-BE"] || text?.en || text?.["fr-BE"] || "";
@@ -21,9 +22,9 @@ const mondayOf = (onDate: string) => addDays(onDate, 1 - isoWeekday(onDate));
 
 /**
  * `/admin/sessions` (`bookings.read`, booking spec 5.1): the sessions of one week, Monday to
- * Sunday, filtered by kind. The list view (default, owner review November 2026) shows each day as
- * a group of rows with fixed columns: time, session, occupancy, free places, waiting list and
- * status; `?view=week` keeps the week calendar. One primary action (a new session,
+ * Sunday, filtered by kind. The list view (default, owner review November and December 2026)
+ * shows each day as a calendar page with its totals, which opens that day, and beside it the day's
+ * sessions in fixed columns: time, session, occupancy, free places, waiting list and status; `?view=week` keeps the week calendar. One primary action (a new session,
  * `bookings.override`); the schedule, closing days and blocked places live under Settings and on
  * the session page.
  */
@@ -95,13 +96,13 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
     return { tone: "ok", label: tr(`${L}.status_open`) };
   };
 
+  const canBook = hasPermission(actor, "bookings.write");
+
   return (
     <div className="grid gap-5">
-      <PageHeader
+      <ListToolbar
         title={tr("booking.calendar.title")}
         actions={hasPermission(actor, "bookings.override") ? <PrimaryAction href="/admin/sessions/new">+ {tr("booking.calendar.new_session")}</PrimaryAction> : null}
-      />
-      <ListToolbar
         labels={listToolbarLabels(tr)}
         search={{ placeholder: tr(`${L}.search_placeholder`), defaultValue: q }}
         hidden={{ week: sp.week ? week : undefined, kind, view: view === "week" ? view : undefined }}
@@ -138,49 +139,71 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
       ) : (
         <Surface flush data-testid="sessions-list">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[46rem] text-[0.8125rem]">
+            <table className="w-full min-w-[50rem] text-[0.8125rem]">
               <thead className="bg-[#faf9f6]">
                 <tr className="border-b border-border">
-                  <th scope="col" className={cn(th, "w-36")}>{tr(`${L}.col_time`)}</th>
+                  <th scope="col" className={cn(th, "w-20 sm:w-56")}>{tr(`${L}.col_day`)}</th>
+                  <th scope="col" className={cn(th, "w-40")}>{tr(`${L}.col_time`)}</th>
                   <th scope="col" className={th}>{tr(`${L}.col_session`)}</th>
                   <th scope="col" className={cn(th, "w-48")}>{tr(`${L}.col_occupancy`)}</th>
                   <th scope="col" className={cn(th, "w-20 text-right")}>{tr(`${L}.col_free`)}</th>
                   <th scope="col" className={cn(th, "w-24 text-right")}>{tr(`${L}.col_waiting`)}</th>
                   <th scope="col" className={cn(th, "w-28")}>{tr(`${L}.col_status`)}</th>
+                  {canBook ? (
+                    <th scope="col" className={cn(th, "w-20")}>
+                      <span className="sr-only">{tr(`${L}.book`)}</span>
+                    </th>
+                  ) : null}
                 </tr>
               </thead>
               {days.map((d) => {
                 const dayBlocks = blocks.filter((b) => brusselsDate(b.startsAt) === d.onDate);
                 const booked = dayBlocks.reduce((n, b) => n + b.booked + b.held, 0);
                 const capacity = dayBlocks.reduce((n, b) => n + b.capacity, 0);
+                const dayHead = (
+                  <th scope="rowgroup" rowSpan={dayBlocks.length || 1} className="border-r border-border bg-[#fcfbf9] p-0 text-left align-top font-normal">
+                    <Link href={`/admin/sessions/day/${d.onDate}` as Route} title={d.label} className="group/day flex items-center gap-3 py-2.5 pr-3 pl-4 text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+                      <DayTile date={d.onDate} locale={locale} tone={d.isToday ? "today" : d.onDate < today || !dayBlocks.length ? "muted" : "default"} />
+                      <span className="sr-only">{d.label}</span>
+                      <span className="hidden min-w-0 gap-0.5 text-[0.75rem] leading-snug text-muted-foreground sm:grid">
+                        {d.isToday ? <StatusPill tone="gold" className="w-fit">{tr(`${L}.today_badge`)}</StatusPill> : null}
+                        {d.closedLabel ? <span className="font-medium text-[var(--status-bad)]">{d.closedLabel}</span> : null}
+                        {dayBlocks.length ? (
+                          <>
+                            <span className="font-semibold text-foreground group-hover/day:underline">{tr(`${L}.day_sessions`, { count: dayBlocks.length })}</span>
+                            <span className="tabular-nums">{tr(`${L}.day_booked`, { booked, capacity })}</span>
+                          </>
+                        ) : null}
+                      </span>
+                    </Link>
+                  </th>
+                );
                 return (
-                  <tbody key={d.onDate} data-day={d.onDate}>
-                    <tr className="border-b border-border bg-[#fcfbf9]">
-                      <th scope="rowgroup" colSpan={6} className="px-5 py-2 text-left font-normal">
-                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                          <span className="text-[0.8125rem] font-semibold first-letter:uppercase">{d.label}</span>
-                          {d.isToday ? <StatusPill tone="info">{tr(`${L}.today_badge`)}</StatusPill> : null}
-                          {d.closedLabel ? <StatusPill tone="bad">{d.closedLabel}</StatusPill> : null}
-                          <span className="text-[0.75rem] text-muted-foreground">
-                            {dayBlocks.length ? tr(`${L}.day_summary`, { count: dayBlocks.length, booked, capacity }) : tr(`${L}.day_empty`)}
-                          </span>
-                        </span>
-                      </th>
-                    </tr>
-                    {dayBlocks.map((b) => {
+                  <tbody key={d.onDate} data-day={d.onDate} className="border-t-2 border-[var(--bo-track)] first-of-type:border-t-0">
+                    {dayBlocks.length === 0 ? (
+                      <tr>
+                        {dayHead}
+                        <td colSpan={canBook ? 7 : 6} className={cn(td, "text-muted-foreground")}>{tr(`${L}.day_empty`)}</td>
+                      </tr>
+                    ) : null}
+                    {dayBlocks.map((b, i) => {
                       const st = state(b);
                       const past = b.endsAt.getTime() < now.getTime();
                       const link = `/admin/sessions/${b.id}` as Route;
                       return (
-                        <tr key={b.id} className={cn("border-b border-border hover:bg-[#faf9f6]", past && "text-muted-foreground")} data-testid="sessions-row">
-                          <td className={cn(td, "font-semibold whitespace-nowrap")}>
+                        <tr key={b.id} className={cn("border-b border-border last:border-b-0 hover:bg-[#faf9f6]", past && "text-muted-foreground")} data-testid="sessions-row">
+                          {i === 0 ? dayHead : null}
+                          <td className={cn(td, "font-semibold whitespace-nowrap first:pl-3")}>
                             <Link href={link} className="hover:underline">
                               {formatTime(b.startsAt, locale)}–{formatTime(b.endsAt, locale)}
                             </Link>
                           </td>
                           <td className={td}>
                             <Link href={link} className="flex flex-wrap items-center gap-x-2 gap-y-1 hover:underline">
-                              <span className={cn("font-medium", !past && "text-foreground")}>{show(b.title, locale)}</span>
+                              <span className={cn("flex items-center gap-2 font-medium", !past && "text-foreground")}>
+                                <NavIcon icon={KIND_ICON[b.kind] ?? "calendar-days"} className="size-4 shrink-0 text-muted-foreground" />
+                                {show(b.title, locale)}
+                              </span>
                               {(() => {
                                 const kindText = b.eventCategory ? tr(`booking.eventCategory.${b.eventCategory}`) : tr(`booking.kind.${b.kind}`);
                                 return kindText === show(b.title, locale) ? null : <span className="text-[0.75rem] text-muted-foreground">{kindText}</span>;
@@ -196,6 +219,15 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
                           <td className={td}>
                             <StatusPill tone={st.tone}>{st.label}</StatusPill>
                           </td>
+                          {canBook ? (
+                            <td className={cn(td, "text-right")}>
+                              {!past && b.status === "open" && b.availableTotal > 0 ? (
+                                <Link href={`/admin/bookings/new?sessionId=${b.id}` as Route} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                                  {tr(`${L}.book`)}
+                                </Link>
+                              ) : null}
+                            </td>
+                          ) : null}
                         </tr>
                       );
                     })}

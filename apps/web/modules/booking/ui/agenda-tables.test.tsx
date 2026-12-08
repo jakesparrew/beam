@@ -79,7 +79,7 @@ describe("waitlist table", () => {
       bookingId: null,
     };
     const labels = labelsOf({ queues: { lead: "Lead", customer: "Customer", public: "Public" }, productTypes: { day: "Day", night: "Night", event: "Event", webinar: "Webinar" }, states: { waiting: "Waiting", offered: "Offered", confirmed: "Confirmed", released: "Released", expired: "Expired", withdrawn: "Withdrawn" }, waitingCount: "Waiting: {count}", errors: {} });
-    render(<WaitlistTable rows={[row, { ...row, entryId: "e2", state: "confirmed" }]} labels={labels} />);
+    render(<WaitlistTable rows={[row, { ...row, entryId: "e2", state: "confirmed" }]} labels={labels} locale="nl-BE" />);
     expect(screen.getByText("Friday 27 November")).toBeTruthy();
     expect(screen.getByText("Waiting: 1")).toBeTruthy();
     expect(screen.getByTestId("waitlist-row-e1").textContent).toContain("offerSeat");

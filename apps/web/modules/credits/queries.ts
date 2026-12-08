@@ -20,7 +20,6 @@ import {
   mandates,
   membershipPeriods,
   membershipPlanBenefits,
-  membershipPlanInclusions,
   memberships,
   orders,
   packageShares,
@@ -40,6 +39,7 @@ import { messagesFor, type Locale, type LocalizedText } from "@beam/core/i18n";
 import { and, asc, desc, eq, gte, inArray, lt, NotFoundError, sql, ValidationError, type SQL } from "@/lib/ctx";
 import { previewBulkExtension as previewBulk, type BulkExtensionFilter } from "./server/bulk-extend";
 import { getPersonCreditSummary } from "./server/ledger";
+import { planDiscountRules } from "./server/memberships";
 import { getMySharesGiven, listSharingReview as listReviewRows, MAX_PORTAL_SHARES, personNames, type MyShareRow, type SharingReviewRow } from "./server/sharing";
 import * as referralService from "./server/referrals";
 
@@ -409,47 +409,7 @@ export async function listReconciliationRuns(db: DbOrTx, opts: { limit?: number 
 // Membership plans and memberships
 // ---------------------------------------------------------------------------
 
-/** `/admin/memberships/plans`: membership products with their primary and extra inclusions, benefits and live members. */
-export async function listPlans(db: DbOrTx) {
-  const plans = await db
-    .select({
-      productId: products.id,
-      name: products.name,
-      sku: products.sku,
-      isActive: products.isActive,
-      interval: products.recurringInterval,
-      includedCreditKind: products.includedCreditKind,
-      includedCreditUnits: products.includedCreditUnits,
-      memberDiscountPct: products.memberDiscountPct,
-      activeMembers: sql<number>`(select count(*)::int from memberships m where m.product_id = ${products.id} and m.status in ('active', 'past_due'))`,
-    })
-    .from(products)
-    .where(eq(products.kind, "membership"))
-    .orderBy(asc(products.sku));
-  const ids = plans.map((p) => p.productId);
-  const inclusions = ids.length
-    ? await db.select().from(membershipPlanInclusions).where(inArray(membershipPlanInclusions.productId, ids)).orderBy(asc(membershipPlanInclusions.creditKind))
-    : [];
-  const benefits = ids.length
-    ? await db
-        .select()
-        .from(membershipPlanBenefits)
-        .where(inArray(membershipPlanBenefits.productId, ids))
-        .orderBy(asc(membershipPlanBenefits.sortOrder), asc(membershipPlanBenefits.createdAt))
-    : [];
-  return plans.map((p) => {
-    const extra = inclusions.filter((i) => i.productId === p.productId);
-    const kinds = new Set([p.includedCreditKind, ...extra.filter((i) => i.isActive).map((i) => i.creditKind)].filter(Boolean));
-    return {
-      ...p,
-      activeMembers: Number(p.activeMembers),
-      memberDiscountPct: Number(p.memberDiscountPct ?? 0),
-      inclusions: extra,
-      benefits: benefits.filter((b) => b.productId === p.productId),
-      mixedVat: kinds.has("day") && kinds.has("night"),
-    };
-  });
-}
+export { getPlan, listPlans, type Plan } from "./server/plans";
 
 /** The products a plan discount can name (`scope = product`): every product except memberships and vouchers. */
 export async function listDiscountableProducts(db: DbOrTx): Promise<{ productId: string; name: LocalizedText; sku: string }[]> {
@@ -600,6 +560,8 @@ export async function getMembership(db: DbOrTx, membershipId: string) {
     currentGrants: grants.map((g) => ({ ...g, remainingUnits: Number(g.remainingUnits), baseUnits: Number(g.baseUnits) })),
     orders: orderRows.map((o) => ({ ...o, payments: payRows.filter((p) => p.orderId === o.orderId) })),
     mandate: mandate ?? null,
+    /** The plan's discounts; empty = the membership's own `discountPct` on everything. */
+    discountRules: await planDiscountRules(db, m.productId),
     timeline,
   };
 }
@@ -1059,8 +1021,9 @@ export async function getMyMembership(db: DbOrTx, personId: string, opts: { now?
   const scopeNames = new Map(
     (scopeIds.length ? await db.select({ id: products.id, name: products.name }).from(products).where(inArray(products.id, scopeIds)) : []).map((p) => [p.id, p.name]),
   );
-  const benefits = benefitRows.map(({ benefitId, kind, text }) => ({ benefitId, kind, text }));
-  const discounts = benefitRows.flatMap((b) => (b.scope ? [{ scope: b.scope, pct: Number(b.pct), productName: b.scopeProductId ? (scopeNames.get(b.scopeProductId) ?? null) : null }] : []));
+  // A 0% rule only says "no discount here": checkout reads it, the member does not need the line.
+  const benefits = benefitRows.filter((b) => !b.scope || Number(b.pct) > 0).map(({ benefitId, kind, text }) => ({ benefitId, kind, text }));
+  const discounts = benefitRows.flatMap((b) => (b.scope && Number(b.pct) > 0 ? [{ scope: b.scope, pct: Number(b.pct), productName: b.scopeProductId ? (scopeNames.get(b.scopeProductId) ?? null) : null }] : []));
   const includedRows = included.map((g) => ({ ...g, remainingUnits: Number(g.remainingUnits), baseUnits: Number(g.baseUnits), isChoice: choiceKinds.includes(g.kind) }));
   const periods = await db
     .select({ periodStartAt: membershipPeriods.periodStartAt, periodEndAt: membershipPeriods.periodEndAt, source: membershipPeriods.source, amountCents: membershipPeriods.amountCents })
@@ -1093,7 +1056,8 @@ export async function getMyMembership(db: DbOrTx, personId: string, opts: { now?
     nextRenewalAt: live && !m.cancelAt ? m.currentPeriodEndAt : null,
     renewalAmountCents: renewalOpen ? renewal.totalCents : lastPaid,
     paymentMethod: mandate ? { method: mandate.method, summary: mandate.summary, status: mandate.status } : null,
-    discountPct: Number(m.discountPct),
+    // The single percentage counts only while the plan has no discount of its own (as at checkout).
+    discountPct: benefitRows.some((b) => b.scope) ? 0 : Number(m.discountPct),
     discounts,
     included: includedRows,
     choice: complimentaryChoice(includedRows),

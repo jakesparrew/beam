@@ -71,9 +71,10 @@ import {
   SendTestEmailInput,
 } from "@beam/core/email";
 import { emailHash } from "@beam/core/crm";
+import { ForbiddenError } from "@beam/core/errors";
 import { CancelScheduledMessageInput, ResendMessageInput } from "@beam/core/email";
 import { emailMessages, jobs, persons, suppressions } from "@beam/db/schema";
-import { action } from "@/lib/action";
+import { action, scheduleJobs } from "@/lib/action";
 import { actorHasPermission, and, eq, inArray, NotFoundError, sql, ValidationError, type Ctx } from "@/lib/ctx";
 import { rowsOf } from "@/lib/sensitive";
 import { storeFile } from "@/modules/platform/api";
@@ -81,9 +82,13 @@ import { cancelScheduledMessage as cancelMessage } from "./api";
 import { campaignReportCsv, getPreview, RESENDABLE_STATUSES } from "./queries";
 import { COMPLAINT_EXEMPT_TEMPLATES, queueMessage, SEND_PRIORITY } from "./server/send";
 import {
+  campaignVersion,
   cancelCampaignRecord,
   createCampaignRecord,
+  dueCampaignJobs,
   duplicateCampaignRecord,
+  loadCampaignCheck,
+  loadSendProgress,
   pauseCampaignRecord,
   refreshAudienceRecord,
   removeRecipientRecord,
@@ -274,6 +279,30 @@ export const stopCampaign = action(
 export const cancelCampaign = action(
   { name: "email.campaign_cancel", audience: "staff", permission: "campaigns.send", input: CancelCampaignInput, audit: false },
   (ctx, input) => cancelCampaignRecord(ctx, input),
+);
+
+/** What the Send pop-up of the newsletters list shows: the checks of rule 26 and who can be reached. */
+export const checkCampaignSend = action(
+  { name: "email.campaign_send_check", audience: "staff", permission: "campaigns.send", input: z.object({ campaignId: z.uuid() }), audit: false },
+  async (ctx, input) => {
+    const check = await loadCampaignCheck(ctx.tx, input.campaignId);
+    if (!check) throw new NotFoundError("campaign_not_found");
+    return { version: await campaignVersion(ctx.tx, input.campaignId), checks: check.checks, audience: check.segment?.name ?? null, reachable: check.estimate?.reachable ?? 0 };
+  },
+);
+
+/**
+ * The live progress bar (`ui/campaign/SendProgress.tsx`). Someone is watching, so the due jobs of
+ * these campaigns also run right after the answer instead of at the next tick; the job runner
+ * claims each job once, whoever starts it.
+ */
+export const getSendProgress = action(
+  { name: "email.campaign_progress", audience: "staff", input: z.object({ campaignIds: z.array(z.uuid()).min(1).max(50) }), audit: false },
+  async (ctx, input) => {
+    if (!actorHasPermission(ctx.actor, "email.write") && !actorHasPermission(ctx.actor, "reports.read")) throw new ForbiddenError("forbidden: email.write", "email.write");
+    scheduleJobs(await dueCampaignJobs(ctx.tx, input.campaignIds));
+    return loadSendProgress(ctx.tx, input.campaignIds, ctx.now);
+  },
 );
 
 export const estimateAudience = action(

@@ -9,6 +9,7 @@
 import type { DbOrTx } from "@beam/db";
 import {
   billitReconcileRuns,
+  companies,
   integrationCalls,
   invoiceRequests,
   invoices,
@@ -38,7 +39,7 @@ import {
   type SellerSnapshot,
 } from "@beam/core/finance";
 import { LOCALES, type Locale } from "@beam/core/i18n";
-import { and, asc, desc, eq, gte, lt, lte, or, sql, type SQL } from "@/lib/ctx";
+import { and, asc, desc, eq, gte, inArray, lt, lte, or, sql, type SQL } from "@/lib/ctx";
 import { rowsOf } from "@/lib/sensitive";
 import { getSetting } from "@/lib/settings";
 import { brusselsDay } from "./service/billit-sync";
@@ -62,6 +63,8 @@ export type ListInvoicesInput = {
   /** Open invoices past their due date (Brussels today), as `v_finance_open_invoices` counts them. */
   overdue?: boolean;
   isCompany?: boolean;
+  /** The documents of one company (`billedTo`). */
+  company?: { id: string; vatNumber: string | null };
   q?: string;
   cursor?: string;
   limit?: number;
@@ -98,6 +101,10 @@ function decodeCursor(cursor: string | undefined): { at: Date; id: string } | nu
 
 const customerName = sql<string | null>`${invoices.customerSnapshot} ->> 'name'`;
 
+/** A document of the company's own order, or one a client had put on the company's VAT number. */
+const billedTo = (companyId: unknown, vatNumber: unknown): SQL =>
+  sql`(${invoices.companyId} = ${companyId} or (${invoices.companyId} is null and ${invoices.isCompany} and ${invoices.customerSnapshot} ->> 'vat_number' = ${vatNumber}))`;
+
 /** One page of documents, newest first, with the filters of `/admin/finance/invoices`. */
 export async function listInvoices(db: DbOrTx, input: ListInvoicesInput = {}): Promise<{ rows: InvoiceRow[]; nextCursor: string | null }> {
   const limit = Math.min(Math.max(input.limit ?? INVOICE_PAGE_SIZE, 1), 200);
@@ -109,6 +116,7 @@ export async function listInvoices(db: DbOrTx, input: ListInvoicesInput = {}): P
   if (input.billitStatus) where.push(eq(invoices.billitStatus, input.billitStatus));
   if (input.overdue) where.push(sql`${invoices.status} = 'open' and ${invoices.dueOn} < (now() at time zone 'Europe/Brussels')::date`);
   if (input.isCompany !== undefined) where.push(eq(invoices.isCompany, input.isCompany));
+  if (input.company) where.push(billedTo(input.company.id, input.company.vatNumber));
   const q = input.q?.trim();
   if (q) {
     const escaped = q.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -144,6 +152,19 @@ export async function listInvoices(db: DbOrTx, input: ListInvoicesInput = {}): P
     rows: page.map(({ issuedAt: _at, pdfFileId, ...r }) => ({ ...r, pdfReady: r.pdfStatus === "rendered" && pdfFileId !== null })),
     nextCursor: rows.length > limit && last ? encodeCursor(last.issuedAt, last.id) : null,
   };
+}
+
+/** What each company still owes on its open invoices (`/admin/companies`); a company that owes nothing is left out. */
+export async function getCompanyOpenCents(db: DbOrTx, companyIds: string[]): Promise<Map<string, number>> {
+  if (!companyIds.length) return new Map();
+  const rows = await db
+    .select({ id: companies.id, cents: sql<number>`sum(${vFinanceOpenInvoices.amountDueCents})::int` })
+    .from(vFinanceOpenInvoices)
+    .innerJoin(invoices, eq(invoices.id, vFinanceOpenInvoices.id))
+    .innerJoin(companies, billedTo(companies.id, companies.vatNumber))
+    .where(inArray(companies.id, companyIds))
+    .groupBy(companies.id);
+  return new Map(rows.filter((r) => Number(r.cents) > 0).map((r) => [r.id, Number(r.cents)]));
 }
 
 export type DocumentRef = { id: string; number: string; kind: InvoiceKind; status: InvoiceStatus; issuedOn: string; totalCents: number };

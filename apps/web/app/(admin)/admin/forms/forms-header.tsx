@@ -7,17 +7,22 @@ import { PageHeader, PrimaryAction, Segmented } from "@/modules/platform/ui/admi
  */
 export function FormsHeader({ active, canImports, tr }: { active: "forms" | "imports"; canImports: boolean; tr: (key: string) => string }) {
   return (
-    <>
-      <PageHeader title={tr("forms.list.title")} actions={<PrimaryAction href="/admin/forms/new">+ {tr("forms.list.new")}</PrimaryAction>} />
-      {canImports ? (
-        <Segmented
-          label={tr("forms.list.tabs")}
-          items={[
-            { key: "forms", label: tr("forms.list.title"), href: "/admin/forms", active: active === "forms" },
-            { key: "imports", label: tr("forms.imports.title"), href: "/admin/forms/imports", active: active === "imports" },
-          ]}
-        />
-      ) : null}
-    </>
+    <PageHeader
+      title={tr("forms.list.title")}
+      actions={
+        <>
+          {canImports ? (
+            <Segmented
+              label={tr("forms.list.tabs")}
+              items={[
+                { key: "forms", label: tr("forms.list.title"), href: "/admin/forms", active: active === "forms" },
+                { key: "imports", label: tr("forms.imports.title"), href: "/admin/forms/imports", active: active === "imports" },
+              ]}
+            />
+          ) : null}
+          <PrimaryAction href="/admin/forms/new">+ {tr("forms.list.new")}</PrimaryAction>
+        </>
+      }
+    />
   );
 }

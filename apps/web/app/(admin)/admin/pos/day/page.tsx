@@ -112,7 +112,7 @@ export default async function PosDayPage({ searchParams }: { searchParams: Promi
         </form>
       </Toolbar>
 
-      <div className="grid items-start gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         <Surface flush aria-labelledby="pos-day-totals">
           <h2 id="pos-day-totals" className="border-b border-border px-5 py-3 text-[0.8125rem] font-semibold">
             {formatDate(day, locale, "long")} · {c("status", { status: c(`status_${summary.close.status}`) })}
@@ -140,7 +140,7 @@ export default async function PosDayPage({ searchParams }: { searchParams: Promi
           </table>
         </Surface>
 
-        <div className="grid gap-4">
+        <div className="stack-fill gap-4">
           <Surface className="p-4">
             <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-[0.8125rem]">
               <dt className="text-muted-foreground">{c("float")}</dt>

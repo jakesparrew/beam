@@ -14,7 +14,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, Input, NavIcon, Popover, PopoverContent, PopoverTrigger, cn } from "@beam/ui";
+import { Button, DayTile, Input, NavIcon, Popover, PopoverContent, PopoverTrigger, cn } from "@beam/ui";
 import { moveWaitlistEntry, offerSeatManually, releaseWaitlistEntry, reviewWaitlistFlag } from "../actions/waitlist";
 import { Initials, StatusPill, td, th, type Tone } from "./kit";
 
@@ -219,7 +219,7 @@ function Head({ labels }: { labels: WaitlistTableLabels }) {
  * by date, then per session ordered by product type (day, night, event, webinar) with its start
  * time and how many people wait; the session tab shows its own entries only.
  */
-export function WaitlistTable({ rows, labels, showSession = true }: { rows: WaitlistTableRow[]; labels: WaitlistTableLabels; showSession?: boolean }) {
+export function WaitlistTable({ rows, labels, locale, showSession = true }: { rows: WaitlistTableRow[]; labels: WaitlistTableLabels; locale: string; showSession?: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   if (rows.length === 0) return <p className="rounded-xl border border-border bg-card px-5 py-6 text-center text-[0.8125rem] text-muted-foreground">{labels.empty}</p>;
@@ -251,8 +251,11 @@ export function WaitlistTable({ rows, labels, showSession = true }: { rows: Wait
                     <tbody key={s.sessionId} aria-label={s.sessionLabel}>
                       {i === 0 ? (
                         <tr className="border-b border-border bg-[#f5f3ee]">
-                          <th scope="rowgroup" colSpan={COLS} id={`waitlist-${date}`} className="px-5 py-2 text-left text-[0.8125rem] font-semibold first-letter:uppercase">
-                            {s.dateLabel}
+                          <th scope="rowgroup" colSpan={COLS} id={`waitlist-${date}`} className="px-5 py-2.5 text-left text-[0.8125rem] font-semibold">
+                            <span className="flex items-center gap-3">
+                              <DayTile date={date} locale={locale} />
+                              <span className="first-letter:uppercase">{s.dateLabel}</span>
+                            </span>
                           </th>
                         </tr>
                       ) : null}

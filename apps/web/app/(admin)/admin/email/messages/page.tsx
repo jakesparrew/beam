@@ -130,7 +130,7 @@ export default async function EmailMessagesPage({ searchParams }: { searchParams
                     </td>
                     <td className={td}>
                       {m.campaignId ? (
-                        <Link className={cn(aboveRow, "hover:underline")} href={`/admin/campaigns/${m.campaignId}/report`}>
+                        <Link className={cn(aboveRow, "hover:underline")} href={`/admin/campaigns/${m.campaignId}`}>
                           {m.campaignName ?? "–"}
                         </Link>
                       ) : (

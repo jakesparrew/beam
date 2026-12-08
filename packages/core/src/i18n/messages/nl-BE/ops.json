@@ -971,7 +971,7 @@
       },
       "watch_time_profiling": {
         "title": "Profilering op kijktijd",
-        "description": "Kijktijd van webinars in segmenten en gedragsflows"
+        "description": "Kijktijd van webinars in doelgroepen en gedragsflows"
       },
       "b2b_prospecting": {
         "title": "Geavanceerde B2B-prospectie",
@@ -1007,7 +1007,7 @@
       "privacy": "Privacyverzoeken bijna over tijd: {due}, met manuele opvolging: {manual}",
       "imports": "Imports: {done} afgerond, {failed} mislukt",
       "no_handler": "Bewaartermijnen zonder verwerker: {keys}",
-      "segments": "Fouten bij het vernieuwen van segmenten: {count}",
+      "segments": "Fouten bij het vernieuwen van doelgroepen: {count}",
       "forms": "Formulieren: {completions} voltooid, {starts} gestart, {import_failures} mislukte imports, {broken_ctas} kapotte oproepen",
       "check_form": "Controleer formulier {slug}: {views} weergaven, 0 voltooid",
       "booking": "Boekingen: aangemaakt tot {date}, {offers} verlopen aanbiedingen, {reservations} verlopen reservaties, {unsent} niet verzonden bevestigingen",
@@ -1342,9 +1342,9 @@
         "kpi": "KPI",
         "period": "Periode",
         "compare": "Vergelijken met de vorige periode",
-        "segment": "Segment (optioneel)",
+        "segment": "Doelgroep (optioneel)",
         "segment_none": "Iedereen",
-        "segment_unavailable": "Deze KPI kan niet tot een segment worden beperkt.",
+        "segment_unavailable": "Deze KPI kan niet tot een doelgroep worden beperkt.",
         "viz": "Weergave",
         "error": "Dit cijfer is niet beschikbaar.",
         "forbidden": "Je hebt geen toegang tot dit cijfer."

@@ -237,6 +237,8 @@ export type StaffCompanyInput = {
   notes?: string;
   isPartner: boolean;
   partnerCommissionPct?: number;
+  /** A new company's main contact (an existing or a new person), linked in the same transaction. */
+  contact?: Pick<LinkContactInput, "personId" | "newPerson">;
 };
 
 const companyAudit = (c: CompanyRecord) => ({
@@ -253,7 +255,10 @@ const companyAudit = (c: CompanyRecord) => ({
   partnerCommissionPct: pct(c.partnerCommissionPct),
 });
 
-/** `saveCompany` (`crm.save_company`, audit `company.save`): `conflict` `vat_taken` when another company has the VAT number. */
+/**
+ * `saveCompany` (`crm.save_company`, audit `company.save`): `conflict` `vat_taken` when another
+ * company has the VAT number. A `contact` that cannot be linked (`email_taken`) creates nothing.
+ */
 export async function saveStaffCompany(ctx: Ctx, input: StaffCompanyInput): Promise<{ companyId: string }> {
   const vat = vatOrNull(input.vatNumber);
   if (vat) await ctx.tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`company_vat:${vat}`}))`);
@@ -276,6 +281,7 @@ export async function saveStaffCompany(ctx: Ctx, input: StaffCompanyInput): Prom
     const [row] = await ctx.tx.insert(companies).values(values).returning();
     await ctx.recordEvent({ kind: "company.created", companyId: row!.id, data: { name: row!.name }, ref: { type: "company", id: row!.id } });
     await ctx.audit({ action: "company.save", entityType: "companies", entityId: row!.id, newValue: companyAudit(row!) });
+    if (input.contact) await linkStaffContact(ctx, { companyId: row!.id, ...input.contact, isPrimary: true });
     return { companyId: row!.id };
   }
 

@@ -342,8 +342,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         </Surface>
       ) : null}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
-        <div className="grid gap-5">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
+        <div className="stack-fill gap-5">
           <Surface flush aria-labelledby="lines-title">
             <h2 id="lines-title" className="sr-only">
               {c("lines")}

@@ -47,7 +47,7 @@ describe("@beam/core/credits barrel", () => {
       "BulkExtendInput",
       "CancelMembershipInput",
       "ExtendMembershipPeriodInput",
-      "PlanBenefitInput",
+      "SavePlanInput",
       "GrantSharingSchema",
       "GrantCreditsInputSchema",
       "allocateCredits",

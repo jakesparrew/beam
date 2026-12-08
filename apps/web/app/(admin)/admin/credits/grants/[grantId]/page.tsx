@@ -69,7 +69,7 @@ export default async function GrantPage({ params }: { params: Promise<{ grantId:
         </div>
       </header>
       <Card>
-        <CardContent className="pt-6">
+        <CardContent>
           <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
             {facts.map(([k, v]) => (
               <div key={k}>

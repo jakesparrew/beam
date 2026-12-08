@@ -41,7 +41,7 @@ export default async function StaffEntryPage({ searchParams }: { searchParams: P
 
       {!person || person.erasedAt ? (
         <Card>
-          <CardContent className="grid gap-3 pt-6">
+          <CardContent className="grid gap-3">
             {personId ? (
               <p role="alert" className="text-sm text-destructive">
                 {tr("forms.enter.person_not_found")}

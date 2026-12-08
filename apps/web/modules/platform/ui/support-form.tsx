@@ -5,20 +5,21 @@
  * on `/admin/support`, and the form Sidestream uses on `/admin/system/support` to log a request
  * that arrived by email, Slack, WhatsApp or phone with its real received time.
  */
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AdminShell, Button, FormField, Input, ReportProblemDialog, Textarea, type AdminShellProps, type ReportProblemLabels } from "@beam/ui";
 import { logSupportRequest, reportProblem } from "../actions";
 import { ADMIN_SIGN_OUT_HREF, formValue } from "./login-form";
 import { Feedback, lab, useRun, type Labels } from "./settings-form";
 
-export function AdminFrame(props: Omit<AdminShellProps, "userMenu"> & { reportLabels: ReportProblemLabels; emergencyPhone: string }) {
+export function AdminFrame(props: Omit<AdminShellProps, "userMenu" | "currentPath"> & { reportLabels: ReportProblemLabels; emergencyPhone: string }) {
   const { reportLabels, emergencyPhone, children, ...shell } = props;
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const router = useRouter();
   return (
     <>
-      <AdminShell {...shell} userMenu={{ onReportProblem: () => setOpen(true), signOutHref: ADMIN_SIGN_OUT_HREF }}>
+      <AdminShell {...shell} currentPath={pathname} userMenu={{ onReportProblem: () => setOpen(true), signOutHref: ADMIN_SIGN_OUT_HREF }}>
         {children}
       </AdminShell>
       <ReportProblemDialog

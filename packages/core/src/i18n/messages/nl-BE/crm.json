@@ -2,7 +2,7 @@
   "crm": {
     "nav": {
       "persons": "Klanten",
-      "segments": "Segmenten",
+      "segments": "Doelgroepen",
       "tasks": "Taken",
       "companies": "Bedrijven",
       "pipeline": "Pipeline",
@@ -223,17 +223,17 @@
         "250_plus": "250 werknemers of meer"
       },
       "company_status": {
-        "target": "Doelwit",
-        "prospect": "Prospect",
+        "target": "Nog te contacteren",
+        "prospect": "In gesprek",
         "customer": "Klant",
         "partner": "Partner",
-        "inactive": "Inactief"
+        "inactive": "Niet meer actief"
       },
       "decision_role": {
-        "decision_maker": "Beslisser",
-        "influencer": "Beïnvloeder",
-        "user": "Gebruiker",
-        "gatekeeper": "Poortwachter"
+        "decision_maker": "Beslist",
+        "influencer": "Geeft advies",
+        "user": "Komt naar BEAM",
+        "gatekeeper": "Onthaal of assistent"
       },
       "interaction_channel": {
         "call": "Telefoongesprek",
@@ -311,7 +311,7 @@
         "search_placeholder": "Zoek op naam, e-mail, telefoon of klantnummer…",
         "filter_status": "Status",
         "filter_tag": "Tag",
-        "filter_segment": "Segment",
+        "filter_segment": "Doelgroep",
         "filter_locale": "Taal",
         "filter_source": "Herkomst",
         "filter_tester": "Testers",
@@ -350,7 +350,13 @@
         "col_last_visit": "Laatste bezoek",
         "col_next_booking": "Volgende boeking",
         "credits_day": "{count} dag",
-        "credits_night": "{count} nacht"
+        "credits_night": "{count} nacht",
+        "row_menu": "Acties voor {name}",
+        "row_open": "Profiel openen",
+        "row_book": "Boeken",
+        "row_mail": "E-mail sturen",
+        "row_sell": "Iets verkopen",
+        "row_call": "Bellen"
       },
       "new": {
         "title": "Nieuwe persoon",
@@ -453,7 +459,7 @@
         "consents": "Toestemmingen",
         "consent_history": "Geschiedenis",
         "suppressions": "Uitschrijvingen en blokkeringen",
-        "segments": "Segmenten",
+        "segments": "Doelgroepen",
         "sensitive": "Gevoelige gegevens",
         "declarations": "Toestemming ouder of voogd",
         "not_available": "Nog niet beschikbaar",
@@ -530,7 +536,7 @@
         "credit_note": "Creditnota",
         "automation": "Automatisering",
         "next_step": "Volgende stap",
-        "segment": "Segment"
+        "segment": "Doelgroep"
       },
       "kpi": {
         "credits": "Tegoed",
@@ -632,8 +638,8 @@
       "suppression_added": "Geen {scope} meer ({reason})",
       "tag_added": "Tag {tag} toegevoegd",
       "tag_removed": "Tag {tag} verwijderd",
-      "segment_entered": "Toegevoegd aan segment {segment}",
-      "segment_left": "Uit segment {segment}",
+      "segment_entered": "Toegevoegd aan doelgroep {segment}",
+      "segment_left": "Uit doelgroep {segment}",
       "task_created": "Taak aangemaakt: {title}",
       "task_completed": "Taak afgerond: {title}",
       "task_cancelled": "Taak geannuleerd: {title}",
@@ -792,9 +798,9 @@
     },
     "segments": {
       "list": {
-        "title": "Segmenten",
-        "empty": "Geen segmenten. Maak er een aan om campagnes te richten.",
-        "create": "Nieuw segment",
+        "title": "Doelgroepen",
+        "empty": "Nog geen eigen doelgroepen. Vertrek van een hierboven of maak er zelf een.",
+        "create": "Nieuwe doelgroep",
         "archive": "Archiveren",
         "show_archived": "Gearchiveerde tonen",
         "col_name": "Naam",
@@ -805,13 +811,16 @@
         "used_by_campaigns": "Campagnes",
         "used_by_automations": "Automatiseringen",
         "archived": "Gearchiveerd",
-        "subtitle": "Groepen mensen voor campagnes en automatiseringen.",
+        "subtitle": "De groepen mensen naar wie je nieuwsbrieven stuurt. Ze houden zichzelf bij.",
         "active": "Actief",
-        "with_archived": "Met gearchiveerde"
+        "with_archived": "Met gearchiveerde",
+        "starters": "Vertrek van een kant-en-klare doelgroep",
+        "use": "Gebruik",
+        "people": "{count, plural, one {# persoon} other {# personen}}"
       },
       "builder": {
-        "title_new": "Nieuw segment",
-        "title_edit": "Segment bewerken",
+        "title_new": "Nieuwe doelgroep",
+        "title_edit": "Doelgroep bewerken",
         "name": "Naam",
         "description": "Beschrijving",
         "kind": "Soort",
@@ -825,14 +834,14 @@
         "rule_field": "Profielveld",
         "rule_tag": "Tag",
         "rule_consent": "Toestemming",
-        "rule_in_segment": "Ander segment",
+        "rule_in_segment": "Andere doelgroep",
         "rule_event": "Activiteit",
         "tag_has": "heeft tag",
         "tag_has_not": "heeft tag niet",
         "consent_granted": "heeft toestemming gegeven voor",
         "consent_not_granted": "heeft geen toestemming gegeven voor",
-        "in_segment": "zit in segment",
-        "not_in_segment": "zit niet in segment",
+        "in_segment": "zit in doelgroep",
+        "not_in_segment": "zit niet in doelgroep",
         "event_kind": "Activiteit",
         "event_mode": "Modus",
         "event_any_mode": "Elke modus",
@@ -856,9 +865,9 @@
         "static_members": "Leden",
         "add_member": "Persoon toevoegen",
         "add_csv": "Toevoegen uit CSV met klantnummers",
-        "remove_member": "Uit segment verwijderen",
-        "in_use": "Dit segment wordt gebruikt door {name}.",
-        "cycle": "Een segment kan zichzelf niet via een ander segment bevatten.",
+        "remove_member": "Uit doelgroep verwijderen",
+        "in_use": "Deze doelgroep wordt gebruikt door {name}.",
+        "cycle": "Een doelgroep kan zichzelf niet via een andere doelgroep bevatten.",
         "too_many_rules": "Gebruik maximaal 50 regels.",
         "too_deep": "Nest groepen maximaal 4 niveaus diep.",
         "sql": "Gegenereerde SQL",
@@ -1006,6 +1015,32 @@
         "source": "Bron van inschrijving",
         "person_status": "Status bij inschrijving",
         "replay_available": "Herbekijken beschikbaar"
+      },
+      "starters": {
+        "newsletter": {
+          "name": "Nieuwsbrieflezers",
+          "help": "Iedereen die zich inschreef voor de nieuwsbrief"
+        },
+        "members": {
+          "name": "Leden",
+          "help": "Mensen met een actief lidmaatschap"
+        },
+        "lapsed": {
+          "name": "60 dagen niet gezien",
+          "help": "Kwam al langs, niets gepland"
+        },
+        "leads": {
+          "name": "Nog nooit geweest",
+          "help": "Bekend, maar nog geen bezoek of boeking"
+        },
+        "credits": {
+          "name": "Beurten over",
+          "help": "Heeft nog beurten in een pakket"
+        },
+        "events": {
+          "name": "Eventbezoekers",
+          "help": "Kwam naar minstens één event"
+        }
       }
     },
     "tasks": {
@@ -1051,63 +1086,75 @@
     },
     "companies": {
       "title": "Bedrijven",
-      "empty": "Nog geen bedrijven.",
+      "subtitle": "Bedrijven die je factureert en partners die je klanten sturen.",
+      "empty": "Nog geen bedrijven",
+      "empty_hint": "Voeg een bedrijf toe dat boekt of koopt voor zijn personeel, of een partner die je klanten stuurt. De naam volstaat om te beginnen.",
       "create": "Nieuw bedrijf",
-      "search_placeholder": "Zoek op naam of btw-nummer…",
-      "col_name": "Naam",
-      "col_vat": "Btw-nummer",
+      "edit": "Bedrijf bewerken",
+      "search_placeholder": "Zoek op bedrijf, contactpersoon of btw-nummer…",
+      "no_match": "Geen bedrijf gevonden",
+      "show_all": "Alles tonen",
+      "col_name": "Bedrijf",
+      "main_contact": "Hoofdcontact",
+      "no_contact": "Nog geen contactpersoon",
       "col_status": "Status",
-      "col_size": "Grootte",
-      "col_owner": "Eigenaar",
-      "col_contacts": "Contactpersonen",
-      "col_partner": "Partner",
+      "col_contacts": "Contacten",
+      "col_open": "Te betalen",
       "detail": {
         "details": "Gegevens",
+        "missing": "Nog niet ingevuld",
         "contacts": "Contactpersonen",
-        "contacts_empty": "Geen contactpersonen gekoppeld.",
-        "referred": "Personen doorverwezen door deze partner",
-        "referred_count": "{count, plural, one {# persoon} other {# personen}}",
-        "opportunities": "Opportuniteiten",
-        "tasks": "Taken",
-        "timeline": "Tijdlijn",
-        "link_contact": "Contactpersoon koppelen",
-        "link_existing": "Bestaande persoon",
-        "link_new": "Nieuwe persoon",
-        "end_contact": "Heeft het bedrijf verlaten",
+        "contacts_empty": "Nog geen contactpersonen.",
+        "former": "Vroegere contactpersonen",
         "ended": "Tot {date}",
-        "primary": "Hoofdcontact",
-        "email_taken": "Dit e-mailadres hoort bij een andere persoon. Koppel die persoon.",
-        "contact_exists": "Deze persoon is al contact van dit bedrijf.",
-        "referred_short": "Doorverwezen",
-        "open_tasks": "Open taken"
+        "new_order": "Nieuwe bestelling",
+        "orders_empty": "Nog geen bestellingen.",
+        "invoices_open": "Facturen (nog {amount} te betalen)",
+        "referred": "Klanten via deze partner ({count})",
+        "referred_empty": "Nog geen klanten.",
+        "history": "Geschiedenis",
+        "history_empty": "Nog niets.",
+        "tasks": "Taken"
+      },
+      "history": {
+        "contact_added": "{name} toegevoegd als contactpersoon",
+        "contact_left": "{name} werkt hier niet meer",
+        "changed": "Gewijzigd: {fields}"
       },
       "form": {
-        "name": "Naam",
-        "vat": "Btw-nummer",
-        "address": "Adres",
-        "website": "Website",
-        "industry": "Sector",
-        "size": "Grootte",
-        "status": "Status",
-        "owner": "Eigenaar",
-        "notes": "Notities",
-        "is_partner": "Partnerbedrijf",
-        "commission": "Partnercommissie (%)",
-        "vat_taken": "Een ander bedrijf heeft dit btw-nummer.",
-        "vat_invalid": "Dit is geen geldig btw-nummer.",
         "section_company": "Bedrijf",
-        "section_relation": "Relatie"
+        "name": "Bedrijfsnaam",
+        "vat": "Btw-nummer",
+        "address": "Adres voor de factuur",
+        "is_partner": "Dit bedrijf stuurt klanten naar ons door",
+        "partner": "Stuurt klanten door",
+        "commission": "Commissie (%)",
+        "more": "Meer gegevens",
+        "status": "Status",
+        "owner": "Opvolging door",
+        "industry": "Sector",
+        "size": "Aantal werknemers",
+        "website": "Website",
+        "notes": "Notities",
+        "vat_taken": "Een ander bedrijf heeft dit btw-nummer al.",
+        "vat_invalid": "Dit is geen geldig btw-nummer.",
+        "create": "Bedrijf aanmaken"
       },
       "contact": {
+        "client": "Klant",
+        "pick": "Kies een klant",
+        "no_match": "Geen klant gevonden",
+        "to_existing": "Al klant? Zoek de persoon op",
+        "to_new": "Toch een nieuwe persoon toevoegen",
+        "email_taken": "Dit e-mailadres hoort bij een klant.",
+        "use_client": "Kies {name}",
+        "exists": "Deze persoon is al contactpersoon van dit bedrijf.",
+        "invalid_email": "Dit is geen geldig e-mailadres.",
         "position": "Functie",
         "decision_role": "Rol in beslissingen",
-        "relationship": "Relatie",
-        "is_primary": "Hoofdcontact",
-        "ended_on": "Vertrokken op"
-      },
-      "subtitle": "Zakelijke klanten, prospecten en partners met hun contactpersonen.",
-      "partners_only": "Alleen partners",
-      "no_vat": "Geen btw-nummer"
+        "add": "Contactpersoon toevoegen",
+        "left": "Werkt hier niet meer"
+      }
     },
     "portal": {
       "profile": {
@@ -1230,6 +1277,11 @@
         "subject": "Re: {subject}",
         "preheader": "Een antwoord van BEAM op je bericht.",
         "footer": "Antwoord op deze e-mail om het gesprek verder te zetten."
+      },
+      "staff_mail": {
+        "subject": "{subject}",
+        "preheader": "Een bericht van BEAM.",
+        "footer": "Antwoord gerust op deze e-mail."
       }
     },
     "consentPanel": {
@@ -1495,6 +1547,22 @@
         "error_too_long": "Een titel of tekst is te lang.",
         "error_forbidden": "Je kunt de kennisbank niet bewerken."
       }
+    },
+    "mail": {
+      "title": "E-mail sturen",
+      "to": "Aan",
+      "search": "Zoek een klant op naam of e-mailadres",
+      "no_results": "Geen klant met een e-mailadres gevonden.",
+      "change": "Wijzigen",
+      "no_email": "Deze klant heeft geen e-mailadres.",
+      "subject": "Onderwerp",
+      "body": "Bericht",
+      "hint": "De klant ontvangt dit in de stijl van BEAM. Het bericht blijft bewaard bij het profiel.",
+      "send": "Versturen",
+      "sending": "Versturen…",
+      "sent": "E-mail verstuurd naar {name}",
+      "error": "Versturen is niet gelukt. Probeer het opnieuw.",
+      "close": "Sluiten"
     }
   }
 }

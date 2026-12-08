@@ -20,7 +20,8 @@ export default defineConfig(
           { find: /^@\//, replacement: `${here}/` },
         ],
       },
-      test: { exclude: ["e2e/**"] },
+      // next-auth imports `next/server` without its extension, which plain Node refuses.
+      test: { exclude: ["e2e/**"], server: { deps: { inline: ["next-auth"] } } },
     },
   ),
 );

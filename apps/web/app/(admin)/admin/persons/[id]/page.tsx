@@ -439,8 +439,8 @@ export default async function Person360Page({ params, searchParams }: { params: 
       </div>
 
       {tab === "overview" ? (
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-          <div className="grid gap-4">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="stack-fill gap-4">
             <Panel title={ov("next_visits")} testId="panel-bookings" flush action={{ href: tabHref("bookings"), label: pl("all_bookings") }}>
               {bookings.ok ? (
                 <VisitList rows={upcoming.slice(0, 5).map(visitRow)} empty={<KpiEmpty text={ov("nothing_planned")} action={bookAction(ov("book_session"))} />} />
@@ -474,7 +474,7 @@ export default async function Person360Page({ params, searchParams }: { params: 
               )}
             </Panel>
           </div>
-          <div className="grid content-start gap-4">
+          <div className="stack-fill gap-4">
           <PersonFacts
             view={{
               email: person.email,
@@ -573,7 +573,7 @@ export default async function Person360Page({ params, searchParams }: { params: 
       ) : null}
 
       {tab === "packages" ? (
-        <div className="grid items-start gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2">
           <Panel title={pl("credits")} testId="panel-credits" flush action={{ href: `/admin/credits?person=${person.id}`, label: pl("all_packages") }}>
             <PanelTable
               caption={pl("credits")}
@@ -593,7 +593,7 @@ export default async function Person360Page({ params, searchParams }: { params: 
 
       {tab === "payments" ? <PersonOpenAccount personId={person.id} locale={locale} /> : null}
       {tab === "payments" ? (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           <Panel title={pl("orders")} testId="panel-orders" flush>
             <PanelTable
               caption={pl("orders")}
@@ -690,7 +690,7 @@ export default async function Person360Page({ params, searchParams }: { params: 
             </Panel>
           )}
 
-          <div className="grid items-start gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2">
             <Panel title={pl("automations")} testId="panel-automations" flush>
               <PanelTable
                 caption={pl("automations")}

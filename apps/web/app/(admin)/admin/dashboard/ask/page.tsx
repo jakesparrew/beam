@@ -66,7 +66,7 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
       </div>
 
       <Card>
-        <CardContent className="grid gap-4 pt-6">
+        <CardContent className="grid gap-4">
           <form action={onAsk} className="grid gap-3" data-testid="ask-form">
             <Label htmlFor="ask-question">{tr("ops.ask.label")}</Label>
             <Textarea id="ask-question" name="question" required minLength={3} maxLength={500} rows={3} placeholder={tr("ops.ask.placeholder")} defaultValue={sp.q ?? ""} />

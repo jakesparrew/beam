@@ -126,8 +126,8 @@ export default async function FinanceInvoicePage({ params }: { params: Promise<{
         ]}
       />
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="grid gap-4">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="stack-fill gap-4">
           <Surface flush>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[40rem] text-[0.8125rem]">

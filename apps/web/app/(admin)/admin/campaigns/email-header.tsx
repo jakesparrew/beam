@@ -1,6 +1,5 @@
-import Link from "next/link";
 import type { CampaignStatus } from "@beam/core/email";
-import { PageHeader, Segmented, type Tone } from "@/modules/platform/ui/admin-kit";
+import { PageHeader, PrimaryAction, Segmented, type Tone } from "@/modules/platform/ui/admin-kit";
 
 /** The pill colour of a campaign status, on the list and the campaign header. */
 export const CAMPAIGN_TONE: Record<CampaignStatus, Tone> = { draft: "muted", planning: "gold", scheduled: "info", sending: "warn", paused: "warn", sent: "ok", stopped: "bad", cancelled: "muted" };
@@ -20,18 +19,18 @@ export function EmailHeader({ active, canWrite, tr }: { active: EmailTab; canWri
     ...(canWrite ? [{ key: "messages" as const, href: "/admin/email/messages" as const, label: tr("email.campaigns.tab_messages") }] : []),
   ];
   return (
-    <>
-      <PageHeader
-        title={tr("email.nav.campaigns")}
-        actions={
-          canWrite ? (
-            <Link href="/admin/campaigns/new" data-testid="campaign-new" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[0.8125rem] font-semibold text-primary-foreground hover:opacity-90">
+    <PageHeader
+      title={tr("email.nav.campaigns")}
+      actions={
+        <>
+          <Segmented label={tr("email.campaigns.tabs")} items={tabs.map((t) => ({ key: t.key, label: t.label, href: t.href, active: t.key === active }))} />
+          {canWrite ? (
+            <PrimaryAction href="/admin/campaigns/new" data-testid="campaign-new">
               + {tr("email.campaigns.new")}
-            </Link>
-          ) : null
-        }
-      />
-      <Segmented label={tr("email.campaigns.tabs")} items={tabs.map((t) => ({ key: t.key, label: t.label, href: t.href, active: t.key === active }))} />
-    </>
+            </PrimaryAction>
+          ) : null}
+        </>
+      }
+    />
   );
 }

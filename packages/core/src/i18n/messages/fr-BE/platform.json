@@ -73,9 +73,25 @@
       "open_go_live": "Ouvrir la liste de mise en production",
       "more": "Plus",
       "website": "Vers le site",
-      "search_label": "Rechercher des clients",
-      "search_placeholder": "Rechercher un client…",
-      "soon": "Bientôt disponible"
+      "search_label": "Rechercher",
+      "search_placeholder": "Cherchez un client, une entreprise ou une page…",
+      "soon": "Bientôt disponible",
+      "search_open": "Rechercher",
+      "search_close": "Fermer",
+      "search_persons": "Clients",
+      "search_companies": "Entreprises",
+      "search_pages": "Pages",
+      "search_in_list": "Chercher « {q} » dans cette liste",
+      "search_all": "Voir tous les clients avec « {q} »",
+      "search_none": "Aucun client ni entreprise avec « {q} ».",
+      "search_busy": "Recherche…",
+      "quick": "Actions rapides",
+      "quick_booking": "Nouvelle réservation",
+      "quick_client": "Nouveau client",
+      "quick_mail": "Envoyer un e-mail",
+      "quick_sale": "Vente à la caisse",
+      "quick_newsletter": "Nouvelle newsletter",
+      "quick_session": "Nouvelle séance"
     },
     "permissions": {
       "settings_write": "Modifier les paramètres de la plateforme et des modules",
@@ -395,8 +411,8 @@
       "col_duration": "Durée (ms)"
     },
     "portal_login": {
-      "title": "Connexion à votre compte BEAM",
-      "intro": "Saisissez votre adresse e-mail et nous vous envoyons un lien de connexion. Aucun mot de passe nécessaire.",
+      "title": "Se connecter ou créer un compte",
+      "intro": "Nouveau ici ? Votre compte est créé automatiquement. Aucun mot de passe nécessaire.",
       "email": "Adresse e-mail",
       "submit": "Envoyez-moi un lien",
       "submitting": "Envoi en cours…",
@@ -418,7 +434,12 @@
       "error_body": "Les liens de connexion fonctionnent une fois et pendant 15 minutes. Demandez-en un nouveau ci-dessous.",
       "error_staff": "Cette adresse appartient à un compte collaborateur. Utilisez une autre adresse.",
       "error_denied": "Vous ne pouvez pas vous connecter avec ce compte. Contactez-nous si vous pensez qu’il s’agit d’une erreur.",
-      "back": "Retour à la connexion"
+      "back": "Retour à la connexion",
+      "google": "Continuer avec Google",
+      "or": "ou avec votre adresse e-mail",
+      "google_failed": "La connexion avec Google n’a pas fonctionné. Réessayez ou utilisez le lien par e-mail ci-dessous.",
+      "error_title_other": "Vous n’êtes pas encore connecté",
+      "error_email_check": "Pour cette adresse, nous vérifions d’abord que la boîte mail est bien la vôtre. Demandez un lien ci-dessous et vous y êtes."
     },
     "portal_security": {
       "title": "Sécurité",
@@ -450,7 +471,6 @@
       "search": "Rechercher",
       "clear_all": "Tout effacer",
       "remove_filter": "Retirer le filtre",
-      "search_shortcut": "Appuyez sur / pour rechercher",
       "more_actions": "Plus d'actions"
     },
     "settings": {

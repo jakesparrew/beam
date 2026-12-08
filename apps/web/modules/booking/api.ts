@@ -17,6 +17,7 @@ export type {
 } from "@beam/core/booking";
 
 export * from "./api/schedule";
+export * from "./api/events";
 export * from "./api/bookings";
 export * from "./api/waitlist";
 export * from "./api/webinar";

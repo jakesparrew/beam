@@ -13,7 +13,7 @@ import { errorFromStatus } from "../_shared/errors";
 import { trackCall } from "../_shared/timeout";
 import { noopOnCall, type OnCall } from "../_shared/types";
 import { assertBatch } from "./client";
-import type { OutgoingEmail, ResendClient, ResendDomain, ResendDomainName, SendEmailInput } from "./types";
+import type { OutgoingEmail, ReceivedEmail, ResendClient, ResendDomain, ResendDomainName, SendEmailInput } from "./types";
 import { signResendWebhook } from "./webhook";
 
 export type ResendFakeMessage = SendEmailInput & { id: string; at: Date; batchKey: string | null };
@@ -38,6 +38,8 @@ export type ResendFake = ResendClient & {
   /** The next call fails: `retryable` = 503, `permanent` = 422, or an HTTP status. */
   failNext(kind?: ResendFailure): void;
   setDomain(name: ResendDomainName, domain: ResendDomain): void;
+  /** A received mail that `getReceivedEmail` finds; any other id is a 404. */
+  addReceived(id: string, mail: Partial<ReceivedEmail>): void;
   /** A Resend contact that `deleteContact` finds (we never create contacts; the call is defensive). */
   addContact(email: string): void;
   /** A signed webhook delivery for a sent message (`type` such as `email.delivered`). */
@@ -78,6 +80,7 @@ export function createResendFake(options: ResendFakeOptions = {}): ResendFake {
   const failures: number[] = [];
   const contacts = new Set<string>();
   const domains = new Map<ResendDomainName, ResendDomain>();
+  const received = new Map<string, ReceivedEmail>();
   let counter = 0;
   let eventCounter = 0;
 
@@ -130,6 +133,14 @@ export function createResendFake(options: ResendFakeOptions = {}): ResendFake {
       return tracked("domains.get", "GET", "/domains/:id", () => structuredClone(domains.get(name) ?? verified(name)));
     },
 
+    getReceivedEmail(id) {
+      return tracked("emails.receiving.get", "GET", "/emails/receiving/:id", () => {
+        const mail = received.get(id);
+        if (!mail) throw errorFromStatus("resend", "emails.receiving.get", 404);
+        return structuredClone(mail);
+      });
+    },
+
     deleteContact(email) {
       return tracked("contacts.delete", "DELETE", "/contacts/:email", () => {
         const key = email.trim().toLowerCase();
@@ -150,6 +161,10 @@ export function createResendFake(options: ResendFakeOptions = {}): ResendFake {
 
     setDomain(name, domain) {
       domains.set(name, structuredClone(domain));
+    },
+
+    addReceived(id, mail) {
+      received.set(id, { from: "", subject: "", text: null, html: null, messageId: null, headers: {}, attachments: [], ...mail });
     },
 
     addContact(email) {
@@ -186,6 +201,7 @@ export function createResendFake(options: ResendFakeOptions = {}): ResendFake {
       failures.length = 0;
       contacts.clear();
       domains.clear();
+      received.clear();
       counter = 0;
       eventCounter = 0;
     },

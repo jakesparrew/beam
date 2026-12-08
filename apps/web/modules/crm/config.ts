@@ -10,14 +10,16 @@ export const InboxSettings = z.object({
   stale_pending_days: z.number().int().positive(),
   default_assignee_role: z.string(),
   meta_enabled: z.boolean(),
+  /** The address staff forward their own mailbox to (empty until receiving is set up). */
+  address: z.union([z.literal(""), z.email()]).default(""),
 });
 
 export const settings = [
   defineSetting({
     key: "inbox",
     schema: InboxSettings,
-    default: { escalation_hours: 24, stale_pending_days: 14, default_assignee_role: "customer_service", meta_enabled: false },
-    description: "Unified inbox escalation, stale threads, default assignee and the Meta switch (R3)",
+    default: { escalation_hours: 24, stale_pending_days: 14, default_assignee_role: "customer_service", meta_enabled: false, address: "" },
+    description: "Unified inbox escalation, stale threads, default assignee, the Meta switch and the receiving address (R3)",
   }),
 ] as const;
 

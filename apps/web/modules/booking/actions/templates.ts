@@ -1,7 +1,7 @@
 "use server";
 /**
  * booking server actions, area `templates` (booking spec 4.2, R1-R4b; booking-P2):
- * `createTemplates`, `updateTemplate`, `setTemplateActive`, `upsertException`,
+ * `createTemplates`, `updateTemplate`, `setTemplateActive`, `setDayPlan`, `upsertException`,
  * `deleteException`, all staff with `settings.write`. Every edit bumps the row's `version` and
  * enqueues the regeneration job in the same transaction (`regenerate:<template_id>:<version>`,
  * `regenerate_date:<on_date>:<exception_id>:<version|deleted>`). A "use server" file exports
@@ -9,12 +9,12 @@
  */
 import { z } from "zod";
 import { sessionExceptions, sessionTemplates } from "@beam/db/schema";
-import { BookingConflictError, MATERIALISE_DAYS, addDays, brusselsDate, planOccurrences, timeToMinutes } from "@beam/core/booking";
-import { LocalizedTextSchema, missingLocales, type LocalizedText } from "@beam/core/i18n";
+import { BookingConflictError, MATERIALISE_DAYS, addDays, brusselsDate, eachDate, planOccurrences, timeToMinutes } from "@beam/core/booking";
+import { LOCALES, LocalizedTextSchema, missingLocales, t as translate, type LocalizedText } from "@beam/core/i18n";
 import { action } from "@/lib/action";
-import { NotFoundError, ValidationError, eq, sql, type Ctx } from "@/lib/ctx";
+import { NotFoundError, ValidationError, eq, inArray, sql, type Ctx } from "@/lib/ctx";
 import { getSetting } from "@/lib/settings";
-import { loadExceptionRows, toExceptionLike } from "../api/schedule";
+import { holidaysBetween, loadExceptionRows, toExceptionLike } from "../api/schedule";
 import { dateConflicts, templateLike, type DateConflict, type TemplateRow } from "../jobs/schedule";
 import { locationOverlaps, outsideBusinessHours } from "../queries/schedule";
 
@@ -62,6 +62,19 @@ const ExceptionInput = z.object({
 });
 
 const DeleteExceptionInput = z.object({ id: z.uuid() });
+
+/** The longest period one `setDayPlan` changes. */
+const MAX_PLAN_DAYS = 62;
+
+const DayPlanInput = z.object({
+  fromOn: isoDate,
+  toOn: isoDate,
+  mode: z.enum(["usual", "closed", "special_hours"]),
+  /** What customers read; empty = the public holiday's name, "Closed" or "Special opening hours". */
+  reason: z.string().trim().max(200).nullish(),
+  opensAt: hhmm.nullish(),
+  closesAt: hhmm.nullish(),
+});
 
 export type ScheduleWarning = { code: "location_overlap" | "outside_business_hours"; detail: string };
 
@@ -234,6 +247,62 @@ export const setTemplateActive = action(
   },
 );
 
+/** Special hours need an opening and a later closing time (`validation` per field). */
+function assertSpecialHours(v: { opensAt?: string | null | undefined; closesAt?: string | null | undefined }): void {
+  if (!v.opensAt || !v.closesAt) throw new ValidationError("validation", { ...(v.opensAt ? {} : { opensAt: "required" }), ...(v.closesAt ? {} : { closesAt: "required" }) });
+  if (timeToMinutes(v.closesAt) <= timeToMinutes(v.opensAt)) throw new ValidationError("validation", { closesAt: "not_after_opens" });
+}
+
+/**
+ * The calendar of the planning screen (owner, December 2026): one day or a period as usual, closed
+ * or with other hours. It replaces what was set for the whole day on those dates (`usual` removes
+ * every exception) and enqueues the regeneration per date, like `upsertException`. Returns the
+ * sessions that keep live bookings; nothing is cancelled.
+ */
+export const setDayPlan = action(
+  { name: "booking.set_day_plan", audience: "staff", permission: "settings.write", input: DayPlanInput, audit: { entityType: "session_exception", entityId: () => null } },
+  async (ctx, input): Promise<{ days: number; conflicts: DateConflict[] }> => {
+    if (input.fromOn < brusselsDate(ctx.now)) throw new ValidationError("validation", { fromOn: "past" });
+    if (input.toOn < input.fromOn || input.toOn > addDays(input.fromOn, MAX_PLAN_DAYS - 1)) throw new ValidationError("validation", { toOn: "period" });
+    const special = input.mode === "special_hours";
+    if (special) assertSpecialHours(input);
+    const days = eachDate(input.fromOn, input.toOn);
+    const holidays = new Map(holidaysBetween(input.fromOn, input.toOn).map((h) => [h.on, h.key]));
+    const current = await loadExceptionRows(ctx.tx, input.fromOn, input.toOn);
+    const replaced = current.filter((e) => input.mode === "usual" || !e.templateIds?.length);
+    if (replaced.length) await ctx.tx.delete(sessionExceptions).where(inArray(sessionExceptions.id, replaced.map((e) => e.id)));
+    if (input.mode === "usual") {
+      for (const e of replaced) await enqueueDateRegeneration(ctx, e.onDate, e.id, "deleted");
+      return { days: days.length, conflicts: [] };
+    }
+    const named = (onDate: string): LocalizedText => {
+      const holiday = holidays.get(onDate);
+      const key = special ? "booking.exceptionKind.special_hours" : holiday ? `booking.holidays.${holiday}` : "booking.exceptions.calendar_default_name";
+      return Object.fromEntries(LOCALES.map((l) => [l, input.reason || translate(l, key)]));
+    };
+    const rows = await ctx.tx
+      .insert(sessionExceptions)
+      .values(
+        days.map((onDate) => ({
+          onDate,
+          kind: special ? ("special_hours" as const) : holidays.has(onDate) ? ("holiday" as const) : ("closed" as const),
+          opensAt: special ? input.opensAt! : null,
+          closesAt: special ? input.closesAt! : null,
+          name: named(onDate),
+          note: replaced.find((e) => e.onDate === onDate && e.note)?.note ?? null,
+          createdByUserId: userIdOf(ctx),
+        })),
+      )
+      .returning();
+    const conflicts: DateConflict[] = [];
+    for (const row of rows) {
+      await enqueueDateRegeneration(ctx, row.onDate, row.id, row.version);
+      conflicts.push(...(await dateConflicts(ctx.tx, row.onDate, ctx.now)));
+    }
+    return { days: days.length, conflicts };
+  },
+);
+
 /**
  * R4: creates or edits a closed day, holiday or special-hours exception (name complete in three
  * locales) and enqueues `sessions.regenerate_date` for its date (and the old date when it
@@ -244,8 +313,7 @@ export const upsertException = action(
   async (ctx, input): Promise<{ id: string; conflicts: DateConflict[] }> => {
     assertCompleteText(input.name, "name");
     const special = input.kind === "special_hours";
-    if (special && (!input.opensAt || !input.closesAt)) throw new ValidationError("validation", { ...(input.opensAt ? {} : { opensAt: "required" }), ...(input.closesAt ? {} : { closesAt: "required" }) });
-    if (special && timeToMinutes(input.closesAt!) <= timeToMinutes(input.opensAt!)) throw new ValidationError("validation", { closesAt: "not_after_opens" });
+    if (special) assertSpecialHours(input);
     const values = {
       onDate: input.onDate,
       kind: input.kind,

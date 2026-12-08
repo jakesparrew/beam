@@ -20,7 +20,7 @@
  * email-P9 implements `getCampaignAttribution` (R3, `v_email_attribution`).
  */
 import type { DbOrTx, Tx } from "@beam/db";
-import { emailMessages, emailTemplates, emailTemplateVersions } from "@beam/db/schema";
+import { campaigns as campaignRows, emailMessages, emailSections, emailTemplates, emailTemplateVersions } from "@beam/db/schema";
 import type { Locale } from "@beam/core/i18n";
 import type {
   AutomationEmailInput,
@@ -35,7 +35,7 @@ import type {
   TemplateInfo,
   TemplateKind,
 } from "@beam/core/email";
-import { and, desc, eq, gte, inArray, sql, type Ctx } from "@/lib/ctx";
+import { and, desc, eq, gte, inArray, isNotNull, lt, sql, type Ctx } from "@/lib/ctx";
 import * as campaigns from "./server/campaigns";
 import * as contentLibrary from "./server/content-library";
 import * as context from "./server/context";
@@ -160,6 +160,15 @@ export function isSegmentInUse(db: DbOrTx, segmentId: string): Promise<boolean> 
   return segments.isSegmentInUse(db, segmentId);
 }
 
+/** site's delete guard of the image library: a template version (sent mails load its images too) or a saved section shows the file. */
+export async function isImageInEmails(db: DbOrTx, fileId: string): Promise<boolean> {
+  const needle = `%${fileId}%`;
+  const [version] = await db.select({ id: emailTemplateVersions.id }).from(emailTemplateVersions).where(sql`${emailTemplateVersions.document}::text like ${needle}`).limit(1);
+  if (version) return true;
+  const [section] = await db.select({ id: emailSections.id }).from(emailSections).where(sql`${emailSections.content}::text like ${needle}`).limit(1);
+  return !!section;
+}
+
 export const PERSON_EMAILS_PAGE_SIZE = 50;
 
 /** Every message to the person, newest first, 50 per page (rule 63). `page` starts at 1. */
@@ -199,6 +208,20 @@ export async function listPersonEmails(db: DbOrTx, personId: string, page = 1): 
   return { items, nextPage: rows.length > PERSON_EMAILS_PAGE_SIZE ? p + 1 : null };
 }
 
+export type PersonReading = { sent: number; opened: number; clicked: number; recent: { at: Date; subject: string; opened: boolean; clicked: boolean }[] };
+
+/** What the person does with newsletters and automated mails (the only ones with open and click tracking). A click counts as opened. */
+export async function getPersonReading(db: DbOrTx, personId: string): Promise<PersonReading> {
+  const mine = and(eq(emailMessages.personId, personId), inArray(emailMessages.kind, ["campaign", "automation"]), isNotNull(emailMessages.sentAt));
+  const opened = sql<boolean>`(${emailMessages.openedAt} is not null or ${emailMessages.clickedAt} is not null)`;
+  const clicked = sql<boolean>`(${emailMessages.clickedAt} is not null)`;
+  const [[totals], recent] = await Promise.all([
+    db.select({ sent: sql<number>`count(*)::int`, opened: sql<number>`(count(*) filter (where ${opened}))::int`, clicked: sql<number>`(count(*) filter (where ${clicked}))::int` }).from(emailMessages).where(mine),
+    db.select({ at: emailMessages.sentAt, subject: emailMessages.subject, opened, clicked }).from(emailMessages).where(mine).orderBy(desc(emailMessages.sentAt)).limit(40),
+  ]);
+  return { sent: totals!.sent, opened: totals!.opened, clicked: totals!.clicked, recent: recent.map((r) => ({ ...r, at: r.at!, subject: r.subject ?? "" })) };
+}
+
 /** Per campaign: the frozen snapshot when present, else `v_campaign_stats` (rule 62). Unknown ids are left out. */
 export async function getCampaignStats(db: DbOrTx, campaignIds: string[]): Promise<CampaignStats[]> {
   const reports = await import("./server/reports");
@@ -231,6 +254,27 @@ export function listCampaigns(db: DbOrTx, input: Parameters<typeof campaigns.lis
 /** One campaign's status, template, audience and schedule; null when unknown. */
 export function getCampaignOverview(db: DbOrTx, campaignId: string): Promise<campaigns.CampaignOverview | null> {
   return campaigns.loadCampaignOverview(db, campaignId);
+}
+
+/** The campaigns that started in `[from, to)`, summed. */
+export async function getCampaignTotals(db: DbOrTx, input: { from: Date; to: Date }): Promise<{ campaigns: number } & Omit<CampaignStats, "campaignId">> {
+  const ids = await db
+    .select({ id: campaignRows.id })
+    .from(campaignRows)
+    .where(and(gte(campaignRows.startedAt, input.from), lt(campaignRows.startedAt, input.to)));
+  const stats = await getCampaignStats(db, ids.map((c) => c.id));
+  const sum = (key: Exclude<keyof CampaignStats, "campaignId">) => stats.reduce((n, s) => n + s[key], 0);
+  return {
+    campaigns: ids.length,
+    recipients: sum("recipients"),
+    sent: sum("sent"),
+    delivered: sum("delivered"),
+    opened: sum("opened"),
+    clicked: sum("clicked"),
+    bounced: sum("bounced"),
+    complained: sum("complained"),
+    unsubscribed: sum("unsubscribed"),
+  };
 }
 
 /** Templates (archived ones only when asked by status), 50 per page. */

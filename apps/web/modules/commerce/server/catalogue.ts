@@ -252,6 +252,21 @@ export async function updateProductRecord(ctx: Ctx, input: z.output<typeof Updat
   return { productId };
 }
 
+/**
+ * The description only, per language given: for platform's Claude connector, which changes no
+ * price, VAT rate, stock, name (it is on invoices) or sale status. It shows in the shop at once;
+ * an active product stays complete.
+ */
+export async function setProductDescriptionRecord(ctx: Ctx, input: { productId: string; description: LocalizedText }): Promise<{ productId: string; isActive: boolean }> {
+  ctx.require("pricing.write");
+  const before = await lockProduct(ctx.tx, input.productId);
+  const description = { ...before.description, ...input.description };
+  if (before.isActive) assertProductComplete({ name: before.name, description, isShopVisible: before.isShopVisible });
+  await ctx.tx.update(products).set({ description, updatedAt: sql`now()` }).where(eq(products.id, before.id));
+  await ctx.audit({ action: "product.updated", entityType: "product", entityId: before.id, oldValue: { description: before.description }, newValue: { description } });
+  return { productId: before.id, isActive: before.isActive };
+}
+
 /** `setProductActive` (rule 1): activation needs complete texts and a `public` price valid now. */
 export async function setProductActiveRecord(ctx: Ctx, input: z.output<typeof SetProductActiveInput>): Promise<{ ok: true }> {
   const before = await lockProduct(ctx.tx, input.productId);

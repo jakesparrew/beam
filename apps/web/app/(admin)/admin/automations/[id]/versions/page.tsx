@@ -38,7 +38,7 @@ export default async function AutomationVersionsPage({ params, searchParams }: {
 
   return (
     <div className="grid gap-6">
-      <AutomationHeader id={a.id} name={a.name} slug={a.slug} status={a.status} current="versions" l={l} />
+      <AutomationHeader id={a.id} name={a.name} status={a.status} current="versions" l={l} />
       <VersionsTable
         automationId={a.id}
         versions={versions.map((v) => ({

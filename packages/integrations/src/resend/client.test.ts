@@ -183,6 +183,13 @@ describe("Resend client", () => {
     await expect(failing.deleteContact("x@example.com")).rejects.toMatchObject({ retryable: true });
   });
 
+  it("fetches the content of a received mail", async () => {
+    const r = recorder(() => Response.json({ object: "email", id: "in_1", from: "a@example.com", subject: "Hi", text: null, html: "<p>Hello</p>", message_id: "<1@example.com>", headers: { from: "An <a@example.com>" }, attachments: [{ id: "x" }] }));
+    const client = createResendClient({ apiKey: "k", fetch: r.fetch });
+    expect(await client.getReceivedEmail("in_1")).toEqual({ from: "a@example.com", subject: "Hi", text: null, html: "<p>Hello</p>", messageId: "<1@example.com>", headers: { from: "An <a@example.com>" }, attachments: [{ id: "x" }] });
+    expect(r.calls[0]).toMatchObject({ method: "GET", url: "https://api.resend.com/emails/receiving/in_1" });
+  });
+
   it("reads a domain by configured id, or finds the id by name", async () => {
     const domain = { id: "d_news", name: "news.beam.be", status: "temporary_failure", records: [{ record: "DKIM", type: "TXT", name: "resend._domainkey", status: "failed" }] };
     const r = recorder((seen) =>

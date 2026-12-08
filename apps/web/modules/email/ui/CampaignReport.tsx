@@ -233,20 +233,20 @@ export function ResendMessageButton(props: { messageId: string; labels: Labels; 
 /** Cancels a scheduled single message (rule 59, `email.send`). */
 export function CancelScheduledButton(props: { messageId: string; labels: Labels }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
   const [error, setError] = useState<string | null>(null);
   async function run() {
-    setBusy(true);
+    setState("busy");
     setError(null);
     const result = await cancelScheduledMessage({ messageId: props.messageId });
-    setBusy(false);
+    setState(result.ok ? "done" : "idle");
     if (!result.ok) return setError(errorText(props.labels, result.error));
     router.refresh();
   }
   return (
     <span className="inline-grid gap-1">
-      <Button variant="outline" onClick={() => void run()} disabled={busy} data-testid="message-cancel">
-        {lab(props.labels, "cancel_scheduled")}
+      <Button variant="outline" size="sm" onClick={() => void run()} disabled={state !== "idle"} data-testid="message-cancel">
+        {lab(props.labels, state === "done" ? "cancel_done" : "cancel_scheduled")}
       </Button>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
     </span>

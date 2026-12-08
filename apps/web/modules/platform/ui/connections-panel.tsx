@@ -1,55 +1,13 @@
-/**
- * The Claude connector in the back-office: the address to paste into Claude, three steps, and
- * the live connections with a Disconnect button. `/admin/account` shows one's own;
- * `/admin/settings/connections` shows everyone's with the staff member beside each.
- */
-import { EmptyState } from "@beam/ui";
 import { formatDateTime, type Locale } from "@beam/core/i18n";
 import type { ConnectionRow } from "../queries";
 import { Surface, td, th } from "./admin-kit";
 import { RevokeConnectionButton } from "./connection-buttons";
-import { CopyButton } from "./copy-button";
 
 type Tr = (key: string, params?: Record<string, string | number>) => string;
 
-/** The address and how to add it in Claude. */
-export function ConnectorSetup({ tr, url }: { tr: Tr; url: string }) {
-  const t = (k: string) => tr(`platform.connector.${k}`);
-  const command = `claude mcp add --transport http beam ${url}`;
-  return (
-    <Surface className="grid gap-4">
-      <div className="grid gap-1.5">
-        <span className="text-[0.75rem] font-medium text-muted-foreground">{t("url_label")}</span>
-        <div className="flex flex-wrap items-center gap-2">
-          <code className="min-w-0 flex-1 truncate rounded-lg border border-border bg-[#faf9f6] px-3 py-1.5 text-[0.8125rem]" data-testid="connector-url">
-            {url}
-          </code>
-          <CopyButton value={url} label={t("copy")} copiedLabel={t("copied")} />
-        </div>
-      </div>
-      <div className="grid gap-1.5">
-        <h3 className="text-[0.8125rem] font-semibold">{t("steps_title")}</h3>
-        <ol className="grid list-decimal gap-1 pl-5 text-[0.8125rem]">
-          <li>{t("step_1")}</li>
-          <li>{t("step_2")}</li>
-          <li>{t("step_3")}</li>
-        </ol>
-      </div>
-      <div className="grid gap-1.5 text-[0.8125rem]">
-        <p className="text-muted-foreground">{t("claude_code")}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <code className="min-w-0 flex-1 truncate rounded-lg border border-border bg-[#faf9f6] px-3 py-1.5">{command}</code>
-          <CopyButton value={command} label={t("copy")} copiedLabel={t("copied")} />
-        </div>
-      </div>
-    </Surface>
-  );
-}
-
-/** The live connections; `showUser` adds the staff member column (the page of all connections). */
+/** The live connections of the Claude connector on `/admin/connect`; `showUser` adds the staff member column (everyone's). */
 export function ConnectionsTable({ tr, locale, rows, showUser = false }: { tr: Tr; locale: Locale; rows: ConnectionRow[]; showUser?: boolean }) {
   const t = (k: string) => tr(`platform.connector.${k}`);
-  if (rows.length === 0) return <EmptyState title={t("empty")} />;
   return (
     <Surface flush>
       <div className="overflow-x-auto">

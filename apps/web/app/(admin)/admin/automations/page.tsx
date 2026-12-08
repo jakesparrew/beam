@@ -2,62 +2,60 @@ import type { Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cn, EmptyState } from "@beam/ui";
-import { formatDateTime } from "@beam/core/i18n";
-import { AUTOMATION_CATEGORIES, type AutomationCategory } from "@beam/core/automation";
+import { AUTOMATION_CATEGORIES } from "@beam/core/automation";
 import { hasPermission, requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
 import { adminLocale } from "@/lib/i18n";
-import { automationLabels, canViewAutomations, listAutomations, listGroupOptions, type AutomationStatus } from "@/modules/automation/queries";
+import { automationLabels, canViewAutomations, listAutomations, listSegmentOptions, type AutomationStatus } from "@/modules/automation/queries";
+import { triggerWords } from "@/modules/automation/ui/automation-table";
 import { fill } from "@/modules/automation/ui/outcome-badge";
 import { PageHeader, PrimaryAction, Segmented, StatusPill, Surface, Toolbar, td, th, type Tone } from "@/modules/platform/ui/admin-kit";
-import { Disclosure, Field, fieldClass, rowClass, rowLink, SearchField } from "@/modules/platform/ui/admin-list-kit";
+import { Disclosure, rowClass, rowLink, SearchField } from "@/modules/platform/ui/admin-list-kit";
 
-const STATUSES = ["draft", "active", "paused", "archived"] as const;
+const STATUSES = ["active", "paused", "draft", "archived"] as const;
 const STATUS_TONE: Record<AutomationStatus, Tone> = { draft: "muted", active: "ok", paused: "warn", archived: "muted" };
+const COLS = 5;
 
 /**
  * `/admin/automations` (automation spec 5; `automations.write` or `reports.read`, New needs
- * `automations.write`), in the back-office kit (owner review, November 2026): every automation
- * with group, status, version and the last 7 days from `v_automation_stats`. A search, the
- * category tabs (derived from the trigger; "All" groups the table by category) and status and
- * group behind "Filters". The groups, and with `automations.publish` the frequency rules and the
- * conflict report, sit behind "More".
+ * `automations.write`; owner review, December 2026): every automation in plain words, grouped by
+ * what it is about: when it starts, what it sends, how many people are in it and what it sent in
+ * the last 7 days (`v_automation_stats`). Tabs per status and a search. The groups, and with
+ * `automations.publish` the frequency rules and the conflict report, sit behind "More".
  */
-export default async function AutomationsPage({ searchParams }: { searchParams: Promise<{ status?: string; group?: string; q?: string; category?: string }> }) {
+export default async function AutomationsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
   const actor = await requireStaff();
   if (!canViewAutomations(actor)) notFound();
   const sp = await searchParams;
-  const locale = await adminLocale();
-  const l = automationLabels(locale, ["list", "status", "common"]);
+  const l = automationLabels(await adminLocale(), ["list", "status", "detail", "when"]);
   const db = await getAppDb();
-  const status = (STATUSES as readonly string[]).includes(sp.status ?? "") ? (sp.status as AutomationStatus) : undefined;
-  const category = (AUTOMATION_CATEGORIES as readonly string[]).includes(sp.category ?? "") ? (sp.category as AutomationCategory) : undefined;
-  const group = sp.group || undefined;
+  const status = STATUSES.find((s) => s === sp.status);
   const q = sp.q?.trim().slice(0, 100) || undefined;
-  const [all, groups] = await Promise.all([listAutomations(db, { status, groupKey: group, q }), listGroupOptions(db)]);
-  const counts = Object.fromEntries(AUTOMATION_CATEGORIES.map((c) => [c, all.filter((r) => r.category === c).length])) as Record<AutomationCategory, number>;
-  const rows = category ? all.filter((r) => r.category === category) : AUTOMATION_CATEGORIES.flatMap((c) => all.filter((r) => r.category === c));
+  const [all, segments] = await Promise.all([listAutomations(db, { q }), listSegmentOptions(db)]);
+  const segmentNames = Object.fromEntries(segments.map((s) => [s.id, s.name]));
+  // Archived automations have their own tab.
+  const shown = all.filter((r) => (status ? r.status === status : r.status !== "archived"));
+  const rows = AUTOMATION_CATEGORIES.flatMap((c) => shown.filter((r) => r.category === c));
   const canWrite = hasPermission(actor, "automations.write");
-  // The rules (A-32) and conflict report (A-37) screens need `automations.publish`.
-  const canPublish = hasPermission(actor, "automations.publish");
-  const href = (patch: Record<string, string | undefined>): Route => {
-    const p = new URLSearchParams();
-    for (const [k, v] of Object.entries({ q, status, group, category, ...patch })) if (v) p.set(k, v);
-    const s = p.toString();
-    return s ? `/admin/automations?${s}` : "/admin/automations";
+  const href = (next?: AutomationStatus): Route => {
+    const p = new URLSearchParams({ ...(q ? { q } : {}), ...(next ? { status: next } : {}) }).toString();
+    return (p ? `/admin/automations?${p}` : "/admin/automations") as Route;
   };
-  const more: { key: string; href: Route; label: string }[] = [
-    { key: "groups", href: "/admin/automations/groups", label: l["list.groups"] ?? "" },
-    ...(canPublish
+  const sends = (types: readonly string[]) => {
+    const count = (type: string) => types.filter((t) => t === type).length;
+    const part = (key: string, n: number) => (n ? fill(l[`list.${key}_${n === 1 ? "one" : "other"}`], { count: n }) : null);
+    return [part("mails", count("email")), part("tasks", count("task"))].filter(Boolean).join(", ") || l["list.no_mail"];
+  };
+  // The rules (A-32) and conflict report (A-37) screens need `automations.publish`.
+  const more: { key: string; href: Route }[] = [
+    { key: "groups", href: "/admin/automations/groups" },
+    ...(hasPermission(actor, "automations.publish")
       ? [
-          { key: "rules", href: "/admin/automations/rules" as Route, label: l["list.rules"] ?? "" },
-          { key: "conflicts", href: "/admin/automations/conflicts" as Route, label: l["list.conflicts"] ?? "" },
+          { key: "rules", href: "/admin/automations/rules" as Route },
+          { key: "conflicts", href: "/admin/automations/conflicts" as Route },
         ]
       : []),
   ];
-  const moreFilters = [status, group].filter(Boolean).length;
-  const filtered = !!(status || group || q || category);
-  const COLS = 9;
 
   return (
     <div className="grid gap-4">
@@ -71,7 +69,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
                 {more.map((m) => (
                   <li key={m.key}>
                     <Link href={m.href} className="block rounded-md px-2 py-1.5 font-medium hover:bg-muted">
-                      {m.label}
+                      {l[`list.${m.key}`]}
                     </Link>
                   </li>
                 ))}
@@ -84,106 +82,67 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
 
       <form data-auto-filter="" method="get" action="/admin/automations" role="search" data-testid="automation-filters">
         <Toolbar>
-          {category ? <input type="hidden" name="category" value={category} /> : null}
+          {status ? <input type="hidden" name="status" value={status} /> : null}
           <SearchField label={l["list.search"] ?? ""} placeholder={l["list.search_placeholder"] ?? ""} defaultValue={q} />
-          <div data-testid="automation-categories">
-            <Segmented
-              label={l["list.categories"] ?? ""}
-              items={[
-                { key: "all", label: l["list.category_all"], href: href({ category: undefined }), active: !category, count: all.length },
-                ...AUTOMATION_CATEGORIES.filter((c) => counts[c] > 0 || c === category).map((c) => ({ key: c, label: l[`list.category.${c}`] ?? c, href: href({ category: c }), active: c === category, count: counts[c] })),
-              ]}
-            />
-          </div>
-          <Disclosure label={l["list.filters"] ?? ""} count={moreFilters} clear={moreFilters ? { href: href({ status: undefined, group: undefined }), label: l["list.clear"] ?? "" } : null}>
-            <Field label={l["list.filter_status"] ?? ""}>
-              <select id="automation-filter-status" name="status" defaultValue={status ?? ""} className={fieldClass}>
-                <option value="">{l["common.all"]}</option>
-                {STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {l[`status.${s}`]}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label={l["list.filter_group"] ?? ""}>
-              <select id="automation-filter-group" name="group" defaultValue={group ?? ""} className={fieldClass}>
-                <option value="">{l["common.all"]}</option>
-                {groups.map((g) => (
-                  <option key={g.key} value={g.key}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </Disclosure>
+          <Segmented
+            label={l["list.filter_status"] ?? ""}
+            items={[
+              { key: "all", label: l["list.category_all"], href: href(), active: !status, count: all.filter((r) => r.status !== "archived").length },
+              ...STATUSES.map((s) => ({ key: s, label: l[`status.${s}`], href: href(s), active: s === status, count: all.filter((r) => r.status === s).length })).filter((s) => s.count || s.active),
+            ]}
+          />
         </Toolbar>
       </form>
 
       {rows.length === 0 ? (
-        <EmptyState title={filtered ? l["list.empty_filtered"] : l["list.empty"]} action={!filtered && canWrite ? <PrimaryAction href="/admin/automations/new">+ {l["list.new"]}</PrimaryAction> : undefined} />
+        <EmptyState title={status || q ? l["list.empty_filtered"] : l["list.empty"]} action={!(status || q) && canWrite ? <PrimaryAction href="/admin/automations/new">+ {l["list.new"]}</PrimaryAction> : undefined} />
       ) : (
         <Surface flush>
-          <div className="overflow-x-auto">
-            <table data-testid="automation-table" className="w-full min-w-[60rem] text-[0.8125rem]">
-              <caption className="sr-only">{l["list.title"]}</caption>
-              <thead className="bg-[#faf9f6]">
-                <tr className="border-b border-border">
-                  <th scope="col" className={th}>{l["list.col_name"]}</th>
-                  <th scope="col" className={cn(th, "w-44")}>{l["list.col_group"]}</th>
-                  <th scope="col" className={cn(th, "w-28")}>{l["list.col_status"]}</th>
-                  <th scope="col" className={cn(th, "w-24 text-right")}>{l["list.col_active"]}</th>
-                  <th scope="col" className={cn(th, "w-24 text-right")}>{l["list.col_entered_7d"]}</th>
-                  <th scope="col" className={cn(th, "w-24 text-right")}>{l["list.col_sent_7d"]}</th>
-                  <th scope="col" className={cn(th, "w-24 text-right")}>{l["list.col_skipped_7d"]}</th>
-                  <th scope="col" className={cn(th, "w-24 text-right")}>{l["list.col_failed_7d"]}</th>
-                  <th scope="col" className={cn(th, "w-40")}>{l["list.col_last_run"]}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r, i) => [
-                  !category && r.category !== rows[i - 1]?.category ? (
-                    <tr key={`category-${r.category}`} data-category-heading={r.category} className="border-b border-border bg-[#faf9f6]">
-                      <th scope="colgroup" colSpan={COLS} className={cn(th, "text-foreground")}>
-                        {l[`list.category.${r.category}`] ?? r.category}
-                      </th>
-                    </tr>
-                  ) : null,
-                  <tr key={r.id} data-slug={r.slug} className={rowClass}>
-                    <td className={td}>
-                      <span className="grid leading-tight">
-                        <Link href={`/admin/automations/${r.id}`} className={cn(rowLink, "font-semibold hover:underline")}>
-                          {r.name}
-                        </Link>
-                        <span className="font-mono text-[0.6875rem] text-muted-foreground">
-                          {r.slug} · {r.currentVersion ? fill(l["list.version_n"], { version: r.currentVersion }) : l["list.no_version"]}
-                        </span>
-                      </span>
-                    </td>
-                    <td className={td}>
-                      <span className="flex items-center gap-1.5">
-                        {r.groupName}
-                        {r.groupIsExclusive ? <StatusPill tone="muted">{l["list.exclusive"]}</StatusPill> : null}
-                      </span>
-                    </td>
-                    <td className={td}>
-                      <span data-status={r.status} data-testid="automation-status">
+          <table data-testid="automation-table" className="w-full text-[0.8125rem]">
+            <caption className="sr-only">{l["list.title"]}</caption>
+            <thead className="bg-[#faf9f6]">
+              <tr className="border-b border-border">
+                <th scope="col" className={th}>{l["list.col_name"]}</th>
+                <th scope="col" className={cn(th, "hidden w-40 md:table-cell")}>{l["list.col_sends"]}</th>
+                <th scope="col" className={cn(th, "hidden w-28 text-right md:table-cell")}>{l["list.col_active"]}</th>
+                <th scope="col" className={cn(th, "hidden w-32 text-right md:table-cell")}>{l["list.col_sent_7d"]}</th>
+                <th scope="col" className={cn(th, "w-32")}>{l["list.col_status"]}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => [
+                r.category !== rows[i - 1]?.category ? (
+                  <tr key={`category-${r.category}`} data-category-heading={r.category} className="border-b border-border bg-[#faf9f6]">
+                    <th scope="colgroup" colSpan={COLS} className={cn(th, "text-foreground")}>
+                      {l[`list.category.${r.category}`] ?? r.category}
+                    </th>
+                  </tr>
+                ) : null,
+                <tr key={r.id} data-slug={r.slug} className={rowClass}>
+                  <td className={td}>
+                    <span className="grid leading-snug">
+                      <Link href={`/admin/automations/${r.id}`} className={cn(rowLink, "font-semibold hover:underline")}>
+                        {r.name}
+                      </Link>
+                      <span className="text-[0.75rem] text-muted-foreground">{triggerWords(r.trigger, l, segmentNames)}</span>
+                    </span>
+                  </td>
+                  <td className={cn(td, "hidden md:table-cell")}>{sends(r.stepTypes)}</td>
+                  <td className={cn(td, "hidden text-right tabular-nums md:table-cell", !r.activeCount && "text-muted-foreground")}>{r.activeCount}</td>
+                  <td className={cn(td, "hidden text-right tabular-nums md:table-cell", !r.sent7d && "text-muted-foreground")}>{r.sent7d}</td>
+                  <td className={td}>
+                    <span data-status={r.status} data-testid="automation-status">
+                      {r.failed7d ? (
+                        <StatusPill tone="bad">{fill(l["list.failed"], { count: r.failed7d })}</StatusPill>
+                      ) : (
                         <StatusPill tone={STATUS_TONE[r.status]}>{l[`status.${r.status}`] ?? r.status}</StatusPill>
-                      </span>
-                    </td>
-                    <td className={cn(td, "text-right font-semibold tabular-nums")}>{r.activeCount}</td>
-                    <td className={cn(td, "text-right tabular-nums")}>{r.entered7d}</td>
-                    <td className={cn(td, "text-right tabular-nums")}>{r.sent7d}</td>
-                    <td className={cn(td, "text-right tabular-nums")}>{r.skipped7d}</td>
-                    <td className={cn(td, "text-right tabular-nums", r.failed7d > 0 && "font-semibold text-[var(--status-bad)]")} data-failed={r.failed7d > 0 ? "true" : undefined}>
-                      {r.failed7d}
-                    </td>
-                    <td className={cn(td, "whitespace-nowrap text-muted-foreground")}>{r.lastRunAt ? formatDateTime(r.lastRunAt, locale) : l["list.never"]}</td>
-                  </tr>,
-                ])}
-              </tbody>
-            </table>
-          </div>
+                      )}
+                    </span>
+                  </td>
+                </tr>,
+              ])}
+            </tbody>
+          </table>
         </Surface>
       )}
     </div>

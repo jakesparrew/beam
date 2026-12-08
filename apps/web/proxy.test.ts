@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { SESSION_COOKIE } from "./lib/auth-config";
-import { proxy } from "./proxy";
+import { config, proxy } from "./proxy";
 
 function request(path: string, init: { headers?: Record<string, string>; cookies?: Record<string, string> } = {}) {
   const headers = new Headers(init.headers);
@@ -56,6 +56,18 @@ describe("proxy session presence", () => {
       expect(proxy(request(path)).status).toBe(200);
     }
     expect(proxy(request("/admin/mfa/verify")).status).toBe(307);
+  });
+
+  it("lets a photo upload link of the Claude connector through without a cookie, and nothing beside it", () => {
+    const code = "a".repeat(43);
+    expect(proxy(request(`/admin/photos/${code}`)).status).toBe(200);
+    for (const path of ["/admin/photos", "/admin/photos/short", `/admin/photos/${code}/x`, "/admin/connect", "/admin/oauth/authorize"]) expect(proxy(request(path)).status).toBe(307);
+  });
+
+  it("leaves the connector's machine routes alone: no locale or login redirect", () => {
+    const page = new RegExp(`^${config.matcher[0]}$`);
+    for (const path of ["/api/mcp", "/api/oauth/token", "/api/oauth/register", "/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource"]) expect(page.test(path)).toBe(false);
+    expect(page.test("/admin/connect")).toBe(true);
   });
 
   it("only checks that the cookie exists", () => {

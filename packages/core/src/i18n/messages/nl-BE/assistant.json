@@ -366,7 +366,58 @@
           "morning": "Ochtend",
           "afternoon": "Middag",
           "evening": "Avond"
+        },
+        "spend": "Besteed per maand",
+        "noSpend": "Nog niets besteed."
+      },
+      "deep": {
+        "title": "Diepe analyse",
+        "intro": "Laat de AI alles lezen wat BEAM over deze klant weet: boekingen, betalingen, geopende mails, gesprekken en gebruik van de app. Je krijgt een rapport met inzichten en volgende stappen, dat op deze pagina bewaard blijft.",
+        "run": "Start diepe analyse",
+        "again": "Opnieuw analyseren",
+        "generating": "Rapport wordt gemaakt…",
+        "generatingHint": "Dit duurt meestal één tot twee minuten. Je mag deze pagina verlaten: het rapport wordt bewaard.",
+        "failed": "De analyse is niet gelukt. Probeer het opnieuw.",
+        "retry": "Opnieuw proberen",
+        "budget": "Het AI-budget van vandaag of deze maand is op. Je verhoogt het bij de instellingen van de AI-assistent.",
+        "full": "Volledig rapport",
+        "approach": "Zo bereik je deze klant:",
+        "steps": "Volgende stappen",
+        "older": "Eerdere rapporten",
+        "privacy": "Naam, contactgegevens en gezondheidsinformatie gaan niet naar de AI.",
+        "read": "Gelezen: {bookings, plural, one {# boeking} other {# boekingen}}, {orders, plural, one {# bestelling} other {# bestellingen}}, {emails, plural, one {# mail} other {# mails}} en {messages, plural, one {# bericht} other {# berichten}}",
+        "source": {
+          "bookings": "Boekingen",
+          "payments": "Betalingen",
+          "emails": "E-mails",
+          "messages": "Berichten",
+          "app": "Gebruik van de app"
+        },
+        "topic": {
+          "booking": "Boeken",
+          "spending": "Besteden",
+          "reading": "Mails lezen",
+          "communication": "Contact",
+          "app": "App en website"
+        },
+        "ring": {
+          "spend": "Besteedt",
+          "spendSub": "meer dan {pct}% van de klanten",
+          "spendNone": "nog niets besteed",
+          "visits": "Komt langs",
+          "visitsSub": "vaker dan {pct}% van de klanten",
+          "visitsNone": "nog geen bezoek",
+          "shows": "Komt opdagen",
+          "showsSub": "{came} van {total} keer",
+          "reads": "Opent mails",
+          "readsSub": "{opened} van {sent} geopend",
+          "readsNone": "nog geen nieuwsbrief gekregen"
         }
+      },
+      "weekly": {
+        "title": "Wekelijkse analyse van alle klanten",
+        "soon": "Binnenkort",
+        "text": "Elke week leest de AI het gedrag van alle klanten samen en meldt wat verandert: wie dreigt af te haken, welke uren leeglopen en welke mails werken."
       }
     }
   }

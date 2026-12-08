@@ -25,7 +25,7 @@ const GROUPS: { key: string; rows: Def[] }[] = [
   { key: "booking", rows: [{ nav: "booking.rules" }, { nav: "booking.templates" }, { nav: "booking.exceptions" }, { key: "credits" }, { key: "referrals" }] },
   { key: "billing", rows: [{ nav: "finance.settings" }, { key: "finance" }, { key: "commerce" }, { key: "payment_provider_by_channel" }] },
   { key: "email", rows: [{ key: "email_brand" }, { key: "email_footer" }, { key: "email_config" }, { key: "warmup_schedule" }, { key: "automation_rules" }, { key: "inbox" }] },
-  { key: "team", rows: [{ nav: "platform.users" }, { nav: "platform.roles" }, { nav: "platform.connections" }] },
+  { key: "team", rows: [{ nav: "platform.users" }, { nav: "platform.roles" }, { nav: "platform.connect" }] },
   { key: "privacy", rows: [{ nav: "ops.privacy" }, { nav: "ops.retention_policies" }, { nav: "ops.dpia" }, { key: "retention_defaults" }, { nav: "ops.imports" }, { nav: "ops.exports" }] },
   {
     key: "technical",
@@ -50,10 +50,7 @@ const GROUPS: { key: string; rows: Def[] }[] = [
 /** Keys written by the system, or edited on a screen that already has its own row. */
 const NO_ROW = new Set(["last_tick_at", "automation_cursor", "go_live_gate", "security", "booking_rules", "assistant"]);
 
-type Row = { id: string; href: string; title: string; description: string; soon?: boolean };
-
-/** Rows the owner wants visible before their feature is switched on: shown as "Coming soon", not as a link. */
-const SOON = new Set(["platform.connections"]);
+type Row = { id: string; href: string; title: string; description: string };
 
 /**
  * `/admin/settings` (`settings.write` or `users.manage` or `flags.manage`), "Algemeen" under
@@ -85,13 +82,9 @@ export default async function SettingsIndexPage() {
   const toRow = async (d: Def): Promise<Row | null> => {
     if ("nav" in d) {
       const e = nav.get(d.nav);
-      if (!e || !allowed(e)) return null;
+      if (!e || !allowed(e) || !(await flagOn(e))) return null;
       const id = d.nav.replace(/\./g, "_");
-      const on = await flagOn(e);
-      if (!on && !SOON.has(d.nav)) return null;
-      return on
-        ? { id, href: e.href, title: soft(e.labelKey), description: text(`platform.settings.overview.desc.${id}`, "") }
-        : { id, href: e.href, title: soft(e.labelKey), description: t(`overview.soon_desc.${id}`), soon: true };
+      return { id, href: e.href, title: soft(e.labelKey), description: text(`platform.settings.overview.desc.${id}`, "") };
     }
     if ("key" in d) {
       if (!canSettings || !declaredKeys.has(d.key)) return null;
@@ -128,15 +121,6 @@ export default async function SettingsIndexPage() {
             <ul>
               {g.rows.map((r) => (
                 <li key={r.id} className="border-b border-border last:border-b-0">
-                  {r.soon ? (
-                    <div className="flex items-center justify-between gap-3 px-5 py-2.5" data-setting={r.id} data-soon="true">
-                      <span className="grid min-w-0 leading-tight">
-                        <span className="text-[0.8125rem] font-semibold text-muted-foreground first-letter:uppercase">{r.title}</span>
-                        <span className="truncate text-[0.75rem] text-muted-foreground">{r.description}</span>
-                      </span>
-                      <span className="shrink-0 rounded-full border border-[#c9973a]/40 bg-[#c9973a]/10 px-2 py-0.5 text-[0.6875rem] font-semibold text-[#8a6420]">{t("overview.soon")}</span>
-                    </div>
-                  ) : (
                   <Link href={r.href as Route} className="flex items-center justify-between gap-3 px-5 py-2.5 hover:bg-[#faf9f6]" data-setting={r.id}>
                     <span className="grid min-w-0 leading-tight">
                       <span className="text-[0.8125rem] font-semibold first-letter:uppercase">{r.title}</span>
@@ -146,7 +130,6 @@ export default async function SettingsIndexPage() {
                       ›
                     </span>
                   </Link>
-                  )}
                 </li>
               ))}
             </ul>

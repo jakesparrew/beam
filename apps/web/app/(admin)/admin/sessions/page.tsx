@@ -8,7 +8,7 @@ import { getAppDb } from "@/lib/ctx";
 import { adminLocale, translator } from "@/lib/i18n";
 import { listExceptions, listSessionsInRange, type SessionBlock } from "@/modules/booking/queries";
 import { CalendarWeek, type CalendarDay } from "@/modules/booking/ui/calendar-week";
-import { OccupancyBar, PeriodSwitch, PrimaryAction, Segmented, StatusPill, Surface, td, th, type Tone } from "@/modules/platform/ui/admin-kit";
+import { OccupancyBar, PeriodSwitch, PrimaryAction, SecondaryAction, Segmented, StatusPill, Surface, td, th, type Tone } from "@/modules/platform/ui/admin-kit";
 import { ListToolbar, listToolbarLabels } from "@/modules/platform/ui/admin-list-kit";
 
 const KINDS = ["day", "night", "event"] as const;
@@ -24,9 +24,9 @@ const mondayOf = (onDate: string) => addDays(onDate, 1 - isoWeekday(onDate));
  * `/admin/sessions` (`bookings.read`, booking spec 5.1): the sessions of one week, Monday to
  * Sunday, filtered by kind. The list view (default, owner review November and December 2026)
  * shows each day as a calendar page with its totals, which opens that day, and beside it the day's
- * sessions in fixed columns: time, session, occupancy, free places, waiting list and status; `?view=week` keeps the week calendar. One primary action (a new session,
- * `bookings.override`); the schedule, closing days and blocked places live under Settings and on
- * the session page.
+ * sessions in fixed columns: time, session, occupancy, free places, waiting list and status; `?view=week` keeps the week calendar. A day opens its pop-up (`DayCard`): close it, other hours,
+ * sessions on or off, an extra one. One primary action (a new session, `bookings.override`) and the
+ * way to the planning (`settings.write`).
  */
 export default async function SessionsPage({ searchParams }: { searchParams: Promise<{ week?: string; kind?: string; view?: string; q?: string }> }) {
   const actor = await requireStaff({ permission: "bookings.read" });
@@ -102,7 +102,12 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
     <div className="grid gap-5">
       <ListToolbar
         title={tr("booking.calendar.title")}
-        actions={hasPermission(actor, "bookings.override") ? <PrimaryAction href="/admin/sessions/new">+ {tr("booking.calendar.new_session")}</PrimaryAction> : null}
+        actions={
+          <>
+            {hasPermission(actor, "settings.write") ? <SecondaryAction href="/admin/sessions/templates">{tr("booking.nav.templates")}</SecondaryAction> : null}
+            {hasPermission(actor, "bookings.override") ? <PrimaryAction href="/admin/sessions/new">+ {tr("booking.calendar.new_session")}</PrimaryAction> : null}
+          </>
+        }
         labels={listToolbarLabels(tr)}
         search={{ placeholder: tr(`${L}.search_placeholder`), defaultValue: q }}
         hidden={{ week: sp.week ? week : undefined, kind, view: view === "week" ? view : undefined }}

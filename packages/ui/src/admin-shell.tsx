@@ -50,6 +50,8 @@ export type NavSection = {
    */
   href?: string;
   icon?: string | ReactNode;
+  /** A count on the row itself (a one-page entry, such as the inbox). */
+  badge?: number;
   /** Small uppercase heading shown above this entry when it differs from the previous entry's. */
   group?: string;
   /** "bottom": listed with Help above the user card instead of in the main list (Settings). */
@@ -195,6 +197,7 @@ function NavGroup({
             <NavIcon icon={section.icon} />
           </span>
           <span className="truncate">{section.label}</span>
+          <NavBadge n={section.badge} />
         </a>
         {children.length ? (
           <button

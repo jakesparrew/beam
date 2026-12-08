@@ -87,13 +87,13 @@ describe("the automations list", () => {
 });
 
 describe("AutomationHeader", () => {
-  it("has a Builder tab after the editor, marked current on the builder page", () => {
+  it("has the builder right after the overview and the technical editor last, marked current on the builder page", () => {
     const l = automationLabels("en", ["detail", "status", "common"]);
     const id = "00000000-0000-4000-8000-000000000022";
-    const html = renderToStaticMarkup(createElement(AutomationHeader, { id, name: "X", slug: "x", status: "draft", current: "builder", l }));
+    const html = renderToStaticMarkup(createElement(AutomationHeader, { id, name: "X", status: "draft", current: "builder", l }));
     expect(html).toContain(`href="/admin/automations/${id}/builder"`);
     expect(html).toMatch(new RegExp(`<a aria-current="page"[^>]*href="/admin/automations/${id}/builder">${l["detail.tab_builder"]}</a>`));
-    expect(html.indexOf(`/${id}/edit"`)).toBeLessThan(html.indexOf(`/${id}/builder"`));
+    expect(html.indexOf(`/${id}/builder"`)).toBeLessThan(html.indexOf(`/${id}/edit"`));
   });
 });
 

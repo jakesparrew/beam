@@ -11,9 +11,8 @@ import { listPersonEnrolments } from "@/modules/automation/api";
 import { PersonAutomationsPanel } from "@/modules/automation/ui/person-automations-panel";
 import { getWellbeingJourney, listPersonBookings, listOpenOffersForPerson } from "@/modules/booking/api";
 import { WellbeingProfile } from "@/modules/booking/ui/admin/wellbeing-profile";
-import { getPersonActivity, getPersonAssistantPanel, getPersonBehaviourPanel } from "@/modules/assistant/api";
-import { ActivityPanel } from "@/modules/assistant/ui/admin/activity-panel";
-import { BehaviourPanel } from "@/modules/assistant/ui/admin/behaviour-panel";
+import { getPersonAssistantPanel, getPersonInsightPanel } from "@/modules/assistant/api";
+import { ProfileInsightsPanel } from "@/modules/assistant/ui/admin/insights-panel";
 import { AssistantPersonPanel } from "@/modules/assistant/ui/admin/person-panel";
 import { getPersonOpenAccount, listPersonOrders } from "@/modules/commerce/api";
 import { PersonOpenAccount } from "@/modules/commerce/ui/person-open-account";
@@ -24,7 +23,7 @@ import { getInvoiceForOrder, listInvoicesForPerson } from "@/modules/finance/api
 import { getPersonOpportunities, getPersonStats, type Opportunity } from "@/modules/ops/api";
 import { getCurrentLegalVersion } from "@/modules/site/api";
 import { listStaffForAssignment } from "@/modules/platform/api";
-import { PrimaryAction, Segmented, StatusPill, type Tone } from "@/modules/platform/ui/admin-kit";
+import { PrimaryAction, SecondaryAction, StatusPill, type Tone } from "@/modules/platform/ui/admin-kit";
 import { BackLink, Notice } from "@/modules/platform/ui/admin-list-kit";
 import { getPersonConsentPanel } from "@/modules/crm/consent/queries";
 import { listPersonDeclarations } from "@/modules/crm/declarations/queries";
@@ -47,8 +46,6 @@ import {
   KpiValue,
   ProfileKpis,
   VisitList,
-  VisitsStrip,
-  visitsByMonth,
   type Action,
   type DeskAlert,
   type FollowUp,
@@ -81,19 +78,21 @@ const ENROLMENT_TONE: Record<string, Tone> = { active: "ok", completed: "muted",
  * `/admin/persons/[id]`, the customer 360 (`persons.read`; each action its own permission), crm
  * spec 5.1, as a detail page in the back-office kit (owner review, November 2026): the header
  * (avatar, name, number, quick-contact links and a few pills) with one primary "Boeken"
- * (`bookings.write`) and a "⋯" menu (edit, sell at the till, new task, merge, each with its own
- * permission); one banner with the reception warnings (house rules, health declaration, guardian
+ * (`bookings.write`), email and sell next to it, and a "⋯" menu (edit, new task, merge, each with its
+ * own permission); one banner with the reception warnings (house rules, health declaration, guardian
  * consent, open balance, past-due membership), each with its action; a KPI row (next visit,
  * credits per kind, membership, spent, open balance) whose empty cells are a muted line with an
- * action; then tabs (`?tab=`): overview (next visits, the dashboard's follow-up opportunities,
- * recent activity; key facts, tags, open tasks, the open account and a visit strip), bookings
+ * action; the insights (owner, December 2026): rings, the deep AI analysis with its saved reports
+ * and the charts; then next visits, follow-up and recent activity next to each other, and the key
+ * facts, tasks and open account. There is no tab bar: every card and figure is the way into its
+ * detail view (`?tab=`), which shows the header, a way back and that one subject: bookings
  * (with the wellbeing check-ins for `persons.sensitive_read`), packages and membership, payments
  * and invoices, the timeline (note and contact log, timeline, automations, emails, the assistant
  * panels) and data and consents (status override, consents, guardian consent, sensitive data,
  * segments). Each foreign panel loads through `safePanel()` and only on its tab. A merged id
  * redirects to its winner.
  */
-export default async function Person360Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; task?: string }> }) {
+export default async function Person360Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; task?: string; report?: string }> }) {
   const actor = await requireStaff({ permission: "persons.read" });
   const { id } = await params;
   if (!UUID.test(id)) notFound();
@@ -135,7 +134,7 @@ export default async function Person360Page({ params, searchParams }: { params: 
     safePanel(() => getPersonCreditSummary(db, person.id)),
     safePanel(() => getPersonStats(db, person.id)),
     safePanel(() => listInvoicesForPerson(db, person.id)),
-    // ponytail: the latest 200 bookings feed the next visit, the bookings tab and the 12-month strip; page it if a client books more.
+    // ponytail: the latest 200 bookings feed the next visit and the bookings view; page it if a client books more.
     safePanel(() => listPersonBookings(db, person.id, { limit: 200 })),
     safePanel(() => getPersonOpportunities(db, { personId: person.id, now })),
     when(is("overview"), async () => toTimelineRows(db, (await getTimeline(db, { personId: person.id, limit: 5 })).items, locale)),
@@ -155,11 +154,10 @@ export default async function Person360Page({ params, searchParams }: { params: 
     when(is("details"), () => listPersonDeclarations(db, person.id)),
     when(is("details"), () => getCurrentLegalVersion(db, "guardian_consent")),
   ]);
-  const [wellbeing, assistantPanel, behaviour, activity] = await Promise.all([
+  const [wellbeing, assistantPanel, insight] = await Promise.all([
     when(is("bookings") && canSensitive, () => getWellbeingJourney(db, person.id)),
     when(is("timeline") && canAssistant, () => getPersonAssistantPanel(db, person.id)),
-    when(is("timeline") && canAssistant, () => getPersonBehaviourPanel(db, person.id)),
-    when(is("timeline") && canAssistant, () => getPersonActivity(db, person.id)),
+    when(is("overview") && !person.erasedAt, () => getPersonInsightPanel(db, person.id, { withReport: canAssistant, ...(sp.report ? { reportId: sp.report } : {}) })),
   ]);
 
   const addr = person.address;
@@ -178,6 +176,7 @@ export default async function Person360Page({ params, searchParams }: { params: 
   const erased = !!person.erasedAt;
   const bookHref = `/admin/bookings/new?personId=${person.id}`;
   const sellHref = `/admin/pos?personId=${person.id}`;
+  const mailLink = `/admin/inbox?mail=${person.id}`;
   const bookAction = (label: string): Action | null => (canBook && !erased ? { href: bookHref, label } : null);
   const sellAction = (label: string): Action | null => (canSell && !erased ? { href: sellHref, label } : null);
   const brussels = (d: Date, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { timeZone: "Europe/Brussels", ...o }).format(d);
@@ -312,7 +311,6 @@ export default async function Person360Page({ params, searchParams }: { params: 
   // The "⋯" menu: every secondary action, each behind its own permission.
   const menu: PersonMenuItem[] = [
     ...(canWrite ? [{ key: "edit", href: `/admin/persons/${person.id}/edit`, label: a("edit") }] : []),
-    ...(canSell && !erased ? [{ key: "sell", href: sellHref, label: a("sell_pos") }] : []),
     ...(!erased ? [{ key: "task", href: `/admin/persons/${person.id}?task=new`, label: a("new_task") }] : []),
     ...(canMerge ? [{ key: "merge", href: "/admin/persons/duplicates", label: a("merge_with"), separated: true }] : []),
   ];
@@ -338,14 +336,6 @@ export default async function Person360Page({ params, searchParams }: { params: 
     if (o.key === "membership_renewal") return { key, text: fu("membership_renewal", { date: on }), action: { href: tabHref("packages"), label: fu("view_membership") } };
     return { key, text: fu("free_session_unused", { units: o.units ?? 0 }), action: bookAction(ov("book_session")) };
   };
-  const months = bookings.ok
-    ? visitsByMonth(
-        bookings.value.filter((b) => b.status === "attended" && !b.isGuest).map((b) => b.startsAt),
-        now,
-        locale,
-      )
-    : [];
-  const monthName = (key: string) => new Intl.DateTimeFormat(locale, { timeZone: "UTC", month: "long", year: "numeric" }).format(new Date(`${key}-15T12:00:00Z`));
   const whatsapp = normalisePhone(person.phone)?.slice(1) ?? null;
 
   const staffList = staff.ok ? staff.value : [];
@@ -394,7 +384,7 @@ export default async function Person360Page({ params, searchParams }: { params: 
         />
       ) : null}
 
-      <BackLink href="/admin/persons">{tr("crm.persons.list.title")}</BackLink>
+      {tab === "overview" ? <BackLink href="/admin/persons">{tr("crm.persons.list.title")}</BackLink> : <BackLink href={tabHref("overview")}>{tr("crm.person360.tabs.back", { name: person.name || "—" })}</BackLink>}
       <header data-testid="person-header" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 items-center gap-3.5">
           <PersonAvatar id={person.id} name={person.name} className="size-12 text-[0.9375rem]" />
@@ -418,11 +408,13 @@ export default async function Person360Page({ params, searchParams }: { params: 
             </div>
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[0.8125rem] text-muted-foreground">
               <span className="tabular-nums">{h("customer_number", { customerNumber: person.customerNumber })}</span>
-              <ContactLinks email={person.email} phone={person.phone} whatsapp={whatsapp} labels={{ email: h("contact_email"), call: h("contact_call"), whatsapp: h("contact_whatsapp") }} />
+              <ContactLinks email={person.email} emailHref={canWrite && !erased ? mailLink : null} phone={person.phone} whatsapp={whatsapp} labels={{ email: h("contact_email"), call: h("contact_call"), whatsapp: h("contact_whatsapp") }} />
             </div>
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {canWrite && !erased && person.email ? <SecondaryAction href={mailLink as Route}>{a("mail")}</SecondaryAction> : null}
+          {canSell && !erased ? <SecondaryAction href={sellHref as Route}>{a("sell_short")}</SecondaryAction> : null}
           {canBook && !erased ? <PrimaryAction href={bookHref as Route}>{a("book_short")}</PrimaryAction> : null}
           <PersonActionsMenu label={h("more_actions")} items={menu} />
         </div>
@@ -432,29 +424,35 @@ export default async function Person360Page({ params, searchParams }: { params: 
       {person.processingRestrictedAt ? <Notice tone="warn">{tr("crm.person360.banners.restricted")}</Notice> : null}
       <DeskAlerts title={al("title")} items={alerts} />
 
-      <ProfileKpis label={pl("kpis")} items={kpis} />
+      {tab === "overview" ? (
+        <ProfileKpis label={pl("kpis")} items={kpis} />
+      ) : (
+        <h2 className="text-[1.0625rem] font-semibold">{tr(`crm.person360.tabs.${tab}`)}</h2>
+      )}
 
-      <div className="overflow-x-auto">
-        <Segmented label={tr("crm.person360.tabs.label")} items={TABS.map((t) => ({ key: t, label: tr(`crm.person360.tabs.${t}`), href: tabHref(t), active: t === tab }))} />
-      </div>
+      {insight.ok ? (
+        <ProfileInsightsPanel
+          personId={person.id}
+          data={insight.value}
+          withReport={canAssistant}
+          canApply={hasPermission(actor, "automations.move_person")}
+          tr={tr}
+          locale={locale}
+        />
+      ) : null}
 
       {tab === "overview" ? (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-          <div className="stack-fill gap-4">
+        <>
+          <div className="grid gap-4 lg:grid-cols-3">
             <Panel title={ov("next_visits")} testId="panel-bookings" flush action={{ href: tabHref("bookings"), label: pl("all_bookings") }}>
               {bookings.ok ? (
-                <VisitList rows={upcoming.slice(0, 5).map(visitRow)} empty={<KpiEmpty text={ov("nothing_planned")} action={bookAction(ov("book_session"))} />} />
+                <VisitList rows={upcoming.slice(0, 4).map(visitRow)} empty={<KpiEmpty text={ov("nothing_planned")} action={bookAction(ov("book_session"))} />} />
               ) : (
                 <div className="px-5 py-4">
                   <NotAvailable label={na} />
                 </div>
               )}
             </Panel>
-            {offers.ok && offers.value.length ? (
-              <Panel title={pl("waitlist")} testId="panel-waitlist" flush>
-                <PanelTable caption={pl("waitlist")} columns={offerColumns} rows={offerRows} empty={none} notAvailable={na} />
-              </Panel>
-            ) : null}
             <Panel title={ov("followup")} testId="panel-followup" flush>
               {opportunities.ok && opportunities.value ? (
                 <FollowUpList items={opportunities.value.opportunities.map(followUp)} empty={ov("followup_none")} />
@@ -474,79 +472,78 @@ export default async function Person360Page({ params, searchParams }: { params: 
               )}
             </Panel>
           </div>
-          <div className="stack-fill gap-4">
-          <PersonFacts
-            view={{
-              email: person.email,
-              phone: person.phone,
-              address,
-              localeLabel: tr(`crm.enums.locale.${person.locale.replace("-", "_")}`),
-              birthOn: date(person.birthOn),
-              preferredChannel: person.preferredChannel ? tr(`crm.enums.preferred_channel.${person.preferredChannel}`) : null,
-              onboarding: onboardingLabel,
-              acquisition: {
-                source: acq.source ? tr(`crm.enums.acquisition_source.${acq.source}`) : null,
-                campaign: acq.campaign ?? null,
-                date: acq.captured_at ? h("acquired_on", { date: date(acq.captured_at) ?? "" }) : null,
-              },
-              partner: person.partnerCompany,
-              companies: data.companies.map((co) => ({ id: co.companyId, name: co.name, position: co.position })),
-              tags: data.tags.map((t) => ({ key: t.key, label: textOf(t.name, locale) || t.key, color: t.color })),
-              emergencyContact: person.emergencyContact,
-              desk: { ok: deskMissing.length === 0, label: deskMissing.length ? al("desk_open", { count: deskMissing.length }) : al("desk_ok") },
-            }}
-            labels={{
-              title: pl("facts"),
-              email: h("email"),
-              phone: h("phone"),
-              address: h("address"),
-              preferredChannel: h("preferred_channel"),
-              onboarding: h("onboarding"),
-              locale: h("locale"),
-              acquisition: h("acquisition"),
-              campaign: h("acquisition_campaign"),
-              partner: h("partner"),
-              companies: h("companies"),
-              emergencyContact: h("emergency_contact"),
-              noEmergencyContact: h("no_emergency_contact"),
-              tags: a("tag"),
-              birthOn: h("birth_on"),
-              desk: h("desk"),
-            }}
-          />
-            <section aria-labelledby="tasks-heading" className="overflow-hidden rounded-xl border border-border bg-card">
-              {tasks.ok ? (
-                <TaskList
-                  tasks={tasks.value.map((t) => toTaskView(t, locale, tr))}
-                  currentUserId={actor.userId}
-                  canAssignOthers={canAllTasks}
-                  owners={owners}
-                  personId={person.id}
-                  labels={taskListLabels(tr)}
-                  dense={{ title: pl("tasks"), headingId: "tasks-heading" }}
-                  openCreate={sp.task === "new"}
-                />
-              ) : (
-                <div className="grid gap-2 px-5 py-3">
-                  <h2 id="tasks-heading" className="text-[0.875rem] font-semibold">
-                    {pl("tasks")}
-                  </h2>
-                  <NotAvailable label={na} />
-                </div>
-              )}
-            </section>
-            <PersonOpenAccount personId={person.id} locale={locale} />
-            {months.length ? (
-              <div className="rounded-xl border border-border bg-card px-5 py-4">
-                <VisitsStrip
-                  label={[ov("visits_strip"), stat?.noShows ? kp("no_shows", { count: stat.noShows }) : null].filter(Boolean).join(" · ")}
-                  months={months}
-                  title={(m) => ov("visits_month", { month: monthName(m.key), count: m.count })}
-                />
-              </div>
-            ) : null}
+          {offers.ok && offers.value.length ? (
+            <Panel title={pl("waitlist")} testId="panel-waitlist" flush>
+              <PanelTable caption={pl("waitlist")} columns={offerColumns} rows={offerRows} empty={none} notAvailable={na} />
+            </Panel>
+          ) : null}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <PersonFacts
+              view={{
+                email: person.email,
+                phone: person.phone,
+                address,
+                localeLabel: tr(`crm.enums.locale.${person.locale.replace("-", "_")}`),
+                birthOn: date(person.birthOn),
+                preferredChannel: person.preferredChannel ? tr(`crm.enums.preferred_channel.${person.preferredChannel}`) : null,
+                onboarding: onboardingLabel,
+                acquisition: {
+                  source: acq.source ? tr(`crm.enums.acquisition_source.${acq.source}`) : null,
+                  campaign: acq.campaign ?? null,
+                  date: acq.captured_at ? h("acquired_on", { date: date(acq.captured_at) ?? "" }) : null,
+                },
+                partner: person.partnerCompany,
+                companies: data.companies.map((co) => ({ id: co.companyId, name: co.name, position: co.position })),
+                tags: data.tags.map((t) => ({ key: t.key, label: textOf(t.name, locale) || t.key, color: t.color })),
+                emergencyContact: person.emergencyContact,
+                desk: { ok: deskMissing.length === 0, label: deskMissing.length ? al("desk_open", { count: deskMissing.length }) : al("desk_ok") },
+              }}
+              action={{ href: tabHref("details"), label: tr("crm.person360.tabs.details") }}
+              labels={{
+                title: pl("facts"),
+                email: h("email"),
+                phone: h("phone"),
+                address: h("address"),
+                preferredChannel: h("preferred_channel"),
+                onboarding: h("onboarding"),
+                locale: h("locale"),
+                acquisition: h("acquisition"),
+                campaign: h("acquisition_campaign"),
+                partner: h("partner"),
+                companies: h("companies"),
+                emergencyContact: h("emergency_contact"),
+                noEmergencyContact: h("no_emergency_contact"),
+                tags: a("tag"),
+                birthOn: h("birth_on"),
+                desk: h("desk"),
+              }}
+            />
+            <div className="stack-fill gap-4">
+              <PersonOpenAccount personId={person.id} locale={locale} />
+              <section aria-labelledby="tasks-heading" className="overflow-hidden rounded-xl border border-border bg-card">
+                {tasks.ok ? (
+                  <TaskList
+                    tasks={tasks.value.map((t) => toTaskView(t, locale, tr))}
+                    currentUserId={actor.userId}
+                    canAssignOthers={canAllTasks}
+                    owners={owners}
+                    personId={person.id}
+                    labels={taskListLabels(tr)}
+                    dense={{ title: pl("tasks"), headingId: "tasks-heading" }}
+                    openCreate={sp.task === "new"}
+                  />
+                ) : (
+                  <div className="grid gap-2 px-5 py-3">
+                    <h2 id="tasks-heading" className="text-[0.875rem] font-semibold">
+                      {pl("tasks")}
+                    </h2>
+                    <NotAvailable label={na} />
+                  </div>
+                )}
+              </section>
+            </div>
           </div>
-        </div>
+        </>
       ) : null}
 
       {tab === "bookings" ? (
@@ -714,18 +711,6 @@ export default async function Person360Page({ params, searchParams }: { params: 
             </Panel>
           </div>
 
-          {activity.ok ? <ActivityPanel data={activity.value} tr={tr} locale={locale} /> : null}
-          {behaviour.ok && behaviour.value.facts ? (
-            <BehaviourPanel
-              personId={person.id}
-              facts={behaviour.value.facts}
-              advice={behaviour.value.advice}
-              canApply={hasPermission(actor, "automations.move_person")}
-              tr={tr}
-              formatDate={(d) => formatDate(d, locale)}
-              formatDateTime={(d) => formatDateTime(d, locale)}
-            />
-          ) : null}
           {assistantPanel.ok ? <AssistantPersonPanel panel={assistantPanel.value} tr={tr} formatDate={(d) => formatDateTime(d, locale)} /> : null}
         </div>
       ) : null}

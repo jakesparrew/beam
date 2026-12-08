@@ -6,13 +6,17 @@
 import type { DbOrTx, Tx } from "@beam/db";
 import {
   automationEnrolments,
+  automationGroups,
   automationRuns,
   automations,
   automationVersions,
+  roles,
+  tags,
   vPersonAutomationTimeline,
 } from "@beam/db/schema";
 import type { AutomationPurpose, AutomationTimelineItem, Definition, EnrolResult, PersonEnrolmentSummary } from "@beam/core/automation";
 import { and, desc, enqueueJob, eq, gt, inArray, lt, sql, type Actor, type Ctx } from "@/lib/ctx";
+import type * as Drafts from "./drafts";
 import type { AutomationStats, AutomationStatus } from "./queries";
 import { evaluatorLagSeconds } from "./engine/cursor";
 import { enrol, IN_USE_STATUSES, loadAutomations } from "./engine/enrol";
@@ -193,10 +197,37 @@ export async function countAutomationIssues(
 }
 
 /*
- * Reads for platform's Claude connector: what an automation is and does, with counts of its
- * enrolments, never who is in it. `./queries` is loaded on use: it imports email's api, which
- * imports this one.
+ * For platform's Claude connector: what an automation is and does, with counts of its enrolments,
+ * never who is in it, and its working copy. Nothing here publishes, activates or enrols.
+ * `./queries` and `./drafts` are loaded on use: they import email's api, which imports this one.
  */
+
+export type { AutomationDraftReport } from "./drafts";
+
+/** A new automation as a draft: nothing runs until a staff member publishes and activates it. */
+export async function createAutomationDraft(ctx: Ctx, input: Parameters<typeof Drafts.createAutomationDraft>[1]): Promise<Drafts.AutomationDraftReport> {
+  ctx.require("automations.write");
+  const drafts = await import("./drafts");
+  return drafts.createAutomationDraft(ctx, input);
+}
+
+/** Changes the working copy of an automation; the version that runs is not touched. */
+export async function updateAutomationDraft(ctx: Ctx, input: Parameters<typeof Drafts.updateAutomationDraft>[1]): Promise<Drafts.AutomationDraftReport> {
+  ctx.require("automations.write");
+  const drafts = await import("./drafts");
+  return drafts.updateAutomationDraft(ctx, input);
+}
+
+/** What a definition may refer to: the groups, the events with their data fields, the tags and the staff roles. */
+export async function getAutomationVocabulary(db: DbOrTx) {
+  const { eventDataPaths } = await import("./queries");
+  const [groups, tagRows, roleRows] = await Promise.all([
+    db.select({ key: automationGroups.key, name: automationGroups.name, isExclusive: automationGroups.isExclusive }).from(automationGroups).orderBy(automationGroups.key),
+    db.select({ key: tags.key }).from(tags).orderBy(tags.key),
+    db.select({ key: roles.key }).from(roles).orderBy(roles.key),
+  ]);
+  return { groups, events: eventDataPaths(), tags: tagRows.map((t) => t.key), roles: roleRows.map((r) => r.key) };
+}
 
 export type AutomationSummary = {
   id: string;
@@ -240,7 +271,7 @@ export type AutomationOverview = Omit<AutomationSummary, "group" | "category" | 
   version: { number: number; publishedAt: Date; changeNote: string | null } | null;
   /** True when the editor holds changes that are not published. */
   hasUnpublishedDraft: boolean;
-  /** `definition` is the published one, else the draft when it parses. */
+  /** `definition` is the published one, else the draft when it parses; with `use: "draft"` the draft first. */
   definitionSource: "published" | "draft" | null;
   definition: Definition | null;
   /** The email steps of `definition` with the template slug each sends. */
@@ -248,13 +279,14 @@ export type AutomationOverview = Omit<AutomationSummary, "group" | "category" | 
   stats: AutomationStats;
 };
 
-export async function getAutomationOverview(db: DbOrTx, automationId: string): Promise<AutomationOverview | null> {
+export async function getAutomationOverview(db: DbOrTx, automationId: string, use: "published" | "draft" = "published"): Promise<AutomationOverview | null> {
   const { getAutomation } = await import("./queries");
   const d = await getAutomation(db, { id: automationId });
   if (!d) return null;
   const a = d.automation;
   const published = d.currentVersion?.definition ?? null;
-  const definition = published ?? d.draftDefinition;
+  const fromDraft = !!d.draftDefinition && (use === "draft" || !published);
+  const definition = fromDraft ? d.draftDefinition : published;
   return {
     id: a.id,
     slug: a.slug,
@@ -267,7 +299,7 @@ export async function getAutomationOverview(db: DbOrTx, automationId: string): P
     group: { key: d.group.key, name: d.group.name, isExclusive: d.group.isExclusive },
     version: d.currentVersion ? { number: d.currentVersion.version, publishedAt: d.currentVersion.publishedAt, changeNote: d.currentVersion.changeNote } : null,
     hasUnpublishedDraft: d.draftDiffers,
-    definitionSource: published ? "published" : definition ? "draft" : null,
+    definitionSource: fromDraft ? "draft" : published ? "published" : null,
     definition,
     emailSteps: (definition?.steps ?? []).flatMap((s) => (s.type === "email" ? [{ stepKey: s.key, template: s.template, sendAs: s.send_as ?? null }] : [])),
     stats: d.stats,

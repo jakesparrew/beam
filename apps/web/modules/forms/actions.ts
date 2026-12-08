@@ -17,29 +17,20 @@
 import { z } from "zod";
 import { formLinks, forms, formSubmissions, formVersions, formViewsDaily } from "@beam/db/schema";
 import {
-  defaultSettings,
-  FORM_KINDS,
   findRange,
   FORM_LINK_CHANNELS,
-  FormDefinition as FormDefinitionSchema,
   FormResultProps,
-  FormScoring as FormScoringSchema,
   FieldSchema,
   ImportMapping as ImportMappingSchema,
   SYSTEM_FORM_SLUGS,
-  validateForPublish,
-  type FormDefinition,
-  type FormKind,
-  type FormScoring,
-  type PublishIssue,
 } from "@beam/core/forms";
-import { formatNumber, LOCALES, LocalizedTextSchema, type Locale, type LocalizedText } from "@beam/core/i18n";
+import { formatNumber, LOCALES, type Locale, type LocalizedText } from "@beam/core/i18n";
 import { action } from "@/lib/action";
 import { and, ConflictError, eq, isNotNull, isNull, NotFoundError, sql, ValidationError, type Ctx, type DbOrTx } from "@/lib/ctx";
-import { translator } from "@/lib/i18n";
 import { getCompany, getPerson, getPersonPrefill } from "@/modules/crm/api";
 import { sendTransactional } from "@/modules/email/api";
 import { countResends, linkLocale, resendKeyPrefix } from "./queries";
+import { assertSlugFree, CreateFormInput, createDraftRecord, createFormRecord, Locales, lockForm, Name, SaveDraftInput, saveDraftRecord, Slug, staffUserId } from "./service/drafts";
 import { answerText } from "./service/export-csv";
 import { newLinkKey, trackedLinkUrl } from "./service/qr";
 import {
@@ -54,118 +45,26 @@ import {
 import { readSubmissionAnswers } from "./service/sensitive";
 import { createStaffEntryUrl, openPortalResult, requestResultLink as requestResultLinkService } from "./service/submissions";
 import { createResultToken, ctaRedirectUrl, hashToken, RESULT_TOKEN_DAYS, resultPageUrl } from "./service/tokens";
-import { copyToDraft, insertDraftVersion, parseVersion, publishVersion as publishService, updateDraftVersion } from "./service/versions";
+import { insertDraftVersion, parseVersion, publishVersion as publishService } from "./service/versions";
 
-const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const RESERVED_SLUGS = ["result", "import"];
 const isSystemSlug = (slug: string) => (SYSTEM_FORM_SLUGS as readonly string[]).includes(slug);
-
-const Slug = z
-  .string()
-  .trim()
-  .max(64, "too_long")
-  .regex(SLUG_RE, "invalid_slug")
-  .refine((s) => !RESERVED_SLUGS.includes(s), "reserved_slug");
-const Locales = z.array(z.enum(LOCALES)).min(1).max(3).transform((l) => [...new Set(l)] as Locale[]);
-const Name = LocalizedTextSchema;
 const Uuid = z.uuid();
 const Utm = z
   .object({ source: z.string().max(100), medium: z.string().max(100), campaign: z.string().max(100), term: z.string().max(100), content: z.string().max(100) })
   .partial()
   .strict();
 
-const staffUserId = (ctx: Ctx): string | null => (ctx.actor.kind === "staff" ? ctx.actor.userId : null);
-
-async function lockForm(tx: DbOrTx, formId: string) {
-  const [form] = await tx.select().from(forms).where(eq(forms.id, formId)).for("update");
-  if (!form) throw new NotFoundError("form_not_found");
-  return form;
-}
-
-async function assertSlugFree(tx: DbOrTx, slug: string, field = "slug"): Promise<void> {
-  const [taken] = await tx.select({ id: forms.id }).from(forms).where(eq(forms.slug, slug));
-  if (taken) throw new ValidationError("slug_taken", { [field]: "slug_taken" });
-}
-
 async function everPublished(tx: DbOrTx, formId: string): Promise<boolean> {
   const [row] = await tx.select({ id: formVersions.id }).from(formVersions).where(and(eq(formVersions.formId, formId), isNotNull(formVersions.publishedAt))).limit(1);
   return !!row;
-}
-
-/** The starting content of a new form (`template`), with texts from the catalogue in each locale. */
-function starterContent(kind: FormKind, template: "blank" | "lead" | "assessment", name: LocalizedText, locales: Locale[]): { definition: FormDefinition; scoring: FormScoring } {
-  const L = (key: string): LocalizedText => Object.fromEntries(locales.map((l) => [l, translator(l)(`forms.builder.starter.${key}`)]));
-  const settings = defaultSettings(kind, L("submit"));
-  const thankYou = { key: "thank_you", kind: "thank_you" as const, title: L("thanks_title"), body: L("thanks_body"), showScore: false, showDimensions: [], ctas: [] };
-  const base: FormDefinition = { title: { ...name }, settings, sections: [{ key: "s1", fieldKeys: [] }], fields: {}, logic: [], endings: [thankYou] };
-  if (template === "blank") return { definition: { ...base, settings: { ...settings, sendResultEmail: false } }, scoring: { dimensions: [], outcomes: [] } };
-  base.fields = {
-    email: { key: "email", type: "email", label: L("email"), required: true, sensitive: false, mapsTo: "person.email" },
-    first_name: { key: "first_name", type: "short_text", label: L("first_name"), required: false, sensitive: false, mapsTo: "person.first_name" },
-  };
-  base.sections[0]!.fieldKeys = ["email", "first_name"];
-  if (template === "lead") {
-    base.fields.newsletter = { key: "newsletter", type: "consent", purpose: "newsletter", label: L("newsletter_label"), wording: L("newsletter_wording"), required: false, sensitive: false };
-    base.sections[0]!.fieldKeys.push("newsletter");
-    return { definition: { ...base, settings: { ...settings, sendResultEmail: false } }, scoring: { dimensions: [], outcomes: [] } };
-  }
-  base.fields.q1 = { key: "q1", type: "rating", scale: 5, label: L("question"), required: true, sensitive: false, weights: { score: 1 } };
-  base.sections.push({ key: "s2", title: L("questions"), fieldKeys: ["q1"] });
-  base.endings = [
-    {
-      key: "result",
-      kind: "result",
-      title: L("result_title"),
-      body: L("result_body"),
-      showScore: true,
-      showDimensions: ["score"],
-      ctas: [],
-      email: { subject: L("email_subject"), intro: L("email_intro") },
-    },
-  ];
-  const scoring: FormScoring = {
-    dimensions: [
-      {
-        key: "score",
-        label: L("dimension"),
-        kind: "sum",
-        ranges: [
-          { key: "low", from: 0, to: 3, label: L("range_low") },
-          { key: "high", from: 3, to: 5, label: L("range_high") },
-        ],
-      },
-    ],
-    outcomes: [],
-  };
-  return { definition: { ...base, settings: { ...settings, sendResultEmail: true } }, scoring };
 }
 
 // ---------------------------------------------------------------------------
 // Forms
 // ---------------------------------------------------------------------------
 
-const CreateFormInput = z
-  .object({ slug: Slug, kind: z.enum(FORM_KINDS), name: Name, locales: Locales, template: z.enum(["blank", "lead", "assessment"]).optional() })
-  .strict();
-
 /** P12 `(none) -> draft`: a new draft form with version 1 from a template. */
-export const createForm = action(
-  { name: "forms.create", audience: "staff", permission: "forms.write", input: CreateFormInput, audit: false },
-  async (ctx, i): Promise<{ formId: string; versionId: string }> => {
-    await assertSlugFree(ctx.tx, i.slug);
-    const userId = staffUserId(ctx);
-    const [form] = await ctx.tx
-      .insert(forms)
-      .values({ slug: i.slug, kind: i.kind, name: i.name, status: "draft", createdByUserId: userId })
-      .onConflictDoNothing({ target: forms.slug })
-      .returning({ id: forms.id });
-    if (!form) throw new ValidationError("slug_taken", { slug: "slug_taken" });
-    const content = starterContent(i.kind, i.template ?? "blank", i.name, i.locales);
-    const v = await insertDraftVersion(ctx.tx, { formId: form.id, version: 1, ...content, locales: i.locales, createdByUserId: userId });
-    await ctx.audit({ action: "forms.created", entityType: "form", entityId: form.id, newValue: { slug: i.slug, kind: i.kind, locales: i.locales, template: i.template ?? "blank", definitionHash: v.definitionHash } });
-    return { formId: form.id, versionId: v.versionId };
-  },
-);
+export const createForm = action({ name: "forms.create", audience: "staff", permission: "forms.write", input: CreateFormInput, audit: false }, async (ctx, i) => createFormRecord(ctx, i));
 
 const UpdateFormMetaInput = z
   .object({ formId: Uuid, slug: Slug.optional(), name: Name.optional(), description: z.string().trim().max(2000).nullable().optional() })
@@ -198,52 +97,13 @@ export const updateFormMeta = action(
   },
 );
 
-const SaveDraftInput = z
-  .object({
-    formId: Uuid,
-    versionId: Uuid,
-    definition: FormDefinitionSchema,
-    scoring: FormScoringSchema,
-    locales: Locales,
-    changeNote: z.string().trim().max(500).nullable().optional(),
-    expectedHash: z.string().min(1),
-  })
-  .strict();
-
 /** Saves the draft (autosave). `conflict` when another editor saved since `expectedHash`. */
-export const saveDraft = action(
-  { name: "forms.save_draft", audience: "staff", permission: "forms.write", input: SaveDraftInput, audit: false },
-  async (ctx, i): Promise<{ definitionHash: string; issues: PublishIssue[] }> => {
-    const [form] = await ctx.tx.select().from(forms).where(eq(forms.id, i.formId));
-    if (!form) throw new NotFoundError("form_not_found");
-    const [row] = await ctx.tx.select({ id: formVersions.id, publishedAt: formVersions.publishedAt }).from(formVersions).where(and(eq(formVersions.id, i.versionId), eq(formVersions.formId, i.formId)));
-    if (!row) throw new NotFoundError("version_not_found");
-    if (row.publishedAt) throw new ConflictError("version_published");
-    const r = await updateDraftVersion(ctx.tx, {
-      versionId: i.versionId,
-      definition: i.definition,
-      scoring: i.scoring,
-      locales: i.locales,
-      expectedHash: i.expectedHash,
-      ...(i.changeNote !== undefined ? { changeNote: i.changeNote } : {}),
-    });
-    await ctx.tx.update(forms).set({ updatedAt: ctx.now }).where(eq(forms.id, i.formId));
-    if (r.definitionHash !== i.expectedHash) {
-      await ctx.audit({ action: "forms.draft_saved", entityType: "form_version", entityId: i.versionId, oldValue: { definitionHash: i.expectedHash }, newValue: { definitionHash: r.definitionHash } });
-    }
-    return { definitionHash: r.definitionHash, issues: validateForPublish(form.kind, i.definition, i.scoring, i.locales) };
-  },
-);
+export const saveDraft = action({ name: "forms.save_draft", audience: "staff", permission: "forms.write", input: SaveDraftInput, audit: false }, saveDraftRecord);
 
 /** P9: a new draft copied from a version (default: the current one); `conflict` when a draft exists. */
 export const createDraft = action(
   { name: "forms.create_draft", audience: "staff", permission: "forms.write", input: z.object({ formId: Uuid, fromVersionId: Uuid.optional() }).strict(), audit: false },
-  async (ctx, i): Promise<{ versionId: string }> => {
-    await lockForm(ctx.tx, i.formId);
-    const r = await copyToDraft(ctx.tx, { formId: i.formId, fromVersionId: i.fromVersionId, createdByUserId: staffUserId(ctx) });
-    await ctx.audit({ action: "forms.draft_created", entityType: "form_version", entityId: r.versionId, newValue: { version: r.version, fromVersionId: i.fromVersionId ?? null } });
-    return { versionId: r.versionId };
-  },
+  createDraftRecord,
 );
 
 /** Drops the draft of a published form (a never-published form is deleted instead). */

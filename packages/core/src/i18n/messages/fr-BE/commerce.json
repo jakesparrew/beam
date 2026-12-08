@@ -10,7 +10,7 @@
       "promotions": "Promotions",
       "orders": "Commandes",
       "attention": "Paiements à suivre",
-      "pos": "Accueil",
+      "pos": "Caisse",
       "pos_day": "Clôture de caisse",
       "lightspeed": "Import Lightspeed"
     },
@@ -82,7 +82,7 @@
       "portal": "Portail client",
       "site": "Site web",
       "admin": "Commande par le personnel",
-      "pos": "Accueil",
+      "pos": "Caisse",
       "link": "Lien de paiement",
       "recurring": "Paiement récurrent"
     },
@@ -847,7 +847,7 @@
       "kind_on_account": "Sur compte"
     },
     "pos": {
-      "title": "Accueil",
+      "title": "Caisse",
       "tabs_label": "Groupes de produits",
       "tab_sessions": "Séances du jour",
       "tab_package": "Forfaits",

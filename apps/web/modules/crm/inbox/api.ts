@@ -32,8 +32,6 @@ export type InboxMessageRecord = typeof inboxMessages.$inferSelect;
 
 /** The Meta Send API answers only within 24 hours of the customer's last message (rule 3.50). */
 export const META_WINDOW_MS = 24 * 3_600_000;
-/** Replies to email threads come from this address (crm spec section 6). */
-export const INBOX_REPLY_TO = "hello@beam.be";
 export const INBOX_REPLY_TEMPLATE = "crm.inbox_reply";
 /** The first message of a conversation staff start themselves: the same mail without `Re:`. */
 export const STAFF_MAIL_TEMPLATE = "crm.staff_mail";
@@ -329,7 +327,7 @@ async function threadLocale(tx: DbOrTx, personId: string | null): Promise<Locale
 
 /**
  * `replyToThread` (`crm.reply_thread`, rule 3.50): one `out` message. Email and form threads
- * queue one `crm.inbox_reply` email (key `inbox_reply:<message_id>`, Reply-To `hello@beam.be`,
+ * queue one `crm.inbox_reply` email (key `inbox_reply:<message_id>`, the platform's Reply-To,
  * `In-Reply-To` and `References` from the thread's inbound Message-IDs); Meta threads enqueue
  * `crm.send_meta_reply` while the 24-hour window is open, else `conflict` `meta_window_closed`.
  * The first reply sets `first_response_at`; `open` becomes `pending`; `escalated_at` stays.
@@ -364,7 +362,6 @@ export async function replyStaffThread(ctx: Ctx, input: { threadId: string; body
       locale,
       data: { body, subject: t.subject?.trim() || DEFAULT_REPLY_SUBJECT[locale] },
       key: `inbox_reply:${messageId}`,
-      replyTo: INBOX_REPLY_TO,
       ...(last ? { headers: { "In-Reply-To": last, References: ids.slice(-20).join(" ") } } : {}),
     });
     await tx.update(inboxMessages).set({ emailMessageId: sent.emailMessageId }).where(eq(inboxMessages.id, messageId));

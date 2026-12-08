@@ -56,7 +56,7 @@ describe("metadata", () => {
   });
 
   it("the 401 challenge points at the resource metadata", () => {
-    expect(server.bearerChallenge(false)).toBe('Bearer resource_metadata="https://beam.test/.well-known/oauth-protected-resource/api/mcp", scope="newsletters"');
+    expect(server.bearerChallenge(false)).toBe('Bearer resource_metadata="https://beam.test/.well-known/oauth-protected-resource/api/mcp", scope="prepare"');
     expect(server.bearerChallenge(true)).toContain('error="invalid_token"');
   });
 });
@@ -155,7 +155,7 @@ describe("the authorization code and PKCE", () => {
   it("redeems a code once for an access and a refresh token, and stores only hashes", async () => {
     const p = await pending();
     const result = await p.redeem();
-    expect(result).toMatchObject({ ok: true, body: { token_type: "Bearer", expires_in: 3600, scope: "newsletters" } });
+    expect(result).toMatchObject({ ok: true, body: { token_type: "Bearer", expires_in: 3600, scope: "prepare" } });
     if (!result.ok) return;
     const identity = await server.resolveAccessToken(h.db, result.body.access_token);
     expect(identity).toMatchObject({ grantId: p.grantId, clientId: p.clientId, clientName: "Claude", actor: { kind: "staff", userId: p.user.id } });
@@ -249,6 +249,22 @@ describe("access tokens", () => {
     await h.db.update(users).set({ roleKey: "reception" }).where(eq(users.id, c.user.id));
     expect(await server.resolveAccessToken(h.db, c.accessToken)).toMatchObject({ user: { roleKey: "reception" } });
     expect(await permissions()).toEqual(["bookings.read"]);
+  });
+
+  it("a connection made when the consent screen said less has to sign in again", async () => {
+    const c = await connect(h.db);
+    await h.db.update(oauthGrants).set({ scope: "newsletters" }).where(eq(oauthGrants.id, c.grantId));
+    expect(await server.resolveAccessToken(h.db, c.accessToken)).toBeNull();
+    expect(await server.resolveGrant(h.db, c.grantId)).toBeNull();
+    expect(await refresh(c.refreshToken, c.clientId)).toMatchObject({ ok: false, error: "invalid_grant" });
+  });
+
+  it("resolveGrant: the same staff member without a token, while the role may connect", async () => {
+    const c = await connect(h.db, ["*"]);
+    expect(await server.resolveGrant(h.db, c.grantId)).toMatchObject({ grantId: c.grantId, actor: { userId: c.user.id } });
+    await h.db.update(roles).set({ permissions: ["site.edit"] }).where(eq(roles.key, "marketing"));
+    expect(await server.resolveGrant(h.db, c.grantId)).toBeNull();
+    expect(await server.resolveGrant(h.db, "not-a-grant")).toBeNull();
   });
 
   it("is bound to this server's MCP endpoint", async () => {

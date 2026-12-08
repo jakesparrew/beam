@@ -7,13 +7,11 @@
 import { z } from "zod";
 import { bookings, emailMessages, persons, sessions } from "@beam/db/schema";
 import type { BookingRules, SessionKind } from "@beam/core/booking";
-import { URL_SEGMENT, formatDateTime, pick } from "@beam/core/i18n";
 import { PermanentError, type JobCtx } from "@/lib/job-runner";
 import { and, asc, eq, gt, inArray, isNotNull, sql } from "@/lib/ctx";
 import { getSetting } from "@/lib/settings";
-import { sendTransactional } from "@/modules/email/api";
 import { cancelSessionChunk, cancelSessionJobKey, expireReservedRow, expiredReservationIds } from "../server/cancel";
-import { qrAttachment, renderCheckinQr } from "../server/qr";
+import { sendReminder } from "../server/mails";
 
 export const ExpireReservationsInput = z.object({});
 export const SendRemindersInput = z.object({});
@@ -26,8 +24,6 @@ export const CancelSessionBookingsInput = z.object({ sessionId: z.uuid(), afterB
 /** Rows handled per run (the next run, a minute later, takes the rest). */
 const EXPIRE_BATCH = 200;
 const REMINDER_BATCH = 500;
-
-const appUrl = (path: string) => `${(process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "")}${path}`;
 
 /** R18 safety net: cancels `reserved` rows past `reserved_until` whose order is not paid (pay at desk: `ends_at`). */
 export async function runExpireReservations(ctx: JobCtx, _input: z.infer<typeof ExpireReservationsInput>): Promise<{ expired: number }> {
@@ -73,23 +69,7 @@ export async function runSendReminders(ctx: JobCtx, _input: z.infer<typeof SendR
         .orderBy(asc(sessions.startsAt), asc(bookings.id))
         .limit(REMINDER_BATCH);
       for (const row of due) {
-        const locale = row.locale;
-        const fileId = await renderCheckinQr(ctx, row.booking);
-        await sendTransactional(ctx, {
-          template: "booking.booking_reminder",
-          personId: row.booking.personId,
-          locale,
-          data: {
-            title: pick(row.title, locale, "session title"),
-            date: formatDateTime(row.startsAt, locale, "full"),
-            url: appUrl(`/${URL_SEGMENT[locale]}/account/bookings/${row.booking.id}`),
-            kind,
-          },
-          key: `booking:${row.booking.id}:reminder:${h}`,
-          attachments: [qrAttachment(fileId)],
-        });
-        // Derived marker, not a state change: no version bump.
-        await ctx.tx.update(bookings).set({ reminderSentAt: now }).where(eq(bookings.id, row.booking.id));
+        await sendReminder(ctx, row, kind, `booking:${row.booking.id}:reminder:${h}`);
         sent++;
       }
     }

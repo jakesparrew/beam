@@ -4,7 +4,7 @@ import { requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
 import { adminLocale, translator } from "@/lib/i18n";
 import { listCompanyOptions, listProductOptions } from "@/modules/booking/queries";
-import { SessionForm, type SessionFormLabels } from "@/modules/booking/ui/template-form";
+import { SessionForm, type SessionFormLabels } from "@/modules/booking/ui/session-form";
 import { PageHeader, stepFormLabels } from "@/modules/platform/ui/admin-kit";
 
 const show = (text: LocalizedText | null | undefined, locale: Locale) => text?.[locale] || text?.["nl-BE"] || text?.en || text?.["fr-BE"] || "";

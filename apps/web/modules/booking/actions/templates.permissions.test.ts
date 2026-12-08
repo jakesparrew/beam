@@ -53,6 +53,7 @@ async function calls(): Promise<Array<[string, () => Promise<unknown>]>> {
     ["createTemplates", () => actions.createTemplates(create)],
     ["updateTemplate", () => actions.updateTemplate({ id: t.id, expectedVersion: 1, capacitySeats: 10 })],
     ["setTemplateActive", () => actions.setTemplateActive({ id: t.id, isActive: false })],
+    ["setDayPlan", () => actions.setDayPlan({ fromOn: "2027-03-02", toOn: "2027-03-02", mode: "closed" })],
     ["upsertException", () => actions.upsertException(exception)],
     ["deleteException", () => actions.deleteException({ id: randomUUID() })],
   ];

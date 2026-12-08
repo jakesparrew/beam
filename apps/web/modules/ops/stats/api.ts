@@ -5,7 +5,7 @@
 import type { DbOrTx, Tx } from "@beam/db";
 import { personStats, vRetentionCandidates } from "@beam/db/schema";
 import type { RetentionReason } from "@beam/core/ops";
-import { NotFoundError, desc, enqueueJob, eq } from "@/lib/ctx";
+import { NotFoundError, desc, enqueueJob, eq, sql } from "@/lib/ctx";
 import { computeStatsSql, emitStatsEvents } from "./compute";
 
 /** A row of `person_stats` (served request platform-P7: the open row type is narrowed). */
@@ -15,6 +15,20 @@ export type PersonStats = typeof personStats.$inferSelect;
 export async function getPersonStats(db: DbOrTx, personId: string): Promise<PersonStats | null> {
   const rows = await db.select().from(personStats).where(eq(personStats.personId, personId)).limit(1);
   return rows[0] ?? null;
+}
+
+/**
+ * The share of customers (0 to 99) that spent less, and came less often, than this person. Counted
+ * among people with any spending, or any visit; null when this person has none, or is the only one.
+ */
+export async function getPersonRanks(db: DbOrTx, personId: string): Promise<{ spend: number | null; visits: number | null }> {
+  const me = await getPersonStats(db, personId);
+  if (!me) return { spend: null, visits: null };
+  const share = (col: typeof personStats.revenueCents | typeof personStats.visits, mine: number) =>
+    mine > 0 ? sql<number | null>`floor(100.0 * count(*) filter (where ${col} > 0 and ${col} < ${mine}) / nullif(count(*) filter (where ${col} > 0) - 1, 0))::int` : sql<number | null>`null::int`;
+  const [row] = await db.select({ spend: share(personStats.revenueCents, me.revenueCents), visits: share(personStats.visits, me.visits) }).from(personStats);
+  const cap = (n: number | null) => (n === null ? null : Math.min(99, n));
+  return { spend: cap(row!.spend), visits: cap(row!.visits) };
 }
 
 /**

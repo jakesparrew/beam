@@ -223,7 +223,7 @@
       "section_credits": "Tegoeden",
       "partner": "Partnerzone",
       "section_agenda": "Agenda",
-      "section_reception": "Onthaal",
+      "section_reception": "Check-in",
       "section_pos": "Kassa & verkoop",
       "today": "Vandaag",
       "general": "Algemeen",
@@ -235,7 +235,7 @@
       "email_templates": "E-mailsjablonen",
       "bookings": "Boekingen",
       "orders": "Bestellingen & betalingen",
-      "connections": "Claude-connector"
+      "connect": "Claude verbinden"
     },
     "report": {
       "title": "Een probleem melden",
@@ -351,7 +351,8 @@
       "sessions_unknown": "Onbekend toestel",
       "revoke": "Afmelden",
       "sign_out_others": "Afmelden op alle andere toestellen",
-      "signed_out_others": "Afgemeld op {count, plural, one {# ander toestel} other {# andere toestellen}}."
+      "signed_out_others": "Afgemeld op {count, plural, one {# ander toestel} other {# andere toestellen}}.",
+      "connect_link": "Verbind uw eigen Claude met BEAM, of verbreek de verbinding"
     },
     "jobs": {
       "title": "Achtergrondtaken",
@@ -573,11 +574,7 @@
           "ai": "Maandbudget, daglimiet, modelprijzen en gevoelige verwerking.",
           "assistant": "Rollen, modellen, kostenplafonds en bezoekerslimieten van de assistent.",
           "ads": "De advertentieaccounts waarvan de cijfers dagelijks worden opgehaald.",
-          "platform_connections": "Wie Claude met BEAM heeft verbonden, en verbindingen verbreken."
-        },
-        "soon": "Binnenkort",
-        "soon_desc": {
-          "platform_connections": "Verbind uw eigen Claude met BEAM om nieuwsbrieven en doelgroepen klaar te zetten."
+          "platform_connect": "Laat uw eigen Claude nieuwsbrieven en meer klaarzetten, en zie wie verbonden is."
         }
       }
     },
@@ -1097,17 +1094,47 @@
       "no": "Nee"
     },
     "connector": {
-      "title": "Claude-connector",
-      "intro": "Verbind Claude met BEAM om nieuwsbrieven te lezen en voor te bereiden. Claude werkt als de medewerker die de verbinding maakt en kan nooit iets naar klanten versturen.",
-      "own_intro": "Verbind Claude met BEAM om in uw naam nieuwsbrieven te lezen en voor te bereiden. Claude kan nooit iets naar klanten versturen.",
+      "title": "Claude verbinden",
+      "intro": "Laat uw eigen Claude in BEAM werken: nieuwsbrieven met foto’s, campagnes, pagina’s, formulieren en evenementen. Claude bereidt voor, binnen de grenzen van uw eigen rol; versturen en publiceren doet u altijd zelf.",
       "url_label": "Adres van de connector",
       "copy": "Kopiëren",
       "copied": "Gekopieerd",
-      "steps_title": "BEAM toevoegen in Claude",
-      "step_1": "Open in Claude Connectors en kies “Add custom connector”. Bij een Team- of Enterprise-abonnement doet een eigenaar van de Claude-organisatie dit één keer voor iedereen.",
-      "step_2": "Geef de naam BEAM op, plak het adres van de connector en laat de andere instellingen ongewijzigd.",
+      "connected": "Verbonden",
+      "off": "De verbinding staat uit. Een beheerder zet ze aan onder Functievlaggen.",
+      "off_action": "Functievlaggen openen",
+      "step_address": "Kopieer het adres",
+      "step_add": "Voeg het toe in Claude",
+      "tab_web": "Op het web",
+      "tab_desktop": "Desktop-app",
+      "tab_code": "Claude Code",
+      "web_1": "Open claude.ai en kies Customize, Connectors, “+ Add” en dan “Add custom connector”.",
+      "desktop_1": "Open de Claude-app en kies Customize, Connectors, “+ Add” en dan “Add custom connector”. Al toegevoegd op het web? Dan staat het hier ook.",
+      "step_2": "Plak het adres en kies Continue. Geef de naam BEAM op, laat de rest zoals het is en kies Add.",
       "step_3": "Kies Connect, meld u aan met uw BEAM-login en kies Toestaan.",
-      "claude_code": "Voer in Claude Code deze opdracht uit en typ daarna /mcp om u aan te melden:",
+      "team_note": "Bij Claude voor Team of Enterprise voegt een eigenaar het eerst één keer toe voor iedereen, onder Organization settings, Connectors. Daarna doet u alleen de laatste stap.",
+      "code_1": "Voer deze opdracht uit in een terminal:",
+      "code_2": "Start Claude Code, typ /mcp en kies beam.",
+      "code_3": "Meld u aan met uw BEAM-login en kies Toestaan.",
+      "step_start": "Plak dit in een nieuw gesprek",
+      "start_prompt": "Dit gesprek is verbonden met BEAM, de backoffice van ons centrum. Roep eerst de BEAM-tool whoami op.\nVertel mij daarna in gewone woorden, in enkele korte regels, wat Claude in BEAM voor mij kan maken en wat alleen ik daar kan doen.\nVraag mij dan wat ik wil maken en geef drie voorstellen.\nBewaar alles als concept: ik kijk het na en verstuur of publiceer het zelf in BEAM.",
+      "examples_title": "Of vraag iets zoals dit",
+      "example_1": "Maak een nieuwsbrief over onze sessies van volgende week, met een foto uit de bibliotheek, in het Nederlands, Frans en Engels.",
+      "example_2": "Geef mij een link om foto’s vanaf mijn telefoon toe te voegen en zet ze in de nieuwsbrief.",
+      "example_3": "Welke nieuwsbrieven van de voorbije drie maanden zijn het vaakst geopend, en wat leren we daaruit?",
+      "example_4": "Maak een doelgroep van klanten die al twee maanden niet geweest zijn en bereid een campagne voor hen voor.",
+      "example_5": "Maak een kort formulier om feedback te vragen na een evenement.",
+      "can_title": "Claude kan",
+      "can_1": "Nieuwsbrieven en campagnes schrijven, foto’s toevoegen en een test naar uw eigen adres sturen",
+      "can_2": "Doelgroepen maken en zeggen hoeveel mensen erin zitten",
+      "can_3": "Webpagina’s, formulieren, automatiseringen en evenementen als concept voorbereiden",
+      "can_4": "Beschrijvingen van producten en afbeeldingen verbeteren (meteen zichtbaar)",
+      "can_5": "Sessies, vrije plaatsen, producten en cijfers opzoeken",
+      "only_title": "Alleen u kunt",
+      "only_1": "Een nieuwsbrief versturen of inplannen",
+      "only_2": "Een pagina, formulier of evenement publiceren, of een automatisering aanzetten",
+      "only_3": "Een sessie boeken, verplaatsen of annuleren",
+      "only_4": "Klanten zien, toevoegen, wijzigen of verwijderen",
+      "only_5": "Prijzen, bestellingen, betalingen, credits, bonnen, facturen, gebruikers en instellingen wijzigen",
       "connections_title": "Verbindingen",
       "connections_all_intro": "Elke app die een medewerker heeft verbonden. Verbreken stopt de toegang meteen.",
       "col_client": "App",
@@ -1116,14 +1143,13 @@
       "col_last_used": "Laatst gebruikt",
       "never_used": "Nog niet gebruikt",
       "revoke": "Verbinding verbreken",
-      "empty": "Er is niets verbonden.",
       "consent_title": "{client} verbinden met BEAM?",
       "consent_intro": "{client} vraagt om in BEAM te werken in uw naam, {name}.",
-      "consent_can": "Het kan segmenten, campagnes, automatiseringen en e-mailsjablonen lezen. Het kan segmenten aanmaken, wijzigen en archiveren, en nieuwsbrieven en campagnes als concept voorbereiden. Het kan een testmail naar uw eigen adres sturen.",
-      "consent_cannot": "Het kan niets naar klanten versturen of inplannen en kan niets publiceren. Het krijgt geen klantgegevens: alleen aantallen en inhoud.",
+      "consent_can": "Het kan nieuwsbrieven, doelgroepen, automatiseringen, pagina’s, formulieren, sessies, producten en cijfers lezen, voor zover uw eigen rol dat toelaat. Het kan nieuwsbrieven, campagnes, pagina’s, formulieren, automatiseringen en evenementen als concept voorbereiden, doelgroepen wijzigen en foto’s toevoegen. Wijzigingen aan beschrijvingen van producten en afbeeldingen zijn meteen zichtbaar. Het kan een testmail naar uw eigen adres sturen.",
+      "consent_cannot": "Het kan niets voor klanten versturen, inplannen, publiceren of aanzetten, kan niet boeken of annuleren, en kan geen klanten, prijzen, bestellingen of betalingen wijzigen. Het krijgt geen klantgegevens: alleen aantallen en inhoud.",
       "consent_redirect": "Na uw keuze gaat u terug naar {host}. Ga alleen verder als u dit zelf in Claude hebt gestart.",
       "consent_loopback": "Deze app draait op uw eigen computer.",
-      "consent_revoke_hint": "U kunt de verbinding altijd verbreken onder Mijn account.",
+      "consent_revoke_hint": "U kunt de verbinding altijd verbreken onder Claude verbinden.",
       "allow": "Toestaan",
       "deny": "Weigeren",
       "working": "Even geduld…",
@@ -1131,8 +1157,21 @@
       "error_title": "Deze verbinding kan niet worden gemaakt",
       "error_unknown_client": "BEAM kent deze app niet. Verwijder de connector in Claude en voeg hem opnieuw toe.",
       "error_invalid_redirect_uri": "De app vroeg om terug te keren naar een adres dat ze niet heeft geregistreerd. Er is niets verbonden.",
-      "error_no_permission": "Uw rol in BEAM mag de Claude-connector niet gebruiken. Vraag een eigenaar om toegang tot e-mail.",
-      "soon_intro": "Binnenkort verbindt u uw eigen Claude met BEAM. Claude zet dan nieuwsbrieven, doelgroepen en campagnes voor u klaar; versturen doet u altijd zelf in BEAM."
+      "error_no_permission": "Uw rol in BEAM mag de Claude-connector niet gebruiken. Vraag een eigenaar om toegang tot e-mail."
+    },
+    "photos": {
+      "title": "Foto’s toevoegen",
+      "intro": "De foto’s komen in de mediabibliotheek van BEAM, waar Claude ze kan gebruiken. De link werkt een half uur.",
+      "left": "{count, plural, one {U kunt # foto toevoegen.} other {U kunt # foto’s toevoegen.}}",
+      "choose": "Foto’s kiezen",
+      "busy": "Bezig met toevoegen…",
+      "added": "Toegevoegd",
+      "done": "Klaar. Ga terug naar Claude en zeg dat de foto’s er zijn.",
+      "failed": "Niet toegevoegd, probeer opnieuw",
+      "failed_type": "Niet toegevoegd: gebruik een JPG, PNG, WebP of GIF",
+      "failed_size": "Niet toegevoegd: de foto is te groot",
+      "failed_limit": "Niet toegevoegd: de limiet voor vandaag is bereikt",
+      "invalid": "Deze link werkt niet meer. Vraag Claude om een nieuwe."
     }
   }
 }

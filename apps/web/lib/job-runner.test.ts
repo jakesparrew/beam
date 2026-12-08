@@ -63,7 +63,7 @@ vi.mock("@/registry/jobs.generated", async (importOriginal) => {
   return { ...original, JOB_BY_KIND: { ...original.JOB_BY_KIND, ...testJobs } };
 });
 
-import { claimJobs, pruneJobs, reclaimStaleLocks, runJobInline, runJobs } from "./job-runner";
+import { claimJobs, loadJobs, pruneJobs, reclaimStaleLocks, runJobInline, runJobs } from "./job-runner";
 import { createFakeIntegrations, fakeSentry, resetRuntime } from "./testing";
 import { eq, setAppDb, sql } from "./ctx";
 
@@ -73,7 +73,9 @@ const integrations = createFakeIntegrations();
 beforeAll(async () => {
   handle = await createTestDb();
   setAppDb(handle.db);
-});
+  // The registry imports every module: on a slow machine that alone would use up a test's tick budget.
+  await loadJobs();
+}, 120_000);
 afterAll(async () => {
   resetRuntime();
   await handle.close();

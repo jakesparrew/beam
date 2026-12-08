@@ -292,7 +292,8 @@ export async function sendConfirmationEmail(
   ctx: Ctx,
   booking: BookingRow,
   session: Pick<SessionRow, "kind" | "title" | "startsAt"> & Partial<Pick<SessionRow, "webinarGeekUrl" | "webinarGeekBroadcastId">>,
-  opts: { payAtDesk?: boolean } = {},
+  /** `key`: staff send it again under a key of its own (`server/mails.ts`). */
+  opts: { payAtDesk?: boolean; key?: string } = {},
 ): Promise<boolean> {
   if (booking.status === "confirmed" && session.webinarGeekBroadcastId) {
     await ctx.enqueue({ kind: "bookings.register_webinargeek", payload: { bookingId: booking.id }, key: `booking:${booking.id}:webinargeek` });
@@ -323,7 +324,7 @@ export async function sendConfirmationEmail(
     template = "booking.guest_invited";
     data = { ...base, ownerFirstName: owner?.firstName?.trim() || "BEAM" };
   }
-  await sendTransactional(ctx, { template, personId: booking.personId, locale, data, key: `booking:${booking.id}:confirmed`, attachments: fileId ? [qrAttachment(fileId)] : [] });
+  await sendTransactional(ctx, { template, personId: booking.personId, locale, data, key: opts.key ?? `booking:${booking.id}:confirmed`, attachments: fileId ? [qrAttachment(fileId)] : [] });
   return true;
 }
 

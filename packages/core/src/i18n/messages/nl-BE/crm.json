@@ -493,7 +493,9 @@
         "interaction_occurred_at": "Wanneer (leeg = nu)",
         "book_short": "Boeken",
         "sell_pos": "Verkopen aan de kassa",
-        "new_task": "Nieuwe taak"
+        "new_task": "Nieuwe taak",
+        "mail": "E-mail sturen",
+        "sell_short": "Verkopen"
       },
       "sensitive": {
         "hidden": "Gevoelige gegevens zijn verborgen.",
@@ -519,7 +521,9 @@
         "packages": "Pakketten & lidmaatschap",
         "payments": "Betalingen & facturen",
         "timeline": "Tijdlijn",
-        "details": "Gegevens & toestemmingen"
+        "details": "Gegevens & toestemmingen",
+        "back": "Profiel van {name}",
+        "insights": "Inzichten"
       },
       "cols": {
         "date": "Datum",
@@ -1416,14 +1420,12 @@
     },
     "inbox": {
       "title": "Inbox",
-      "empty": "Inbox leeg.",
+      "empty": "Alles is beantwoord.",
       "empty_filtered": "Geen gesprekken voor deze filters.",
       "filter_status": "Status",
       "filter_assignee": "Toegewezen aan",
       "filter_channel": "Kanaal",
       "filter_escalated": "Alleen geëscaleerd",
-      "filter": "Filteren",
-      "all_statuses": "Alle statussen",
       "all_channels": "Alle kanalen",
       "anyone": "Iedereen",
       "me": "Aan mij toegewezen",
@@ -1435,28 +1437,18 @@
       "back": "Terug naar de inbox",
       "list_label": "Gesprekken",
       "thread": {
-        "from": "Van",
-        "channel": "Kanaal",
-        "status": "Status",
         "assignee": "Toegewezen aan",
-        "assign": "Toewijzen",
-        "received": "Ontvangen",
-        "first_response": "Eerste antwoord",
-        "escalated_at": "Geëscaleerd",
-        "resolve": "Afhandelen",
+        "resolve": "Afronden",
         "reopen": "Heropenen",
         "sensitive": "Gevoelig",
-        "mark_sensitive": "Als gevoelig markeren",
-        "unmark_sensitive": "Als niet gevoelig markeren",
         "sensitive_hint": "Gevoelige gesprekken gaan nooit naar AI-tools.",
-        "sent_by": "Verstuurd door {name}",
         "attachments": "{count} bijlagen (niet bewaard)",
         "not_delivered": "Niet afgeleverd: {reason}",
         "delivering": "Bezig met versturen…",
-        "email_status": "E-mail: {status}",
-        "saved": "Opgeslagen.",
         "error": "De wijziging kon niet worden opgeslagen. Probeer het opnieuw.",
-        "conflict": "Deze wijziging kan niet in de huidige status."
+        "conflict": "Deze wijziging kan niet in de huidige status.",
+        "no_text": "(geen tekst)",
+        "messages": "Berichten"
       },
       "reply": {
         "reply": "Antwoorden",
@@ -1467,7 +1459,6 @@
         "add_note": "Notitie toevoegen",
         "sending": "Bezig met versturen…",
         "template": "Sjabloon",
-        "no_template": "Geen sjabloon",
         "window_closed": "Het antwoordvenster van 24 uur van Meta is gesloten. Je kunt in dit kanaal niet meer antwoorden.",
         "window_closes": "Antwoord voor {time}: Meta sluit het gesprek 24 uur na het laatste bericht van de klant.",
         "meta_disabled": "Antwoorden via Instagram en Messenger staan uit.",
@@ -1477,24 +1468,22 @@
         "note_saved": "Notitie opgeslagen."
       },
       "person": {
-        "title": "Persoon",
         "status": "Status",
         "credits": "Credits",
         "no_credits": "Geen credits",
-        "membership": "Lidmaatschap",
         "next_booking": "Volgende boeking",
         "no_booking": "Geen komende boeking",
         "open": "Profiel openen",
-        "unlinked": "Dit gesprek is niet aan een persoon gekoppeld.",
-        "search": "Persoon zoeken",
+        "unlinked": "Deze afzender is nog niet gekoppeld aan een klant.",
         "search_placeholder": "Naam, e-mail of klantnummer",
-        "search_button": "Zoeken",
-        "link": "Koppelen",
         "no_results": "Geen persoon gevonden.",
         "create": "Persoon aanmaken vanuit afzender",
-        "create_locale": "Taal",
         "linked": "Persoon gekoppeld.",
-        "error": "De persoon kon niet worden gekoppeld."
+        "error": "De persoon kon niet worden gekoppeld.",
+        "book": "Boeken",
+        "link_or_create": "Koppelen of toevoegen",
+        "link_title": "Wie is deze afzender?",
+        "or": "Nog geen klant?"
       },
       "delivery": {
         "window_closed": "het venster van 24 uur was gesloten",
@@ -1503,24 +1492,17 @@
         "other": "Meta weigerde het bericht"
       },
       "ai": {
-        "title": "AI-concept",
-        "hint": "Claude stelt een antwoord op uit het profiel, het gesprek en de BEAM-richtlijnen. Er wordt niets verstuurd tot jij het aanpast en op Versturen klikt.",
         "request": "Antwoord laten opstellen door AI",
         "regenerate": "Opnieuw opstellen",
         "pending": "Antwoord wordt opgesteld…",
         "ready": "Controleer en pas het concept aan voor je het verstuurt.",
-        "use": "Dit antwoord versturen",
         "discard": "Verwerpen",
-        "sending": "Bezig met versturen…",
         "failed": "Het concept kon niet worden opgesteld (misschien is het AI-budget op). Schrijf het antwoord zelf of probeer later opnieuw.",
         "blocked": "Dit gesprek lijkt gevoelig, dus er is niets naar AI gestuurd. Schrijf het antwoord zelf.",
         "thread_sensitive": "Dit gesprek is als gevoelig gemarkeerd: AI-concepten staan uit.",
-        "used": "Het AI-concept is gebruikt voor een antwoord.",
-        "discarded": "Het concept is verworpen.",
         "error": "Dat lukte niet. Probeer opnieuw.",
         "pending_conflict": "Er wordt al een concept opgesteld.",
-        "no_permission": "Je kunt geen AI-concepten aanvragen.",
-        "sent": "Antwoord verstuurd."
+        "no_permission": "Je kunt geen AI-concepten aanvragen."
       },
       "knowledge": {
         "title": "Kennisbank",
@@ -1546,6 +1528,55 @@
         "error_missing": "Vul de titel en de tekst in elke taal in.",
         "error_too_long": "Een titel of tekst is te lang.",
         "error_forbidden": "Je kunt de kennisbank niet bewerken."
+      },
+      "view_open": "Te beantwoorden",
+      "view_pending": "Wacht op klant",
+      "view_resolved": "Afgehandeld",
+      "view_all": "Alles",
+      "new_mail": "Nieuwe e-mail",
+      "none_open": "Alles is beantwoord",
+      "none_open_hint": "Nieuwe mails verschijnen hier vanzelf.",
+      "search_placeholder": "Zoek in berichten",
+      "connect": {
+        "button": "Mailbox koppelen",
+        "title": "Koppel je mailbox",
+        "close": "Sluiten",
+        "intro": "Stuur je mails één keer door naar BEAM. Daarna komt elke nieuwe mail ook hier binnen en antwoord je van hieruit. Je eigen mailbox blijft gewoon werken.",
+        "step_address": "Jullie BEAM-adres",
+        "address_hint": "Je vindt het in Resend bij Emails, tabblad Receiving, de drie puntjes, Receiving address. Elk adres op dat domein werkt, bijvoorbeeld inbox@…",
+        "address_missing": "Een beheerder moet dit adres nog instellen.",
+        "save": "Opslaan",
+        "saved": "Adres opgeslagen",
+        "error": "Opslaan is niet gelukt. Controleer het adres.",
+        "copy": "Kopiëren",
+        "copied": "Gekopieerd",
+        "change": "Wijzigen",
+        "step_forward": "Stuur je mailbox door",
+        "step_test": "Test het",
+        "test": "Stuur vanaf een ander adres een mail naar je gewone mailadres. Binnen een minuut staat hij hier.",
+        "last_received": "Laatste mail ontvangen: {time}",
+        "never_received": "Nog geen mail ontvangen.",
+        "not_ready": "Ontvangen staat nog niet aan voor deze site.",
+        "not_ready_steps": "Eenmalig: maak in Resend een webhook naar {url} met de gebeurtenis email.received, en zet de signing secret in Vercel als RESEND_WEBHOOK_SECRET.",
+        "answers": "Klanten die antwoorden op een mail van BEAM, schrijven naar {address}. Koppel dus zeker die mailbox.",
+        "gmail": {
+          "name": "Gmail",
+          "step_1": "Open Gmail op een computer: tandwiel, Alle instellingen bekijken, Doorsturen en POP/IMAP.",
+          "step_2": "Kies Een doorstuuradres toevoegen en plak het BEAM-adres.",
+          "step_3": "Google stuurt een code naar dat adres. De mail met de code verschijnt hier in de inbox; vul de code in bij Gmail.",
+          "step_4": "Kies Een kopie van inkomende e-mail doorsturen, laat Gmail de kopie bewaren en sla op."
+        },
+        "outlook": {
+          "name": "Outlook",
+          "step_1": "Open Outlook op het web: tandwiel, E-mail, Doorsturen.",
+          "step_2": "Zet doorsturen aan, plak het BEAM-adres en vink aan dat een kopie in je mailbox blijft.",
+          "step_3": "Geblokkeerd? Dan moet de beheerder van Microsoft 365 extern doorsturen toestaan voor deze mailbox."
+        },
+        "other": {
+          "name": "Andere",
+          "step_1": "Zoek bij je mailprovider de instelling voor doorsturen (forwarding) en vul het BEAM-adres in.",
+          "step_2": "Kies doorsturen met behoud van de afzender en bewaar een kopie in je eigen mailbox."
+        }
       }
     },
     "mail": {

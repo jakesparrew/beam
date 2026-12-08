@@ -301,7 +301,7 @@ Constraints and indexes: unique index `users_email_lower_uq` on `lower(email)`; 
 Indexes: `auth_sessions_user_idx (user_id)`, `auth_sessions_expires_idx (expires_at)`. Check `absolute_expires_at >= created_at`.
 
 ##### `auth_verification_tokens` (Auth.js adapter)
-`identifier text not null`, `token text not null` (Auth.js stores sha256(token + AUTH_SECRET)), `expires_at timestamptz not null` (property `expires`), `created_at timestamptz not null default now()`. Primary key `(identifier, token)`. Identifiers: plain lower-cased email for customer magic links (15 min), `staff-invite:<user_id>` (72 h), `password-reset:<user_id>` (1 h). Index on `expires_at`.
+`identifier text not null`, `token text not null` (Auth.js stores sha256(token + AUTH_SECRET)), `expires_at timestamptz not null` (property `expires`), `created_at timestamptz not null default now()`. Primary key `(identifier, token)`. Identifiers: plain lower-cased email for customer magic links (15 min), `staff-invite:<user_id>` (72 h), `password-reset:<user_id>` (1 h), `connector-photo:<grant_id>:<n>` (30 min; one row per photo a Claude connector upload link still takes, `token` = sha256 of `connector-photo:` + code). Index on `expires_at`.
 
 ##### `roles`
 `id uuid pk`, `key roles_key not null unique`, `name jsonb not null` (LocalizedText), `description jsonb not null default '{}'`, `permissions text[] not null default '{}'`, `seeded_permissions text[] not null default '{}'` (every permission a seed has ever granted, so a seed never re-grants one the owner removed), `is_system boolean not null default true`, `updated_by_user_id uuid` FK `users.id`, `created_at`, `updated_at`. Check `roles_owner_all_ck`: `key <> 'owner' or permissions = '{*}'`. Invariant: `'*'` appears only on `owner` and means every permission in `registry/permissions.generated.ts`, including ones added later. All nine rows are seeded; roles are not created or deleted in V1.
@@ -3365,7 +3365,7 @@ Top-level snake_case keys (check `^[a-z_]+$`), every field inside snake_case (Co
 | `retention_defaults` | ops | V1 | owner's screen | thresholds of the eight retention lists, `webinar_lead_window_days` |
 | `ads` | ops | R3 | generic editor | `meta_account_ids: string[]`, `google_customer_ids: string[]` |
 | `site` | site | V1 | owner's screen | `canonical_origin` `https://beam.be`, `analytics_enabled` false, `ga_measurement_id`, `default_og_image_media_id`, `social_links`, `brand_voice`, R3 `google_ads_conversion_id`, `meta_pixel_id` |
-| `inbox` | crm | R3 | generic editor | `escalation_hours` 24, `stale_pending_days` 14, `default_assignee_role` `customer_service`, `meta_enabled` false (DM-10) |
+| `inbox` | crm | R3 | generic editor | `escalation_hours` 24, `stale_pending_days` 14, `default_assignee_role` `customer_service`, `meta_enabled` false, `address` empty (where the mailbox forwards to, set on `/admin/inbox`; DM-10) |
 
 ### 5.5 Feature flag catalogue (`feature_flags.key`)
 
@@ -3383,7 +3383,7 @@ Format `ff_<module>_<name>` (check `^ff_[a-z]+_[a-z0-9_]+$`). Declared in the ow
 | `ff_ops_retention` | ops | R2 | retention lists and B2C pipeline screens |
 | `ff_ops_marketing` | ops | R3 | ads and marketing dashboards |
 | `ff_ops_ai` | ops | R4 | NL questions, custom dashboards, weekly summary |
-| `ff_platform_mcp_connector` | platform | R4 | Claude connector: the MCP endpoint, its OAuth sign-in for staff and the connection pages. Only `on` enables it (`testers` counts as off) |
+| `ff_platform_mcp_connector` | platform | R4 | Claude connector: the MCP endpoint, its OAuth sign-in for staff and the photo upload links. `/admin/connect` explains it while it is off. Only `on` enables it (`testers` counts as off) |
 | `ff_webinar_portal` | webinar | R2 | portal webinars pages |
 
 No other flag exists (`ff_ops_custom_dashboards` and `ff_automation_builder` do not).
@@ -4253,7 +4253,7 @@ These decisions are binding like D1 to D69. The owning specs and `01-architectur
 - **DM-7 `v_person_status` follows D28 exactly.** Credits' `ever_member` CTE no longer makes a person a customer; it feeds only `member_since_at`. An imported former member is a customer only through a paid order or an `import` grant of kind `day` or `night` (ops imports the history that way). crm rule 3.8 already matches.
 - **DM-8 No generic retention sweep.** Every policy whose action is not `keep` has a `sweep[key]` function in its owner's `privacy.ts` (site's three keys and platform's `platform.webhook_events`, `platform.integration_calls` included); `GENERIC_SWEEP_TABLES` does not exist; ops runs each handler under `SET LOCAL beam.allow_rewrite = 'on'`; the ownership test fails on a key without a handler.
 - **DM-9 WebinarGeek history.** D44's "source `webinargeek`" means `imports.kind = 'history'`, `imports.source = 'webinar_tool'` with the `webinargeek` preset; crm's `external_ids` key is `webinargeek`. No new enum value.
-- **DM-10 crm `inbox` setting (R3).** Declared in `apps/web/modules/crm/config.ts`: `{ escalation_hours: 24, stale_pending_days: 14, default_assignee_role: 'customer_service', meta_enabled: false }`; read by `crm.escalate_threads` and `crm.close_stale_threads`.
+- **DM-10 crm `inbox` setting (R3).** Declared in `apps/web/modules/crm/config.ts`: `{ escalation_hours: 24, stale_pending_days: 14, default_assignee_role: 'customer_service', meta_enabled: false, address: '' }`; read by `crm.escalate_threads` and `crm.close_stale_threads`.
 - **DM-11 `persons.external_ids` keys.** D13's seven import sources (`simplybook`, `lightspeed`, `mailchimp`, `sheet`, `webinargeek`, `typeform`, `scoreapp`), written through `updatePersonFields`, plus R3 `meta_psid`, written only by crm's inbox code. No `billit` key: the Billit party lives in finance's `billit_parties`.
 - **DM-12 `crm.createTask` due date.** `dueAt?: Date` stays optional (crm's published signature; a task without a date shows under "No date"). D14 is read as "source required"; callers with a deadline pass it (credits passes `ctx.now + 24 h` for merge and late-payment reviews; ops always passes one).
 - **DM-13 Voucher redemption field.** Commerce's `api.ts` re-exports its server action `redeemVoucher`, so credits' portal packages page can submit it without importing commerce internals.

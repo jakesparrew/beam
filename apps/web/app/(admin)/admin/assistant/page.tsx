@@ -6,6 +6,7 @@ import { getAppDb } from "@/lib/ctx";
 import { adminLocale, translator } from "@/lib/i18n";
 import { getOverview } from "@/modules/assistant/queries";
 import { SURFACE, usd } from "@/modules/assistant/ui/admin/parts";
+import { NavIcon } from "@beam/ui";
 import { StatusPill } from "@/modules/platform/ui/admin-kit";
 import { KpiStrip, Notice } from "@/modules/platform/ui/admin-list-kit";
 import { AssistantHeader } from "./assistant-header";
@@ -15,7 +16,8 @@ export const dynamic = "force-dynamic";
 /**
  * `/admin/assistant` (`assistant.read`): what the guide, the coach and the analyst did this week,
  * what it brought in (leads, qualified leads, bookings after a conversation), what it cost against
- * the caps, the questions it could not answer and the agent log.
+ * the caps, the questions it could not answer and the agent log. The weekly analysis of all clients
+ * is announced here and not built yet (owner, December 2026: it costs more, so first per client).
  */
 export default async function AssistantOverviewPage() {
   const actor = await requireStaff({ permission: "assistant.read" });
@@ -53,6 +55,18 @@ export default async function AssistantOverviewPage() {
           <strong className="tabular-nums">{o.openHandoffs}</strong> · {tr("assistant.admin.kpi.handoffs")}
         </Notice>
       ) : null}
+
+      <section aria-labelledby="weekly-h" data-testid="weekly-soon" className="relative flex items-start gap-4 overflow-hidden rounded-xl bg-[#212842] p-5 text-[#fffaef]">
+        <span aria-hidden="true" className="glow-drift pointer-events-none absolute -top-24 -right-10 size-64 rounded-full bg-[#c9973a] opacity-25 blur-3xl" />
+        <NavIcon icon="sparkles" className="relative mt-0.5 size-5 shrink-0 text-[#e8c26a]" />
+        <div className="relative grid gap-1">
+          <h2 id="weekly-h" className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[0.9375rem] font-semibold text-[#fffaef]">
+            {tr("assistant.admin.weekly.title")}
+            <span className="rounded-full bg-[#e8c26a] px-2 py-0.5 text-[0.6875rem] font-semibold text-[#212842]">{tr("assistant.admin.weekly.soon")}</span>
+          </h2>
+          <p className="max-w-3xl text-[0.8125rem] text-[#fffaef]/75">{tr("assistant.admin.weekly.text")}</p>
+        </div>
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className={`${SURFACE} grid content-start gap-4 p-5`} aria-labelledby="spend-h">

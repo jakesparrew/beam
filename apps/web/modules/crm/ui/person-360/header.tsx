@@ -63,11 +63,18 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
  * and emergency contact always; address, birth date, channel, partner, companies and onboarding
  * when known; then the tags and the desk state in one line.
  */
-export function PersonFacts({ view, labels }: { view: PersonFactsView; labels: PersonFactsLabels }) {
+export function PersonFacts({ view, labels, action }: { view: PersonFactsView; labels: PersonFactsLabels; action?: { href: string; label: string } }) {
   const dash = <span className="text-muted-foreground">–</span>;
   return (
     <section aria-label={labels.title} className="grid content-start gap-3 rounded-xl border border-border bg-card px-5 py-4" data-testid="person-facts">
-      <h2 className="text-[0.875rem] font-semibold">{labels.title}</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[0.875rem] font-semibold">{labels.title}</h2>
+        {action ? (
+          <Link href={action.href as never} className="text-[0.75rem] font-semibold text-muted-foreground hover:text-foreground">
+            {action.label} →
+          </Link>
+        ) : null}
+      </div>
       <dl className="grid grid-cols-[minmax(6rem,max-content)_1fr] gap-x-4 gap-y-1.5">
         <Row label={labels.email}>
           {view.email ? (

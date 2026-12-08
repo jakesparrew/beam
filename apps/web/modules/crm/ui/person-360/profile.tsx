@@ -2,7 +2,7 @@
  * The building blocks of the customer profile (`/admin/persons/[id]`, owner review November
  * 2026): quick-contact icon links, one compact banner with the reception warnings, a KPI row
  * whose empty cells are a small muted line with an action (never a big "0"), visit rows with a
- * date tile, the follow-up lines, the recent activity and a twelve-month visit strip. Server
+ * date tile, the follow-up lines and the recent activity. Server
  * compatible (no hooks); the page formats every value and passes every string.
  */
 import Link from "next/link";
@@ -37,11 +37,14 @@ const iconLink =
 /** Mail, call and WhatsApp as small icon links; each shows only when its address is known. */
 export function ContactLinks({
   email,
+  emailHref = null,
   phone,
   whatsapp,
   labels,
 }: {
   email: string | null;
+  /** Opens the "Send an email" pop-up; without it the link opens the mail program. */
+  emailHref?: string | null;
   phone: string | null;
   whatsapp: string | null;
   labels: { email: string; call: string; whatsapp: string };
@@ -54,7 +57,7 @@ export function ContactLinks({
     >
       {email ? (
         <a
-          href={`mailto:${email}`}
+          href={emailHref ?? `mailto:${email}`}
           className={iconLink}
           aria-label={`${labels.email}: ${email}`}
           title={email}
@@ -495,87 +498,5 @@ export function ActivityList({
         </li>
       ))}
     </ol>
-  );
-}
-
-export type MonthCount = { key: string; label: string; count: number };
-
-/** Attended visits per Brussels month for the twelve months up to `now`'s, oldest first. */
-export function visitsByMonth(
-  dates: readonly Date[],
-  now: Date,
-  locale: string,
-): MonthCount[] {
-  const ym = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Brussels",
-    year: "numeric",
-    month: "2-digit",
-  });
-  const label = new Intl.DateTimeFormat(locale, {
-    timeZone: "UTC",
-    month: "narrow",
-  });
-  const [y, m] = ym.format(now).split("-").map(Number) as [number, number];
-  const months: MonthCount[] = [];
-  for (let i = 11; i >= 0; i--) {
-    const d = new Date(Date.UTC(y, m - 1 - i, 15));
-    months.push({
-      key: d.toISOString().slice(0, 7),
-      label: label.format(d),
-      count: 0,
-    });
-  }
-  const byKey = new Map(months.map((x) => [x.key, x]));
-  for (const d of dates) {
-    const hit = byKey.get(ym.format(d));
-    if (hit) hit.count++;
-  }
-  return months;
-}
-
-/** A tiny bar strip of visits per month; `title(m)` is each bar's tooltip and screen-reader text. */
-export function VisitsStrip({
-  label,
-  months,
-  title,
-}: {
-  label: string;
-  months: MonthCount[];
-  title: (m: MonthCount) => string;
-}) {
-  const max = Math.max(1, ...months.map((m) => m.count));
-  return (
-    <figure className="grid gap-1.5" data-testid="visits-strip">
-      <figcaption className="text-[0.75rem] font-medium text-muted-foreground">
-        {label}
-      </figcaption>
-      <ul className="grid h-12 grid-cols-12 items-end gap-1">
-        {months.map((m) => (
-          <li key={m.key} title={title(m)} className="grid h-full content-end">
-            <span className="sr-only">{title(m)}</span>
-            <span
-              aria-hidden="true"
-              className={cn(
-                "block rounded-sm",
-                m.count ? "bg-[#c9973a]" : "bg-muted",
-              )}
-              style={{
-                height: m.count
-                  ? `${Math.max(12, Math.round((m.count / max) * 100))}%`
-                  : "3px",
-              }}
-            />
-          </li>
-        ))}
-      </ul>
-      <span
-        aria-hidden="true"
-        className="grid grid-cols-12 gap-1 text-center text-[0.625rem] text-muted-foreground uppercase"
-      >
-        {months.map((m) => (
-          <span key={m.key}>{m.label}</span>
-        ))}
-      </span>
-    </figure>
   );
 }

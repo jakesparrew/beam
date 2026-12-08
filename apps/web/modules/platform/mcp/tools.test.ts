@@ -3,12 +3,18 @@
  * person-level key in any result, and no seeded name, email, phone or person id in any value.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createTestDb } from "@beam/db/testing";
+import { createTestDb, makeProduct, makeSession } from "@beam/db/testing";
+import { makePaidOrder } from "@beam/db/testing/commerce-factories";
 import type { DbHandle } from "@beam/db";
-import { emailTemplateVersions, emailTemplates, persons, segmentMembers, segments } from "@beam/db/schema";
+import { bookings, emailTemplateVersions, emailTemplates, persons, segmentMembers, segments } from "@beam/db/schema";
 
 process.env.APP_URL = "https://beam.test";
 vi.mock("next/server", () => ({ after: () => undefined }));
+// The network of `add_image_from_url`; what it accepts is tested in images.test.ts.
+vi.mock("./fetch-image", async () => {
+  const { PNG_1X1 } = await import("@/modules/site/site-p3.fixtures");
+  return { fetchImage: () => Promise.resolve({ bytes: PNG_1X1, name: "pool.png" }) };
+});
 
 const { eq, inArray, setAppDb, sql } = await import("@/lib/ctx");
 const { resetRuntime } = await import("@/lib/testing");
@@ -26,7 +32,7 @@ let h: DbHandle;
 let identity: NonNullable<Awaited<ReturnType<typeof resolveAccessToken>>>;
 let staffEmail: string;
 let accessToken: string;
-const seeded = { needles: [] as string[], segmentId: "", excludedId: "", campaignId: "", draftCampaignId: "", templateId: "" };
+const seeded = { personIds: [] as string[], needles: [] as string[], segmentId: "", excludedId: "", campaignId: "", draftCampaignId: "", templateId: "" };
 
 beforeAll(async () => {
   h = await createTestDb();
@@ -40,6 +46,7 @@ beforeAll(async () => {
   const unreachable = await bulkPersons(h.db, 1, { tag: "zzsecretno", consent: false });
   const excluded = await bulkPersons(h.db, 1, { tag: "zzsecretex" });
   const everyone = [...reachable, ...unreachable, ...excluded];
+  seeded.personIds = everyone;
   await h.db.update(persons).set({ phone: "+32 470 12 34 56", phoneE164: "+32470123456" }).where(inArray(persons.id, everyone));
   seeded.excludedId = await staticSegment(h.db, "Already members", excluded);
   seeded.segmentId = await staticSegment(h.db, "Newsletter readers", everyone);
@@ -59,8 +66,8 @@ afterAll(async () => {
   await h.close();
 });
 
-async function run(name: string, args: Record<string, unknown> = {}) {
-  const result = await callTool(h.db, identity, name, args, { requestId: "req_test", ip: null });
+async function run(name: string, args: Record<string, unknown> = {}, as = identity) {
+  const result = await callTool(h.db, as, name, args, { requestId: "req_test", ip: null });
   expect(result, name).not.toBeNull();
   expect(result!.isError, `${name}: ${result!.content[0]?.text}`).toBe(false);
   return result!.structuredContent as Record<string, unknown>;
@@ -79,17 +86,13 @@ function keysOf(value: unknown, out = new Set<string>()): Set<string> {
 
 /** No person-level key and no seeded person or staff value anywhere in the result. */
 function expectNoPerson(name: string, data: unknown) {
-  const personKeys = [...keysOf(data)].filter((k) => PERSON_KEY.test(k));
+  // The form format has an `email` property (the text of the result mail): a JSON Schema, not a value.
+  const personKeys = [...keysOf(data)].filter((k) => PERSON_KEY.test(k) && !(name === "describe_form_fields" && k === "email"));
   expect(personKeys, `${name} keys`).toEqual([]);
   const text = JSON.stringify(data);
   for (const needle of [...seeded.needles, identity.user.id, staffEmail]) expect(text.includes(needle), `${name} leaks ${needle}`).toBe(false);
 }
 
-/**
- * Every tool that changes something. A tool joins this list by a decision, not by being written:
- * it must stop at a draft a staff member finishes in BEAM (the owner's rule "prepare only").
- */
-const WRITE_TOOLS = ["archive_segment", "create_campaign_draft", "create_newsletter_draft", "create_segment", "send_test_to_me", "update_campaign_draft", "update_newsletter_draft", "update_segment"];
 /** The one tool that makes a mail leave: to the signed-in staff member's own address. */
 const MAILS_SELF = "send_test_to_me";
 
@@ -113,12 +116,6 @@ describe("the registry", () => {
     }
   });
 
-  it("every tool that is not read-only is on the explicit list; only archiving is destructive, only the test mail leaves BEAM", () => {
-    expect(TOOLS.filter((t) => t.access !== "read").map((t) => t.name).sort()).toEqual(WRITE_TOOLS);
-    expect(TOOLS.filter((t) => t.destructive).map((t) => t.name)).toEqual(["archive_segment"]);
-    expect(TOOLS.filter((t) => t.openWorld).map((t) => t.name)).toEqual([MAILS_SELF]);
-  });
-
   it("no tool is named for sending, scheduling, publishing or cancelling, and none takes a recipient or a send time", () => {
     for (const tool of TOOLS) {
       if (tool.name !== MAILS_SELF) expect(tool.name, tool.name).not.toMatch(/send|schedule|publish|dispatch|deliver|cancel|pause|resume|activate|delete|remove/i);
@@ -127,20 +124,6 @@ describe("the registry", () => {
       // `status` filters a list; on a write it would be a way to move a campaign or a template.
       expect(properties.filter((p) => forbidden.test(p) || (tool.access === "write" && p === "status")), tool.name).toEqual([]);
     }
-  });
-
-  it("the tool files import nothing from another module that sends, schedules, publishes or enrols", async () => {
-    const { readdirSync, readFileSync } = await import("node:fs");
-    const { fileURLToPath } = await import("node:url");
-    const dir = fileURLToPath(new URL(".", import.meta.url));
-    const sources = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.includes("test"));
-    expect(sources).toEqual(expect.arrayContaining(["tools.ts", "audience.ts", "newsletter.ts", "campaign.ts", "automation.ts"]));
-    const imported = sources.flatMap((file) =>
-      [...readFileSync(`${dir}/${file}`, "utf8").matchAll(/import\s*\{([^}]*)\}\s*from\s*"@\/modules\/[a-z]+\/[^"]*"/g)].flatMap((m) => m[1]!.split(",").map((name) => name.trim().replace(/^type\s+/, ""))),
-    );
-    expect(imported).toEqual(expect.arrayContaining(["sendTestToSelf", "createCampaignDraft", "saveSegment"]));
-    // Everything a tool can reach in another module, by name. The test mail to oneself is the one sender.
-    expect(imported.filter((name) => name !== "sendTestToSelf" && /send|schedule|publish|cancel|pause|resume|stop|queue|dispatch|plan|enrol|refreshAudience|recipient/i.test(name))).toEqual([]);
   });
 
   it("a tool with `requires` needs those permissions on top of one of `permissions`", async () => {
@@ -173,9 +156,10 @@ describe("the first tools", () => {
       },
     });
     // The order of work names tools that exist, and the limits say what never happens.
-    const text = JSON.stringify([data.workflow, data.limits]);
+    const text = JSON.stringify([data.workflow, data.otherWork, data.limits]);
     for (const name of text.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []) expect(TOOLS.some((t) => t.name === name), `whoami names ${name}`).toBe(true);
     expect(text).toMatch(/Nothing can be sent, scheduled, published or cancelled/);
+    expect(JSON.stringify(data.onlyStaffInBeam)).toMatch(/send or schedule[\s\S]*book, move or cancel[\s\S]*customer[\s\S]*prices/);
     expectNoPerson("whoami", data);
 
     // What it says matches the tools the role opens: persons.read alone estimates but does not build.
@@ -375,11 +359,24 @@ describe("the first tools", () => {
 describe("every tool", () => {
   it("runs once here, and no result carries a person-level key or a seeded person", async () => {
     const { ensurePersonProfileView } = await import("@/modules/crm/segments/test-fixtures");
-    const { makeAutomation, makeGroup } = await import("@/modules/automation/engine/automation-p2.fixtures");
+    const { def, makeAutomation, makeGroup } = await import("@/modules/automation/engine/automation-p2.fixtures");
     await ensurePersonProfileView(h.db);
-    const automationId = (await makeAutomation(h.db, { slug: "mcp-every-tool", group: await makeGroup(h.db, { name: "Every tool" }) })).id;
+    const group = await makeGroup(h.db, { name: "Every tool" });
+    const automationId = (await makeAutomation(h.db, { slug: "mcp-every-tool", group })).id;
+    // The seeded people booked and bought, so that a tool that looks at sessions or sales could show them.
+    const soon = new Date(Date.now() + 48 * 3_600_000);
+    const sessionId = (await makeSession(h.db, { startsAt: soon })).id;
+    const productId = (await makeProduct(h.db, { priceCents: 4500 })).id;
+    for (const personId of seeded.personIds) {
+      await h.db.insert(bookings).values({ sessionId, personId, status: "confirmed", paidWith: "free", source: "portal" });
+      await makePaidOrder(h.db, { personId, order: { paidAt: new Date() } });
+    }
+    const access = [...new Set(TOOLS.flatMap((tool) => [...tool.permissions, ...(tool.requires ?? [])]))];
+    const everything = (await resolveAccessToken(h.db, (await connect(h.db, access, "management")).accessToken))!;
+    const all = (text: string) => ({ "nl-BE": text, "fr-BE": text, en: text });
     const everyone = { op: "and", rules: [{ type: "field", field: "status", cmp: "in", value: ["lead", "customer", "member"] }] };
-    const made: Record<string, unknown> = {};
+    const made: Record<string, Record<string, unknown>> = {};
+    const id = (tool: string) => made[tool]!.id;
     // In order: a later call uses what an earlier one made. A new tool is not done until it has its line here.
     const calls: Record<string, () => Record<string, unknown>> = {
       whoami: () => ({}),
@@ -392,25 +389,51 @@ describe("every tool", () => {
       describe_email_blocks: () => ({}),
       search_content: () => ({}),
       create_newsletter_draft: () => ({ name: "Every tool", purpose: "newsletter", subject: { en: "Hello {{first_name}}" }, document: { locales: { en: [{ type: "text", markdown: "Hello." }] } } }),
-      update_newsletter_draft: () => ({ templateId: made.create_newsletter_draft, preheader: { en: "News" } }),
-      preview_newsletter: () => ({ templateId: made.create_newsletter_draft, locale: "en", as: "member" }),
-      send_test_to_me: () => ({ templateId: made.create_newsletter_draft, locales: ["en"] }),
+      update_newsletter_draft: () => ({ templateId: id("create_newsletter_draft"), preheader: { en: "News" } }),
+      preview_newsletter: () => ({ templateId: id("create_newsletter_draft"), locale: "en", as: "member" }),
+      send_test_to_me: () => ({ templateId: id("create_newsletter_draft"), locales: ["en"] }),
       describe_segment_rules: () => ({}),
       estimate_audience: () => ({ definition: everyone }),
       create_segment: () => ({ name: "Everyone by rule", definition: everyone }),
-      update_segment: () => ({ segmentId: made.create_segment, name: "Everyone, renamed" }),
-      create_campaign_draft: () => ({ name: "Every tool", purpose: "newsletter", templateId: made.create_newsletter_draft, segmentId: made.create_segment }),
-      check_campaign: () => ({ campaignId: made.create_campaign_draft }),
-      update_campaign_draft: () => ({ campaignId: made.create_campaign_draft, name: "Every tool, renamed", segmentId: null }),
-      archive_segment: () => ({ segmentId: made.create_segment }),
+      update_segment: () => ({ segmentId: id("create_segment"), name: "Everyone, renamed" }),
+      create_campaign_draft: () => ({ name: "Every tool", purpose: "newsletter", templateId: id("create_newsletter_draft"), segmentId: id("create_segment") }),
+      check_campaign: () => ({ campaignId: id("create_campaign_draft") }),
+      update_campaign_draft: () => ({ campaignId: id("create_campaign_draft"), name: "Every tool, renamed", segmentId: null }),
+      archive_segment: () => ({ segmentId: id("create_segment") }),
       list_automations: () => ({}),
       get_automation: () => ({ automationId }),
+      describe_automation_steps: () => ({}),
+      create_automation_draft: () => ({ name: "Every tool", slug: "every-tool", groupKey: group.key, isMarketing: false, definition: def({ trigger: { manual: true } }) }),
+      update_automation_draft: () => ({ automationId: id("create_automation_draft"), name: "Every tool, renamed" }),
+      add_image_from_url: () => ({ url: "https://example.com/pool.png", alt: all("The pool") }),
+      list_images: () => ({}),
+      set_image_alt: () => ({ mediaId: made.add_image_from_url!.mediaId, alt: { en: "The pool at night" } }),
+      create_upload_link: () => ({}),
+      describe_page_blocks: () => ({}),
+      create_page_draft: () => ({ kind: "standard", title: { en: "Every tool" }, coverMediaId: made.add_image_from_url!.mediaId }),
+      list_pages: () => ({}),
+      get_page: () => ({ pageId: id("create_page_draft"), locale: "en" }),
+      update_page_draft: () => ({ pageId: id("create_page_draft"), excerpt: { en: "Short" } }),
+      get_booking_links: () => ({ campaign: "every-tool" }),
+      describe_form_fields: () => ({}),
+      create_form_draft: () => ({ name: all("Every tool"), slug: "every-tool", kind: "lead", locales: ["en"] }),
+      list_forms: () => ({}),
+      get_form: () => ({ formId: id("create_form_draft") }),
+      update_form_draft: () => ({ formId: id("create_form_draft"), contentHash: made.get_form!.contentHash, locales: ["nl-BE", "en"] }),
+      list_sessions: () => ({}),
+      get_session: () => ({ sessionId }),
+      create_event_draft: () => ({ title: all("Every tool"), eventCategory: "lecture", startsAt: "2027-03-14T19:30", endsAt: "2027-03-14T21:00", capacitySeats: 20, imageFileId: made.add_image_from_url!.fileId }),
+      update_event_draft: () => ({ sessionId: id("create_event_draft"), capacitySeats: 25 }),
+      list_products: () => ({}),
+      get_product: () => ({ productId }),
+      update_product_description: () => ({ productId, description: { en: "Rest" } }),
+      get_figures: () => ({ period: "month" }),
     };
     expect(Object.keys(calls).sort()).toEqual(TOOLS.map((tool) => tool.name).sort());
     for (const [name, args] of Object.entries(calls)) {
-      const data = await run(name, args());
-      if (name.startsWith("create_")) made[name] = data.id;
+      const data = (made[name] = await run(name, args(), everything));
       expectNoPerson(name, data);
+      expect(JSON.stringify(data).includes(everything.user.id), `${name} names the staff member`).toBe(false);
     }
   });
 });

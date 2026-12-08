@@ -31,6 +31,9 @@ export type ResendDomainName = "mail.beam.be" | "news.beam.be";
 export type ResendDomainStatus = "verified" | "pending" | "failed" | "not_started";
 export type ResendDomain = { status: ResendDomainStatus; records: { type: string; name: string; status: string }[] };
 
+/** A received mail (`GET /emails/receiving/{id}`): the `email.received` webhook only names it, the content is fetched. */
+export type ReceivedEmail = { from: string; subject: string; text: string | null; html: string | null; messageId: string | null; headers: Record<string, unknown>; attachments: unknown[] };
+
 export const RESEND_BATCH_MAX = 100;
 
 export interface ResendClient {
@@ -38,6 +41,8 @@ export interface ResendClient {
   /** 1 to 100 messages without attachments; `Idempotency-Key` `campaign:<id>:chunk:<n>:batch:<k>`. Ids in input order. */
   sendBatch(msgs: readonly OutgoingEmail[], opts: { idempotencyKey: string }): Promise<{ ids: string[] }>;
   getDomain(name: ResendDomainName): Promise<ResendDomain>;
+  /** The content of one received mail; `id` is the webhook's `email_id`. Needs a full-access API key. */
+  getReceivedEmail(id: string): Promise<ReceivedEmail>;
   /** Called only by ops' `privacy.erase_external`; 404 -> `{ deleted: false }`. */
   deleteContact(email: string): Promise<{ deleted: boolean }>;
 }

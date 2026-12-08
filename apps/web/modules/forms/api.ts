@@ -5,10 +5,12 @@
  * forms-P4's server component; the dashboard sources are forms-P10's.
  */
 import type { DbOrTx } from "@beam/db";
+import type { Ctx } from "@/lib/ctx";
 import type { Locale, LocalizedText } from "@beam/core/i18n";
 import type { AcquisitionSource } from "@beam/core/crm";
 import type { LatestOutcome, PersonSubmissionSummary, PublicFormRef, UtmParams } from "@beam/core/forms";
-import { countLandingConversions as landingConversions } from "./queries";
+import { countLandingConversions as landingConversions, getForm, getFormVersion, listForms } from "./queries";
+import type * as Drafts from "./service/drafts";
 import { getFormsHealth as formsHealth } from "./service/health";
 import * as reads from "./service/public-queries";
 import { createIdentityToken, hostedFormUrl, IDENTITY_TTL_DAYS, verifyIdentityToken } from "./service/tokens";
@@ -93,6 +95,40 @@ export function countLandingConversions(
   input: { from: Date; to: Date },
 ): Promise<{ landingPath: string; utmCampaign: string | null; submissions: number; newPersons: number }[]> {
   return landingConversions(db, input);
+}
+
+/*
+ * For platform's Claude connector: the forms with their content and counts, never an answer or
+ * who gave it, and their draft version. Nothing here publishes. `./queries` is loaded above;
+ * `./service/drafts` on use, with the catalogue it needs.
+ */
+
+export type { FormDraftReport } from "./service/drafts";
+
+export function listFormSummaries(db: DbOrTx, filter: Parameters<typeof listForms>[1] = {}) {
+  return listForms(db, filter);
+}
+
+/** A form's overview with the content of its draft, else of the published version (`use`). */
+export async function getFormContent(db: DbOrTx, formId: string, use: "published" | "draft") {
+  const form = await getForm(db, formId);
+  if (!form) return null;
+  const version = use === "draft" ? (form.draft ?? form.current) : (form.current ?? form.draft);
+  return { form, content: version ? await getFormVersion(db, version.id) : null };
+}
+
+/** A new form as a draft: no public address until a staff member publishes it. */
+export async function createFormDraft(ctx: Ctx, input: Parameters<typeof Drafts.createFormDraft>[1]): Promise<Drafts.FormDraftReport> {
+  ctx.require("forms.write");
+  const drafts = await import("./service/drafts");
+  return drafts.createFormDraft(ctx, input);
+}
+
+/** Changes a form's working version; the published version is not touched. */
+export async function updateFormDraft(ctx: Ctx, input: Parameters<typeof Drafts.updateFormDraft>[1]): Promise<Drafts.FormDraftReport> {
+  ctx.require("forms.write");
+  const drafts = await import("./service/drafts");
+  return drafts.updateFormDraft(ctx, input);
 }
 
 /** Daily digest and alerts (ops, platform). */

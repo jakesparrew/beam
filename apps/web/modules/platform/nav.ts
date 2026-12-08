@@ -64,14 +64,14 @@ export const nav = [
     order: 920,
   },
   {
-    // Not in the sidebar: a row under "Team and access" on `/admin/settings`, while the flag is on.
-    key: "platform.connections",
+    // No flag: while `ff_platform_mcp_connector` is off the page explains what it is and who switches it on.
+    key: "platform.connect",
     area: "admin",
     section: "settings",
-    labelKey: "platform.nav.connections",
-    href: "/admin/settings/connections",
-    permission: "users.manage",
-    flag: "ff_platform_mcp_connector",
+    labelKey: "platform.nav.connect",
+    href: "/admin/connect",
+    permission: "email.write",
+    orPermission: "users.manage",
     icon: "key",
     order: 925,
   },

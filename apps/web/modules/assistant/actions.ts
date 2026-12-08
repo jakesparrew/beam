@@ -5,8 +5,8 @@
  * agent there), hand it back to the agent, close it.
  * Staff (`assistant.manage`): save the settings, add or remove evaluation cases, run the evaluation
  * set on a model.
- * Staff: ask the lead agent for profile advice on a person (`assistant.read`) and carry out one of
- * its recommendations (`automations.move_person`).
+ * Staff: start the deep analysis of a client (`assistant.read`) and carry out one of the steps it
+ * recommends (`automations.move_person`).
  * Customer: allow or stop the coach using their check-ins (consent `ai_processing`, portal method,
  * the published wording).
  */
@@ -15,11 +15,13 @@ import { z } from "zod";
 import { ForbiddenError } from "@beam/core/errors";
 import { assistantConversations, assistantEvalCases, assistantMessages } from "@beam/db/schema";
 import { action } from "@/lib/action";
-import { eq, NotFoundError } from "@/lib/ctx";
+import { ConflictError, eq, NotFoundError, sql } from "@/lib/ctx";
+import { adminLocale } from "@/lib/i18n";
 import { getSettingWithVersion, setSetting } from "@/lib/settings";
 import { currentWordingVersion, recordConsent } from "@/modules/crm/api";
 import { AssistantSetting } from "./config";
 import { applyRecommendation } from "./server/advise";
+import { deepState, isOverBudget, type DeepState } from "./server/deep-analysis";
 import { logAction } from "./server/store";
 
 const read = { audience: "staff", permission: "assistant.read" } as const;
@@ -98,12 +100,23 @@ export const runEvaluation = action(
   },
 );
 
-export const advisePerson = action(
-  { name: "assistant.advise_person", ...read, input: z.object({ personId: z.uuid() }), audit: false },
-  async (ctx, input): Promise<{ queued: true }> => {
-    await ctx.enqueue({ kind: "assistant.advise_person", payload: { person_id: input.personId }, key: `assistant.advise:${input.personId}:manual:${ctx.now.getTime()}` });
-    return { queued: true };
+export const startDeepAnalysis = action(
+  { name: "assistant.deep_analysis", ...read, input: z.object({ personId: z.uuid() }), audit: false },
+  async (ctx, input): Promise<{ state: DeepState }> => {
+    // Two colleagues pressing at once: the second waits here and then sees the first one's run.
+    await ctx.tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`assistant.deep:${input.personId}`}))`);
+    const { state } = await deepState(ctx.tx, input.personId, ctx.now);
+    if (state === "running") return { state };
+    if (await isOverBudget(ctx.tx)) throw new ConflictError("ai_budget_reached");
+    await ctx.enqueue({ kind: "assistant.deep_analysis", payload: { person_id: input.personId, locale: await adminLocale() }, key: `assistant.deep:${input.personId}:${ctx.now.getTime()}` });
+    return { state: "running" };
   },
+);
+
+/** Polled by the profile while an analysis runs. */
+export const deepAnalysisState = action(
+  { name: "assistant.deep_analysis_state", ...read, input: z.object({ personId: z.uuid() }), audit: false },
+  async (ctx, input): Promise<{ state: DeepState }> => ({ state: (await deepState(ctx.tx, input.personId, ctx.now)).state }),
 );
 
 export const applyAdvice = action(

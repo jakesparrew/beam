@@ -5,15 +5,21 @@
  * whether it reads or writes.
  *
  * Three rules of the owner hold for every tool, now and later:
- * - Prepare only: no tool sends, schedules, publishes or cancels anything that reaches customers.
- *   A tool that changes data declares `access: "write"`, goes through the owning module's
- *   `api.ts` and stops at a draft a staff member finishes in BEAM. The one mail a tool may cause
- *   is a test mail to the signed-in staff member's own address.
+ * - Prepare only: no tool sends, schedules, publishes, switches on or cancels anything that
+ *   reaches customers; books, moves or cancels a booking; touches a customer, an order, a payment,
+ *   a credit, a voucher, a membership, a price, a VAT rate or an invoice; changes a user, a role or
+ *   a setting; or deletes for good. A tool that changes data declares `access: "write"`, goes
+ *   through the owning module's `api.ts` and stops at a draft a staff member finishes in BEAM. Two
+ *   texts have no draft and change at once: an image's alt text and a product's description. The
+ *   one mail a tool may cause is a test mail to the signed-in staff member's own address.
  * - No person-level data: a tool returns counts, breakdowns and authored content, never a
  *   customer's name, email, phone, id or a row about one person. Tool results enter AI context
  *   (rule 10). A count of fewer than `SMALL_AUDIENCE` people that a rule defines is not given.
  * - Acts as the staff member: the permissions are read from the role on each call, and every
  *   call is written to the audit trail (`protocol.ts`).
+ *
+ * `allow-list.test.ts` names every tool with its access and the module functions it may reach: a
+ * new tool fails there until someone has held it against these rules.
  */
 import { z } from "zod";
 import { actorHasPermission, type Actor, type Ctx } from "@/lib/ctx";
@@ -36,8 +42,8 @@ export type McpTool<I extends z.ZodType = z.ZodType> = {
   destructive?: boolean;
   /** The tool reaches outside BEAM (a mail leaves, to the staff member). */
   openWorld?: boolean;
-  /** Runs in one transaction as the staff member; the returned value must be JSON. */
-  run: (ctx: Ctx, input: z.output<I>) => Promise<unknown>;
+  /** Runs in one transaction as the staff member, over the connection `grantId`; the returned value must be JSON. */
+  run: (ctx: Ctx, input: z.output<I>, call: { grantId: string }) => Promise<unknown>;
 };
 
 export const defineTool = <I extends z.ZodType>(tool: McpTool<I>): McpTool => tool;

@@ -31,7 +31,7 @@ export default async function AutomationEnrolmentsPage({ params, searchParams }:
   const moreHref = page.nextCursor ? `${base}?${new URLSearchParams({ ...(status ? { status } : {}), cursor: page.nextCursor }).toString()}` : null;
   return (
     <div className="grid gap-6">
-      <AutomationHeader id={a.id} name={a.name} slug={a.slug} status={a.status} current="enrolments" l={l} />
+      <AutomationHeader id={a.id} name={a.name} status={a.status} current="enrolments" l={l} />
       <EnrolmentFilters action={base} l={l} status={status} />
       <EnrolmentTable rows={page.rows} l={l} locale={locale} moreHref={moreHref} {...(canExit ? { exit: { automationName: a.name } } : {})} />
     </div>

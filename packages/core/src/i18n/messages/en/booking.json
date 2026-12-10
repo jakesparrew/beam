@@ -1078,7 +1078,8 @@
       "intro": "Can't come? Pass your ticket on. The new person gets their own ticket with a QR code; yours stops working.",
       "confirm": "Pass it on",
       "mail_subject": "Your ticket for {title} was passed on",
-      "mail_body": "Hi {name},\n\nYour ticket for {title} was passed on to {to}. Your old ticket and QR code no longer work.\n\nSee you another time,\nBEAM"
+      "mail_body": "Hi {name},\n\nYour ticket for {title} was passed on to {to}. Your old ticket and QR code no longer work.\n\nSee you another time,\nBEAM",
+      "staff_intro": "The seat goes to someone else, who gets their own ticket with a QR code and an email; the old ticket stops working."
     },
     "series": {
       "title": "Other dates",

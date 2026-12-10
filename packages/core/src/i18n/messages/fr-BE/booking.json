@@ -1078,7 +1078,8 @@
       "intro": "Vous ne pouvez pas venir ? Cédez votre billet. La nouvelle personne reçoit son propre billet avec code QR ; le vôtre ne fonctionne plus.",
       "confirm": "Céder",
       "mail_subject": "Votre billet pour {title} a été cédé",
-      "mail_body": "Bonjour {name},\n\nVotre billet pour {title} a été cédé à {to}. Votre ancien billet et son code QR ne fonctionnent plus.\n\nÀ bientôt,\nBEAM"
+      "mail_body": "Bonjour {name},\n\nVotre billet pour {title} a été cédé à {to}. Votre ancien billet et son code QR ne fonctionnent plus.\n\nÀ bientôt,\nBEAM",
+      "staff_intro": "La place passe à quelqu'un d'autre, qui reçoit son propre billet avec code QR et un e-mail ; l'ancien billet ne fonctionne plus."
     },
     "series": {
       "title": "Autres dates",

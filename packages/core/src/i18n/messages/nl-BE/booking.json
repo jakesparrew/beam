@@ -1078,7 +1078,8 @@
       "intro": "Kan je niet komen? Geef je ticket door. De nieuwe persoon krijgt een eigen ticket met QR-code; jouw ticket werkt dan niet meer.",
       "confirm": "Doorgeven",
       "mail_subject": "Je ticket voor {title} is doorgegeven",
-      "mail_body": "Dag {name},\n\nJe ticket voor {title} is doorgegeven aan {to}. Je oude ticket en QR-code werken niet meer.\n\nTot een volgende keer,\nBEAM"
+      "mail_body": "Dag {name},\n\nJe ticket voor {title} is doorgegeven aan {to}. Je oude ticket en QR-code werken niet meer.\n\nTot een volgende keer,\nBEAM",
+      "staff_intro": "De plaats gaat naar iemand anders. Die krijgt een eigen ticket met QR-code en een mail; het oude ticket werkt dan niet meer."
     },
     "series": {
       "title": "Andere data",

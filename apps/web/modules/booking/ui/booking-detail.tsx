@@ -186,7 +186,7 @@ export async function BookingDetail({ db, actor, bookingId, now }: { db: DbOrTx;
               labels={{
                 trigger: tr("booking.transfer.trigger"),
                 title: tr("booking.transfer.trigger"),
-                description: tr("booking.transfer.intro"),
+                description: tr("booking.transfer.staff_intro"),
                 firstName: tr("booking.manual.first_name"),
                 lastName: tr("booking.manual.last_name"),
                 email: tr("booking.manual.email"),

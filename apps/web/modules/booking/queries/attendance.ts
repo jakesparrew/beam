@@ -435,6 +435,8 @@ export type SessionAttendee = {
   notes: string | null;
   attendedAt: Date | null;
   guestCount: number;
+  /** An event's registration answers (key to answer). */
+  answers: Record<string, string>;
 };
 
 /** `/admin/sessions/[id]` attendee list: every booking of the session (cancelled ones last), owners before their guests. */
@@ -455,6 +457,7 @@ export async function getSessionAttendees(db: DbOrTx, sessionId: string): Promis
       ticketTypeId: bookings.ticketTypeId,
       notes: bookings.notes,
       attendedAt: bookings.attendedAt,
+      answers: bookings.registrationAnswers,
       orderStatus: orders.status,
       lineTotalCents: orderLines.lineTotalCents,
       lineQuantity: orderLines.quantity,
@@ -485,6 +488,7 @@ export async function getSessionAttendees(db: DbOrTx, sessionId: string): Promis
     notes: r.notes,
     attendedAt: r.attendedAt,
     guestCount: guests.get(r.bookingId) ?? 0,
+    answers: r.answers,
   }));
   // Guests right after their owner.
   const owners = list.filter((r) => !r.guestOfBookingId || !names.has(r.guestOfBookingId));
@@ -557,6 +561,7 @@ export function attendeeListLabels(tr: Tr, soft: Tr): AttendeeListLabels {
     open: tr("booking.day.open_session"),
     noHealthNotes: tr("booking.common.no_health_notes"),
     empty: tr("booking.session.empty"),
+    search: tr("booking.session.search_guests"),
     errors,
     cancelDialog: {
       trigger: tr("booking.session.cancel_booking"),
@@ -579,7 +584,7 @@ export function attendeeListLabels(tr: Tr, soft: Tr): AttendeeListLabels {
 /** One attendee row's view: labels, flags and the cancel policy preview. */
 export function attendeeRow(
   a: SessionAttendee,
-  session: { kind: "day" | "night" | "event"; startsAt: Date; endsAt: Date },
+  session: { kind: "day" | "night" | "event"; startsAt: Date; endsAt: Date; registrationQuestions?: Array<{ key: string; label: { "nl-BE": string; "fr-BE"?: string; en?: string } }> },
   rules: BookingRules,
   ctx: { now: Date; locale: Locale; tr: Tr; canOverride: boolean },
 ): AttendeeRowView {
@@ -600,6 +605,11 @@ export function attendeeRow(
     statusLabel: a.status === "attended" && a.attendedAt ? `${ctx.tr("booking.status.attended")} ${brusselsTime(a.attendedAt)}` : ctx.tr(`booking.status.${a.status}`),
     toPay: a.toPayCents !== null ? ctx.tr("booking.checkin.to_pay", { amount: formatMoney(a.toPayCents, ctx.locale) }) : null,
     notes: a.notes,
+    answers:
+      (session.registrationQuestions ?? [])
+        .filter((q) => a.answers[q.key])
+        .map((q) => `${(q.label[ctx.locale] || q.label["nl-BE"]).replace(/[?:.\s]+$/, "")}: ${a.answers[q.key]}`)
+        .join(" · ") || null,
     hasGuests: a.guestCount > 0,
     canCheckIn: f.canCheckIn,
     canUndo: f.canUndo,

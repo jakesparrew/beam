@@ -665,6 +665,12 @@
           "yes": "Kwam al naar een event",
           "no": "Nog geen event"
         },
+        "webinars": {
+          "label": "Webinars",
+          "watched": "Keek live een webinar (laatste jaar)",
+          "missed": "Schreef in, keek niet (90 dagen)",
+          "registered": "Schreef in voor een webinar (laatste jaar)"
+        },
         "engaged": {
           "label": "E-mails, laatste 90 dagen",
           "clicked": "Klikte op een link",

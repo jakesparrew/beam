@@ -1,10 +1,10 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { URL_SEGMENT, localeFromSegment } from "@beam/core/i18n";
 import { verifyAccessToken } from "@beam/core/webinar";
-import { persons, webinarRegistrations, webinars } from "@beam/db/schema";
+import { bookings, persons, sessions, webinarRegistrations, webinars } from "@beam/db/schema";
 import { spokenLanguageName, titleIn, webinarAccessKey, webinarDate } from "@beam/email/templates/webinar";
 import { eq, getAppDb } from "@/lib/ctx";
 import { translator } from "@/lib/i18n";
@@ -78,6 +78,12 @@ export default async function WebinarTokenPage({ params }: Props) {
   }
 
   const { registration: r, webinar: w } = found;
+  // A WebinarGeek webinar is watched there: the seat's join page knows the link of the moment.
+  if (w.provider === "webinargeek") {
+    const [seat] = r.bookingId ? await db.select({ code: bookings.checkinCode }).from(bookings).where(eq(bookings.id, r.bookingId)) : [];
+    const [session] = w.sessionId ? await db.select({ url: sessions.webinarGeekUrl }).from(sessions).where(eq(sessions.id, w.sessionId)) : [];
+    redirect((seat ? `/${seg}/join/${seat.code}` : (session?.url ?? `/${seg}/events`)) as Route);
+  }
   const [person] = await db.select({ firstName: persons.firstName }).from(persons).where(eq(persons.id, r.personId));
   const nonce = (await headers()).get("x-nonce");
   const title = titleIn(w.title, locale);

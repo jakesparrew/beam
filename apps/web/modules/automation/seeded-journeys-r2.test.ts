@@ -254,7 +254,7 @@ describe("activateReleaseSequences (A-5a, decision 30)", () => {
     await h.db.update(automations).set({ status: "archived" }).where(eq(automations.slug, SWITCHED_OFF));
     state.dpia = false;
     const first = await activate();
-    expect(first.activated).toEqual(expect.arrayContaining(["webinar-registration", "webinar-no-show", "webinar-poll-answer", "abandoned-checkout", "waitlist-follow-up", "event-follow-up", b2cPlaybookSlug("engaged_lead")]));
+    expect(first.activated).toEqual(expect.arrayContaining(["webinar-no-show", "webinar-poll-answer", "abandoned-checkout", "waitlist-follow-up", "event-follow-up", b2cPlaybookSlug("engaged_lead")]));
     for (const slug of DPIA) expect(first.activated).not.toContain(slug);
     expect(first.blocked.sort()).toEqual(DPIA.filter((s) => s !== SWITCHED_OFF).map((s) => `${s}:watch_time_profiling`).sort());
     for (const slug of DPIA.filter((s) => s !== SWITCHED_OFF)) expect((await automationBySlug(slug)).status, slug).toBe("draft");
@@ -272,7 +272,7 @@ describe("activateReleaseSequences (A-5a, decision 30)", () => {
 
     for (const s of R2.filter((x) => x.slug !== SWITCHED_OFF)) expect(await automationBySlug(s.slug), s.slug).toMatchObject({ status: "active", activatedAt: T0 });
     expect((await automationBySlug(SWITCHED_OFF)).status).toBe("archived");
-    const a = await automationBySlug("webinar-registration");
+    const a = await automationBySlug("webinar-no-show");
     expect(await h.db.select({ actor: auditLog.actor, newValue: auditLog.newValue }).from(auditLog).where(and(eq(auditLog.action, "automation.activate"), eq(auditLog.entityId, a.id)))).toEqual([
       { actor: { kind: "system", id: null }, newValue: { status: "active", release: "R2" } },
     ]);

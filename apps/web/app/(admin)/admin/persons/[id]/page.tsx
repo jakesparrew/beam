@@ -21,6 +21,7 @@ import { PersonMembershipPanel } from "@/modules/credits/ui/person-membership-pa
 import { PersonEmailHistory } from "@/modules/email/ui/PersonEmailHistory";
 import { getInvoiceForOrder, listInvoicesForPerson } from "@/modules/finance/api";
 import { getPersonOpportunities, getPersonStats, type Opportunity } from "@/modules/ops/api";
+import { listPersonWebinars, type PersonWebinarRow } from "@/modules/webinar/api";
 import { getCurrentLegalVersion } from "@/modules/site/api";
 import { listStaffForAssignment } from "@/modules/platform/api";
 import { PrimaryAction, SecondaryAction, StatusPill, type Tone } from "@/modules/platform/ui/admin-kit";
@@ -130,7 +131,7 @@ export default async function Person360Page({ params, searchParams }: { params: 
   const now = new Date();
   const is = (...t: Tab[]) => t.includes(tab);
 
-  const [credits, stats, invoices, bookings, opportunities, recent, offers, orders, tasks, staff, enrolments, emails, automationsNode, timeline, segmentsOfPerson, consent, declarations, guardianVersion] = await Promise.all([
+  const [credits, stats, invoices, bookings, opportunities, recent, offers, orders, tasks, staff, enrolments, emails, automationsNode, timeline, segmentsOfPerson, consent, declarations, guardianVersion, webinarsOfPerson] = await Promise.all([
     safePanel(() => getPersonCreditSummary(db, person.id)),
     safePanel(() => getPersonStats(db, person.id)),
     safePanel(() => listInvoicesForPerson(db, person.id)),
@@ -153,6 +154,7 @@ export default async function Person360Page({ params, searchParams }: { params: 
     when(is("details"), () => getPersonConsentPanel(db, person.id)),
     when(is("details"), () => listPersonDeclarations(db, person.id)),
     when(is("details"), () => getCurrentLegalVersion(db, "guardian_consent")),
+    when(is("overview"), () => listPersonWebinars(db, person.id)),
   ]);
   const [wellbeing, assistantPanel, insight] = await Promise.all([
     when(is("bookings") && canSensitive, () => getWellbeingJourney(db, person.id)),
@@ -363,6 +365,41 @@ export default async function Person360Page({ params, searchParams }: { params: 
     },
     pill: { tone: BOOKING_TONE[b.status] ?? "muted", label: tr(`booking.status.${b.status}`) },
   });
+  // Events and webinars: one row per event booked or webinar registered, with what really happened.
+  const watched = new Map((webinarsOfPerson.ok ? webinarsOfPerson.value : []).map((w) => [w.sessionId ?? w.registrationId, w]));
+  const minutes = (sec: number) => ov("watched_min", { count: Math.max(1, Math.round(sec / 60)) });
+  const watchPill = (w: PersonWebinarRow, startsAt: Date | null): PanelRow["pill"] | null =>
+    w.watchedSec.live > 0
+      ? { tone: "ok", label: `${minutes(w.watchedSec.live)} ${ov("watched_live")}` }
+      : w.watchedSec.replay + w.watchedSec.on_demand > 0
+        ? { tone: "info", label: `${minutes(Math.max(w.watchedSec.replay, w.watchedSec.on_demand))} ${ov("watched_replay")}` }
+        : startsAt && startsAt < now && w.status === "registered"
+          ? { tone: "bad", label: ov("watched_none") }
+          : null;
+  const eventRows: (PanelRow & { at: number })[] = [];
+  if (bookings.ok && webinarsOfPerson.ok) {
+    for (const b of bookings.value.filter((x) => x.kind === "event")) {
+      const w = watched.get(b.sessionId);
+      watched.delete(b.sessionId);
+      eventRows.push({
+        id: b.bookingId,
+        at: b.startsAt.getTime(),
+        href: `/admin/sessions/${b.sessionId}${w ? "?tab=results" : ""}`,
+        cells: { date: <span className="whitespace-nowrap first-letter:uppercase">{formatDate(b.startsAt, locale)}</span>, session: textOf(b.title, locale), kind: w ? "Webinar" : tr("booking.kind.event") },
+        pill: (w && b.status !== "cancelled" && b.status !== "late_cancelled" && watchPill(w, b.startsAt)) || { tone: BOOKING_TONE[b.status] ?? "muted", label: tr(`booking.status.${b.status}`) },
+      });
+    }
+    for (const w of watched.values()) {
+      eventRows.push({
+        id: w.registrationId,
+        at: w.startsAt?.getTime() ?? 0,
+        href: `/admin/webinars/${w.webinarId}`,
+        cells: { date: w.startsAt ? <span className="whitespace-nowrap first-letter:uppercase">{formatDate(w.startsAt, locale)}</span> : "–", session: textOf(w.title, locale), kind: "Webinar" },
+        pill: watchPill(w, w.startsAt) ?? { tone: w.status === "registered" ? "ok" : "muted", label: tr(`booking.status.${w.status === "registered" ? "confirmed" : "cancelled"}`) },
+      });
+    }
+    eventRows.sort((x, y) => y.at - x.at);
+  }
   const offerRows = rowsOr(offers, (o) => ({ id: o.entryId, cells: { session: textOf(o.title, locale), date: date(o.startsAt), until: date(o.offerExpiresAt) } }));
   const offerColumns = [
     { key: "session", label: col("session") },
@@ -476,6 +513,22 @@ export default async function Person360Page({ params, searchParams }: { params: 
           {offers.ok && offers.value.length ? (
             <Panel title={pl("waitlist")} testId="panel-waitlist" flush>
               <PanelTable caption={pl("waitlist")} columns={offerColumns} rows={offerRows} empty={none} notAvailable={na} />
+            </Panel>
+          ) : null}
+          {eventRows.length ? (
+            <Panel title={ov("events")} testId="panel-events" flush>
+              <PanelTable
+                caption={ov("events")}
+                columns={[
+                  { key: "date", label: col("date"), className: "w-36" },
+                  { key: "session", label: col("session") },
+                  { key: "kind", label: col("kind"), className: "w-28" },
+                  { key: "pill", label: col("status"), className: "w-44" },
+                ]}
+                rows={eventRows.slice(0, 6)}
+                empty={none}
+                notAvailable={na}
+              />
             </Panel>
           ) : null}
           <div className="grid gap-4 lg:grid-cols-2">

@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Alert, AlertDescription, Button, Checkbox, FormField, Input, Label, LocalizedInput, StepForm, type LocalizedInputLabels, type LocalizedValue, type StepFormLabels } from "@beam/ui";
 import { createSession } from "../actions/sessions";
+import { WebinarGeekFields, type BroadcastChoice } from "./webinargeek-fields";
 
 const str = (v: FormDataEntryValue | null): string => (typeof v === "string" ? v : "");
 
@@ -64,6 +65,8 @@ export type SessionFormLabels = {
   webinarGeekUrlHint: string;
   webinarGeekId: string;
   webinarGeekIdHint: string;
+  webinarGeekPick: string;
+  webinarGeekPickHint: string;
   /** The date-and-places step. */
   stepPlanning: string;
 };
@@ -79,11 +82,14 @@ export function SessionForm({
   products,
   companies,
   labels,
+  broadcasts = [],
   initialCategory = "lecture",
 }: {
   products: Array<{ id: string; label: string }>;
   companies: Array<{ id: string; label: string }>;
   labels: SessionFormLabels;
+  /** The broadcasts planned in WebinarGeek (empty when it is not connected). */
+  broadcasts?: BroadcastChoice[];
   initialCategory?: EventCategory;
 }) {
   const router = useRouter();
@@ -275,14 +281,9 @@ export function SessionForm({
           {labels.memberOnly}
         </Label>
         {isWebinar ? (
-          <>
-            <FormField label={labels.webinarGeekUrl} hint={labels.webinarGeekUrlHint}>
-              <Input name="webinarGeekUrl" type="url" inputMode="url" placeholder="https://" maxLength={2000} />
-            </FormField>
-            <FormField label={labels.webinarGeekId} hint={labels.webinarGeekIdHint}>
-              <Input name="webinarGeekBroadcastId" inputMode="numeric" maxLength={20} />
-            </FormField>
-          </>
+          <div className="sm:col-span-2">
+            <WebinarGeekFields choices={broadcasts} labels={labels} />
+          </div>
         ) : null}
       </fieldset>
     </StepForm>

@@ -18,7 +18,7 @@ export type PresenterRole = (typeof PRESENTER_ROLES)[number];
 export const REGISTRATION_STATUSES = ["registered", "cancelled", "blocked"] as const;
 export type RegistrationStatus = (typeof REGISTRATION_STATUSES)[number];
 
-export const REGISTRATION_SOURCES = ["site", "portal", "admin", "automation"] as const;
+export const REGISTRATION_SOURCES = ["site", "portal", "admin", "automation", "booking", "provider"] as const;
 export type RegistrationSource = (typeof REGISTRATION_SOURCES)[number];
 
 export const PERSON_STATUS_SNAPSHOTS = ["lead", "customer", "member"] as const;

@@ -78,10 +78,10 @@ describe("seed definitions (A-1)", () => {
     for (const s of SEED_AUTOMATIONS) expect(blockingIssues(s), s.slug).toEqual([]);
   });
 
-  it("templates of other modules are referenced only by R2 drafts", () => {
+  it("templates of other modules are referenced only by R2 drafts and the webinar reminders", () => {
     for (const s of SEED_AUTOMATIONS) {
       const external = emailTemplatesOf(s.slug).filter((t) => (EXTERNAL_SEED_TEMPLATES as readonly string[]).includes(t));
-      if (external.length) expect({ slug: s.slug, release: s.release }).toEqual({ slug: s.slug, release: "R2" });
+      if (external.length && s.slug !== "webinar-registration") expect({ slug: s.slug, release: s.release }).toEqual({ slug: s.slug, release: "R2" });
     }
   });
 
@@ -120,6 +120,7 @@ describe("seed definitions (A-1)", () => {
         "membership-renewal",
         "review-request",
         "waitlist-offer",
+        "webinar-registration",
       ].sort(),
     );
     for (const slug of ["abandoned-checkout", "waitlist-follow-up", "event-follow-up"]) expect(seed(slug)).toMatchObject({ release: "R2", status: "draft" });
@@ -193,9 +194,9 @@ describe("webinar journeys (cross-module D52)", () => {
   const webinar = SEED_AUTOMATIONS.filter((s) => s.slug.startsWith("webinar-"));
   const DPIA = ["webinar-attended", "webinar-watched-15", "webinar-watched-30", "webinar-watched-end", "webinar-replay", "webinar-on-demand", "webinar-cta-click", "webinar-cta-sales-task"];
 
-  it("are exactly the eleven journeys, all R2 drafts", () => {
+  it("are exactly the eleven journeys: the reminders are active, the others R2 drafts", () => {
     expect(webinar.map((s) => s.slug).sort()).toEqual([...DPIA, "webinar-registration", "webinar-no-show", "webinar-poll-answer"].sort());
-    for (const s of webinar) expect(s).toMatchObject({ release: "R2", status: "draft" });
+    for (const s of webinar) expect(s).toMatchObject(s.slug === "webinar-registration" ? { release: "V1", status: "active" } : { release: "R2", status: "draft" });
   });
 
   it("the eight behaviour journeys require the watch_time_profiling DPIA, the other three none", () => {

@@ -176,10 +176,14 @@ export const vWebinarRegistrationFacts = pgView("v_webinar_registration_facts", 
 // v_webinar_conversions
 // ---------------------------------------------------------------------------
 
-/** No window here: the report filters on `conversion_window_days` or the period picked. */
+/**
+ * No window here: the report filters on `conversion_window_days` or the period picked. A seat of a
+ * webinar is not a conversion (someone who registers for the replay after the start).
+ */
 export const vWebinarConversionsSql = `select f.registration_id, f.webinar_id, f.person_id, f.person_status, f.anchor_at,
-       (select min(b.created_at) from bookings b
-         where b.person_id = f.person_id and b.status in ('confirmed', 'attended') and b.created_at > f.anchor_at) as first_booking_at,
+       (select min(b.created_at) from bookings b join sessions s on s.id = b.session_id
+         where b.person_id = f.person_id and b.status in ('confirmed', 'attended') and b.created_at > f.anchor_at
+           and s.event_category is distinct from 'webinar') as first_booking_at,
        fo.paid_at as first_paid_order_at,
        fo.total_cents as first_paid_order_cents,
        coalesce((select sum(o.total_cents) from orders o

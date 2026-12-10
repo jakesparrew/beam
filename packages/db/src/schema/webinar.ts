@@ -30,7 +30,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
-import { sessions } from "./booking";
+import { bookings, sessions } from "./booking";
 import { persons } from "./crm";
 import { users } from "./platform";
 import { createdAt, id, localeEnum, localized, timestamps, tstz, type LocalizedText } from "./_shared";
@@ -47,7 +47,10 @@ export const webinarsStatus = pgEnum("webinars_status", ["draft", "published", "
 export const webinarPresentersRole = pgEnum("webinar_presenters_role", ["host", "presenter", "moderator"]);
 export const webinarRegistrationsRegisteredMode = pgEnum("webinar_registrations_registered_mode", WATCH_MODE_VALUES);
 export const webinarRegistrationsStatus = pgEnum("webinar_registrations_status", ["registered", "cancelled", "blocked"]);
-export const webinarRegistrationsSource = pgEnum("webinar_registrations_source", ["site", "portal", "admin", "automation"]);
+/** `booking`: mirrored from a seat of a WebinarGeek webinar; `provider`: found only in WebinarGeek. */
+export const webinarRegistrationsSource = pgEnum("webinar_registrations_source", ["site", "portal", "admin", "automation", "booking", "provider"]);
+/** Where the room is: BEAM's own YouTube player, or WebinarGeek (docs/plan/07-events-webinars.md). */
+export const webinarsProvider = pgEnum("webinars_provider", ["native", "webinargeek"]);
 export const webinarRegistrationsPersonStatus = pgEnum("webinar_registrations_person_status", ["lead", "customer", "member"]);
 export const watchSegmentsMode = pgEnum("watch_segments_mode", WATCH_MODE_VALUES);
 export const webinarInteractionsMode = pgEnum("webinar_interactions_mode", WATCH_MODE_VALUES);
@@ -90,6 +93,11 @@ export const webinars = pgTable(
   {
     id: id(),
     slug: text().notNull(),
+    /** `webinargeek`: one row per webinar session, filled by `webinar.sync_provider`; `sessions.webinar_id` stays null, so the session sells seats like any event. */
+    provider: webinarsProvider().notNull().default("native"),
+    /** Last successful pull of the results, and the error of the last failed one. */
+    providerSyncedAt: tstz(),
+    providerSyncError: text(),
     sessionId: uuid().references(() => sessions.id, { onDelete: "restrict" }),
     seriesKey: text(),
     title: localized().notNull(),
@@ -167,10 +175,10 @@ export const webinars = pgTable(
       "ck_webinars_scheduled",
       sql`${t.status} in ('draft','cancelled') or ${t.mode} = 'on_demand' or (${t.startsAt} is not null and ${t.sessionId} is not null)`,
     ),
-    check("ck_webinars_video", sql`${t.status} = 'draft' or ${t.mode} = 'live' or ${t.recordingVideoId} is not null`),
+    check("ck_webinars_video", sql`${t.provider} <> 'native' or ${t.status} = 'draft' or ${t.mode} = 'live' or ${t.recordingVideoId} is not null`),
     check(
       "ck_webinars_live_video",
-      sql`${t.status} in ('draft','cancelled') or ${t.mode} <> 'live' or ${t.youtubeVideoId} is not null`,
+      sql`${t.provider} <> 'native' or ${t.status} in ('draft','cancelled') or ${t.mode} <> 'live' or ${t.youtubeVideoId} is not null`,
     ),
     index("webinars_status_starts_idx").on(t.status, t.startsAt),
     index("webinars_series_key_idx")
@@ -239,6 +247,10 @@ export const webinarRegistrations = pgTable(
     /** Snapshot of `crm.getPersonStatus` at registration (rule 16). */
     personStatus: webinarRegistrationsPersonStatus().notNull(),
     utm: jsonb().$type<WebinarUtmJson>().notNull().default({}),
+    /** The seat this registration mirrors (WebinarGeek webinars). */
+    bookingId: uuid().references(() => bookings.id, { onDelete: "set null" }),
+    /** WebinarGeek's subscription id: the key of the results pull and of unsubscribing. */
+    providerSubscriptionId: text(),
     accessEmailsSent: smallint().notNull().default(0),
     lastAccessEmailAt: tstz(),
     cancelledAt: tstz(),
@@ -252,6 +264,12 @@ export const webinarRegistrations = pgTable(
     unique("webinar_registrations_webinar_person_uq").on(t.webinarId, t.personId),
     unique("webinar_registrations_token_hash_uq").on(t.accessTokenHash),
     index("webinar_registrations_person_idx").on(t.personId),
+    uniqueIndex("webinar_registrations_booking_uq")
+      .on(t.bookingId)
+      .where(sql`${t.bookingId} is not null`),
+    uniqueIndex("webinar_registrations_subscription_uq")
+      .on(t.webinarId, t.providerSubscriptionId)
+      .where(sql`${t.providerSubscriptionId} is not null`),
     index("webinar_registrations_webinar_status_idx").on(t.webinarId, t.status),
     index("webinar_registrations_webinar_person_status_idx").on(t.webinarId, t.personStatus),
     check("webinar_registrations_blocked_ck", sql`${t.status} <> 'blocked' or ${t.blockedAt} is not null`),
@@ -265,7 +283,10 @@ export const webinarRegistrations = pgTable(
 // webinar_polls, webinar_ctas
 // ---------------------------------------------------------------------------
 
-/** Mutable until answered; then only `is_active` and `live_*` change. */
+/**
+ * Mutable until answered; then only `is_active` and `live_*` change. Staff polls have 2 to 8
+ * options (Zod `PollOptions`); a WebinarGeek poll holds the answers given so far, so it can have 1.
+ */
 export const webinarPolls = pgTable(
   "webinar_polls",
   {
@@ -292,7 +313,7 @@ export const webinarPolls = pgTable(
     check("webinar_polls_key_ck", sql`${t.key} ~ '^[a-z0-9_]{1,40}$'`),
     check(
       "webinar_polls_options_ck",
-      sql`jsonb_typeof(${t.options}) = 'array' and jsonb_array_length(${t.options}) between 2 and 8`,
+      sql`jsonb_typeof(${t.options}) = 'array' and jsonb_array_length(${t.options}) between 1 and 40`,
     ),
     check("webinar_polls_tag_rules_ck", sql`jsonb_typeof(${t.tagRules}) = 'array'`),
     check("webinar_polls_show_at_ck", sql`${t.showAtSec} >= 0`),

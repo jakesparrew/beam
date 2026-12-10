@@ -15,15 +15,18 @@
  *   otherwise stay as they are. Rows linked to an order line are `retained_legal` (accounting).
  * - Wellbeing check-ins (`booking/wellbeing.json`) and daily habit ticks (`booking/habits.json`)
  *   are exported in full and deleted on erase.
+ * - Events (`booking/events.json`): registration answers, the networking card and connections
+ *   are exported; on erase the card and every connection of the person are deleted and the answers
+ *   and networking opt-in are cleared on their rows.
  * - `sweep`: `booking.waitlist_entries` deletes, `booking.bookings_free_text` clears `notes` and
  *   `cancel_reason`, both for sessions that started before the cutoff, one batch per call.
  */
 import type { Tx } from "@beam/db";
-import { bookings, files, habitTicks, sessions, waitlistEntries, wellbeingCheckins } from "@beam/db/schema";
+import { bookings, files, habitTicks, personCards, personConnections, sessions, waitlistEntries, wellbeingCheckins } from "@beam/db/schema";
 import { newCheckinCode } from "@beam/core/booking";
 import type { EraseReportRow, PrivacyRegistration, RetentionPolicySeed } from "@beam/core/privacy";
 import { BOOKING_RETENTION_POLICIES } from "@beam/db/seed/booking";
-import { and, asc, createCtx, eq, gt, inArray, sql } from "@/lib/ctx";
+import { and, asc, createCtx, eq, gt, inArray, or, sql } from "@/lib/ctx";
 import { rowsOf } from "@/lib/sensitive";
 import { LIVE_STATUSES, lockSession } from "./server/book";
 import { enqueueOfferNext } from "./server/cancel";
@@ -180,7 +183,25 @@ async function exportPerson(tx: Tx, personId: string): Promise<Record<string, un
   const ticks = await tx.select().from(habitTicks).where(eq(habitTicks.personId, personId)).orderBy(asc(habitTicks.onDate), asc(habitTicks.habitKey));
   const habitsJson = ticks.map((t) => ({ on_date: t.onDate, habit: t.habitKey, created_at: iso(t.createdAt) }));
 
-  return { "booking/bookings.json": bookingsJson, "booking/waitlist.json": waitlistJson, "booking/wellbeing.json": wellbeingJson, "booking/habits.json": habitsJson };
+  // Events: answers to the registration questions, the networking card and the connections.
+  const answered = await tx
+    .select({ bookingId: bookings.id, answers: bookings.registrationAnswers, optedInAt: bookings.networkingOptedInAt })
+    .from(bookings)
+    .where(and(eq(bookings.personId, personId), sql`(${bookings.registrationAnswers} <> '{}'::jsonb or ${bookings.networkingOptedInAt} is not null)`))
+    .orderBy(asc(bookings.id));
+  const [card] = await tx.select().from(personCards).where(eq(personCards.personId, personId));
+  const links = await tx
+    .select()
+    .from(personConnections)
+    .where(or(eq(personConnections.requesterPersonId, personId), eq(personConnections.recipientPersonId, personId)))
+    .orderBy(asc(personConnections.createdAt));
+  const eventsJson = {
+    answers: answered.map((a) => ({ booking_id: a.bookingId, answers: a.answers, networking_opted_in_at: iso(a.optedInAt) })),
+    card: card ? { headline: card.headline, looking_for: card.lookingFor, topics: card.topics, link_url: card.linkUrl, shares_email: card.sharesEmail, shares_phone: card.sharesPhone, created_at: iso(card.createdAt) } : null,
+    connections: links.map((l) => ({ asked_by_me: l.requesterPersonId === personId, session_id: l.sessionId, status: l.status, created_at: iso(l.createdAt), responded_at: iso(l.respondedAt) })),
+  };
+
+  return { "booking/bookings.json": bookingsJson, "booking/waitlist.json": waitlistJson, "booking/wellbeing.json": wellbeingJson, "booking/habits.json": habitsJson, "booking/events.json": eventsJson };
 }
 
 async function erasePerson(tx: Tx, personId: string): Promise<EraseReportRow[]> {
@@ -191,6 +212,12 @@ async function erasePerson(tx: Tx, personId: string): Promise<EraseReportRow[]> 
   // Wellbeing check-ins (self-reported wellbeing): deleted.
   const deletedCheckins = await tx.delete(wellbeingCheckins).where(eq(wellbeingCheckins.personId, personId)).returning({ id: wellbeingCheckins.id });
   const deletedTicks = await tx.delete(habitTicks).where(eq(habitTicks.personId, personId)).returning({ id: habitTicks.id });
+  // Networking at events: the card and every connection the person is part of.
+  const deletedCards = await tx.delete(personCards).where(eq(personCards.personId, personId)).returning({ id: personCards.id });
+  const deletedLinks = await tx
+    .delete(personConnections)
+    .where(or(eq(personConnections.requesterPersonId, personId), eq(personConnections.recipientPersonId, personId)))
+    .returning({ id: personConnections.id });
 
   // Waitlist entries: deleted. A live offer of the person frees its seat, so the session offers on.
   const deletedEntries = await tx
@@ -229,7 +256,7 @@ async function erasePerson(tx: Tx, personId: string): Promise<EraseReportRow[]> 
   for (const b of own) {
     await tx
       .update(bookings)
-      .set({ notes: null, cancelReason: null, checkinCode: newCheckinCode(), qrFileId: null, updatedAt: now })
+      .set({ notes: null, cancelReason: null, registrationAnswers: {}, networkingOptedInAt: null, checkinCode: newCheckinCode(), qrFileId: null, updatedAt: now })
       .where(eq(bookings.id, b.id));
   }
   const qrIds = own.flatMap((b) => (b.qrFileId ? [b.qrFileId] : []));
@@ -247,6 +274,8 @@ async function erasePerson(tx: Tx, personId: string): Promise<EraseReportRow[]> 
     { table: "waitlist_entries", rows: deletedEntries.length, action: "deleted" },
     { table: "wellbeing_checkins", rows: deletedCheckins.length, action: "deleted" },
     { table: "habit_ticks", rows: deletedTicks.length, action: "deleted" },
+    { table: "person_cards", rows: deletedCards.length, action: "deleted" },
+    { table: "person_connections", rows: deletedLinks.length, action: "deleted" },
     { table: "bookings", rows: own.length - legal, action: "anonymised" },
     { table: "bookings", rows: legal, action: "retained_legal" },
     { table: "bookings", rows: unlinked.filter((u) => u.personId !== personId).length, action: "unlinked" },
@@ -254,7 +283,7 @@ async function erasePerson(tx: Tx, personId: string): Promise<EraseReportRow[]> 
 }
 
 export const privacy: PrivacyRegistration<Tx> = {
-  tables: ["bookings", "waitlist_entries", "wellbeing_checkins", "habit_ticks"],
+  tables: ["bookings", "waitlist_entries", "wellbeing_checkins", "habit_ticks", "person_cards", "person_connections"],
   export: exportPerson,
   erase: erasePerson,
   sweep,

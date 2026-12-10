@@ -594,7 +594,12 @@
         "recent_empty": "Pas encore d'activité.",
         "full_timeline": "Chronologie complète",
         "visits_strip": "Visites, 12 derniers mois",
-        "visits_month": "{month} : {count, plural, =0 {aucune visite} one {# visite} other {# visites}}"
+        "visits_month": "{month} : {count, plural, =0 {aucune visite} one {# visite} other {# visites}}",
+        "events": "Événements et webinaires",
+        "watched_min": "{count} min",
+        "watched_live": "en direct",
+        "watched_replay": "replay",
+        "watched_none": "Pas regardé"
       },
       "followup": {
         "first_visit": "Première visite à venir",
@@ -788,7 +793,10 @@
       "webinar_question_asked": "A posé une question au webinaire",
       "webinar_chat_posted": "A écrit dans le chat du webinaire",
       "via_mail": "via l’e-mail « {mail} »",
-      "via_mail_button": "via l’e-mail « {mail} », bouton « {button} »"
+      "via_mail_button": "via l’e-mail « {mail} », bouton « {button} »",
+      "booking_transferred": "Billet cédé",
+      "connection_requested": "Souhaite faire connaissance à un événement",
+      "connection_accepted": "Mise en relation acceptée"
     },
     "duplicates": {
       "title": "Doublons possibles",

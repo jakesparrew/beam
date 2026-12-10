@@ -21,7 +21,8 @@ export type BookingFactKind =
   | "booking.attended"
   | "booking.check_in_undone"
   | "booking.no_show"
-  | "booking.event_ended";
+  | "booking.event_ended"
+  | "booking.transferred";
 
 /** The booking row fields a fact needs (a `bookings` select row fits). */
 export type FactBooking = {
@@ -50,6 +51,9 @@ export type FactExtra = {
   rescheduledFromBookingId?: string | null;
   newBookingId?: string;
   attended?: boolean;
+  /** `booking.transferred`: who held the seat and who holds it now, and which side this timeline is. */
+  transfer?: { from: string; to: string };
+  direction?: "in" | "out";
   /** The timeline the fact is written to; default the attendee. `booking.guest_added` uses the owner (R58). */
   subjectPersonId?: string;
   /** Overrides the version part of the dedupe key. */
@@ -150,6 +154,7 @@ export async function recordBookingFact(ctx: Ctx, kind: BookingFactKind, booking
     data.new_booking_id = extra.newBookingId;
   }
   if (kind === "booking.event_ended") data.attended = extra.attended ?? false;
+  if (kind === "booking.transferred" && extra.transfer) Object.assign(data, { from_person_id: extra.transfer.from, to_person_id: extra.transfer.to, direction: extra.direction ?? "in" });
   return ctx.recordEvent({
     kind,
     personId: extra.subjectPersonId ?? booking.personId,

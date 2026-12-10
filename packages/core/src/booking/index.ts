@@ -17,3 +17,4 @@ export * from "./checkin-code";
 export * from "./describe";
 export * from "./children";
 export * from "./habits";
+export * from "./event-registration";

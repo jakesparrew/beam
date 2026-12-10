@@ -4,7 +4,8 @@ import { notFound, redirect } from "next/navigation";
 import { childrenAllowed } from "@beam/core/booking";
 import { formatMoney, localeFromSegment, pick, URL_SEGMENT, type Locale } from "@beam/core/i18n";
 import { actorFromSession, getSession } from "@/lib/auth";
-import { getAppDb } from "@/lib/ctx";
+import { eq, getAppDb } from "@/lib/ctx";
+import { sessions } from "@beam/db/schema";
 import { softTranslator, translator } from "@/lib/i18n";
 import { getSetting } from "@/lib/settings";
 import { knownVisitorDetails } from "@/lib/visitor-details";
@@ -97,6 +98,8 @@ function readForm(fd: FormData) {
   }
   const code = v("code");
   const utm = readUtm(v("utm"));
+  const answers: Record<string, string> = {};
+  for (const [k, x] of fd.entries()) if (k.startsWith("answers.") && typeof x === "string" && x.trim()) answers[k.slice(8, 48)] = x.trim().slice(0, 500);
   const name = v("emergency.name");
   const phone = v("emergency.phone");
   const values: Record<string, string> = {};
@@ -116,6 +119,7 @@ function readForm(fd: FormData) {
       clientKey: UUID.test(v("clientKey")) ? v("clientKey") : randomUUID(),
       ...(fd.get("acceptTerms") === "on" ? { acceptTerms: true } : {}),
       ...(name && phone ? { emergencyContact: { name, phone } } : {}),
+      ...(Object.keys(answers).length ? { answers } : {}),
     },
   };
 }
@@ -235,6 +239,11 @@ export default async function PublicBookSessionPage({ params, searchParams }: { 
       }
     : null;
 
+  // An event's registration questions, in the visitor's language.
+  const [own] = card.kind === "event" ? await db.select({ questions: sessions.registrationQuestions }).from(sessions).where(eq(sessions.id, sessionId)) : [];
+  const questions = own?.questions.length
+    ? { title: tr("booking.questions.title"), choose: tr("booking.questions.choose"), items: own.questions.map((q) => ({ key: q.key, label: q.label[locale] || q.label["nl-BE"], options: q.kind === "choice" ? q.options : [], required: q.required })) }
+    : null;
   const signedIn = !!customer;
   const user = session?.user;
   async function submit(prev: GuestBookState, fd: FormData): Promise<GuestBookState> {
@@ -382,6 +391,7 @@ export default async function PublicBookSessionPage({ params, searchParams }: { 
           signedIn={signedIn}
           loginHref={`${prefix}/account/login?returnTo=${encodeURIComponent(choices ? `${here}?${choices}` : here)}`}
           payOptions={payOptions}
+          questions={questions}
           packages={packages}
           kids={kidsAllowed ? { max: Math.min(MAX_KIDS, rules.max_guests_per_booking) } : null}
           companions={card.kind !== "event" && rules.max_guests_per_booking > 0 ? { max: Math.min(MAX_COMPANIONS, rules.max_guests_per_booking), sharedBeds: rules.max_shared_bed_guests_per_booking } : null}

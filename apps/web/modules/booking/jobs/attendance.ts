@@ -83,6 +83,9 @@ export async function markNoShowRow(
   return { booking: updated, creditReleased };
 }
 
+/** Nobody checks in at a webinar: who was there comes from WebinarGeek (`setWebinarSeatAttendance`), and its follow-up runs on the webinar facts. */
+const notAWebinar = sql`${sessions.eventCategory} is distinct from 'webinar'`;
+
 /** The `confirmed` rows of sessions with `ends_at + after_end_minutes <= now`, locked, oldest session first. */
 async function dueNoShows(tx: Tx, now: Date, afterEndMinutes: number, limit: number) {
   return tx
@@ -93,6 +96,7 @@ async function dueNoShows(tx: Tx, now: Date, afterEndMinutes: number, limit: num
       and(
         eq(bookings.status, "confirmed"),
         inArray(sessions.status, ["open", "closed"]),
+        notAWebinar,
         sql`${sessions.endsAt} + make_interval(mins => ${afterEndMinutes}) <= ${now.toISOString()}::timestamptz`,
       ),
     )
@@ -126,6 +130,7 @@ async function dueEventEnded(tx: Tx, now: Date, afterEndMinutes: number, limit: 
     .where(
       and(
         eq(sessions.kind, "event"),
+        notAWebinar,
         inArray(sessions.status, ["open", "closed"]),
         inArray(bookings.status, ["attended", "no_show", "confirmed"]),
         sql`${followUp} <= ${now.toISOString()}::timestamptz`,

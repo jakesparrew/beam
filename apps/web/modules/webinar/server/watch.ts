@@ -73,7 +73,7 @@ const systemRecorder = (tx: Tx): Record_ => (input) => recordEvent(tx, { kind: "
 export const factKey = (registrationId: string, mode: WatchMode, fact: WatchFact | "started" | "no_show") => `webinar_reg:${registrationId}:${mode}:${fact}`;
 
 /** The registration row under `select ... for no key update` (rule 25). */
-async function lockRegistration(tx: Tx, registrationId: string): Promise<RegistrationRow> {
+export async function lockRegistration(tx: Tx, registrationId: string): Promise<RegistrationRow> {
   const [r] = await tx.select().from(webinarRegistrations).where(eq(webinarRegistrations.id, registrationId)).for("no key update");
   if (!r) throw new NotFoundError("registration_not_found");
   return r;
@@ -108,7 +108,7 @@ async function existingKeys(tx: Tx, keys: string[]): Promise<Set<string>> {
 }
 
 /** Merged watch of a registration in a mode (rule 26). */
-async function watchOf(tx: Tx, registrationId: string, mode: WatchMode): Promise<{ watchedSec: number; maxPositionSec: number }> {
+export async function watchOf(tx: Tx, registrationId: string, mode: WatchMode): Promise<{ watchedSec: number; maxPositionSec: number }> {
   const segs = await tx
     .select({ fromSec: watchSegments.fromSec, toSec: watchSegments.toSec })
     .from(watchSegments)
@@ -120,7 +120,7 @@ async function watchOf(tx: Tx, registrationId: string, mode: WatchMode): Promise
  * Writes the facts of rule 27 the registration reached in `mode` and has not written yet (one
  * `activity_events` row each, deduped by `factKey`). Returns the facts newly written.
  */
-async function writeFacts(
+export async function writeFacts(
   tx: Tx,
   record: Record_,
   w: WebinarRow,

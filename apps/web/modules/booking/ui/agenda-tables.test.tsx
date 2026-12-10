@@ -89,7 +89,7 @@ describe("waitlist table", () => {
 
 describe("attendee list", () => {
   it("shows each booking with its id, status and check-in", () => {
-    const row = { bookingId: "b1", version: 1, personId: "p1", name: "Anna Peeters", guestOf: "Bart", paidWith: "Paid", status: "confirmed", statusLabel: "Confirmed", toPay: null, notes: null, hasGuests: false, canCheckIn: true, canUndo: false, canMarkNoShow: false, canRevertNoShow: false, canCancel: false, policy: "" };
+    const row = { bookingId: "b1", version: 1, personId: "p1", name: "Anna Peeters", guestOf: "Bart", paidWith: "Paid", status: "confirmed", statusLabel: "Confirmed", toPay: null, notes: null, answers: null, hasGuests: false, canCheckIn: true, canUndo: false, canMarkNoShow: false, canRevertNoShow: false, canCancel: false, policy: "" };
     const labels = labelsOf({ columns: text, cancelDialog: text, errors: {} });
     const { container } = render(<AttendeeList rows={[row]} labels={labels} canWrite canOverride={false} />);
     const tr = container.querySelector('tr[data-booking-id="b1"]');

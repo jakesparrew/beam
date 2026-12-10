@@ -7,6 +7,7 @@
  * works without client JavaScript. Every text arrives from the page.
  */
 import type { ReactNode } from "react";
+import type { RegistrationSource } from "@beam/core/webinar";
 import { Badge, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@beam/ui";
 
 type WatchMode = "live" | "replay" | "on_demand";
@@ -22,7 +23,7 @@ export type RegistrationsTableRow = {
   status: "registered" | "cancelled" | "blocked";
   personStatus: "lead" | "customer" | "member";
   registeredMode: WatchMode;
-  source: "site" | "portal" | "admin" | "automation";
+  source: RegistrationSource;
   muted: boolean;
   watchedMinutes: Record<WatchMode, number>;
   lastActivity: string;

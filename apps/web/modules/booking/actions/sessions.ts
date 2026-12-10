@@ -10,7 +10,7 @@
  */
 import { z } from "zod";
 import { bookings, capacityHolds, sessions } from "@beam/db/schema";
-import { BookingConflictError, InvalidTransitionError, SessionFullError, localDateTimeToUtc, sessionTransition } from "@beam/core/booking";
+import { BookingConflictError, InvalidTransitionError, RegistrationQuestionsSchema, SessionFullError, localDateTimeToUtc, sessionTransition } from "@beam/core/booking";
 import { LocalizedTextSchema, missingLocales, type LocalizedText } from "@beam/core/i18n";
 import { action } from "@/lib/action";
 import { NotFoundError, ValidationError, actorHasPermission, and, eq, gt, inArray, or, sql, type Ctx } from "@/lib/ctx";
@@ -73,6 +73,9 @@ const UpdateSessionInput = z.object({
   priceCents: PriceCents.optional(),
   webinarGeekUrl: WebinarGeekUrl.nullish(),
   webinarGeekBroadcastId: WebinarGeekBroadcastId.nullish(),
+  registrationQuestions: RegistrationQuestionsSchema.optional(),
+  networkingEnabled: z.boolean().optional(),
+  networkingTopics: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
 });
 
 const IdInput = z.object({ id: z.uuid() });
@@ -200,6 +203,60 @@ export const createSession = action(
   },
 );
 
+const RepeatInput = z.object({ id: z.uuid(), startsAt: z.array(localDateTime).min(1).max(12) });
+
+/**
+ * Plan 4.2: "Repeat on other dates". Each start becomes a draft copy of the event (same length,
+ * texts, place, seats, price, artwork, questions and networking), all in one series
+ * (`series_id`, the first event's id). A webinar copy leaves its WebinarGeek broadcast empty;
+ * ticket types and materials are not copied.
+ */
+export const repeatEvent = action(
+  { name: "booking.repeat_event", audience: "staff", permission: "bookings.override", input: RepeatInput, audit: { entityType: "session", entityId: (i) => i.id } },
+  async (ctx, input): Promise<{ sessionIds: string[] }> => {
+    const [s] = await ctx.tx.select().from(sessions).where(eq(sessions.id, input.id));
+    if (!s) throw new NotFoundError("session_not_found");
+    if (s.kind !== "event") throw new ValidationError("validation", { id: "events_only" });
+    const seriesId = s.seriesId ?? s.id;
+    if (!s.seriesId) await ctx.tx.update(sessions).set({ seriesId }).where(eq(sessions.id, s.id));
+    const length = s.endsAt.getTime() - s.startsAt.getTime();
+    const sessionIds: string[] = [];
+    for (const local of input.startsAt) {
+      const startsAt = localDateTimeToUtc(local);
+      const [copy] = await ctx.tx
+        .insert(sessions)
+        .values({
+          kind: s.kind,
+          eventCategory: s.eventCategory,
+          partnerCompanyId: s.partnerCompanyId,
+          title: s.title,
+          description: s.description,
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + length),
+          capacitySeats: s.capacitySeats,
+          capacityBeds: s.capacityBeds,
+          creditKind: s.creditKind,
+          creditCost: s.creditCost,
+          productId: s.productId,
+          isMemberOnly: s.isMemberOnly,
+          location: s.location,
+          notes: s.notes,
+          claimWindowMinutes: s.claimWindowMinutes,
+          imageFileId: s.imageFileId,
+          registrationQuestions: s.registrationQuestions,
+          networkingEnabled: s.networkingEnabled,
+          networkingTopics: s.networkingTopics,
+          seriesId,
+          publishedAt: null,
+          hasManualChanges: true,
+        })
+        .returning({ id: sessions.id });
+      sessionIds.push(copy!.id);
+    }
+    return { sessionIds };
+  },
+);
+
 /**
  * R6: edits one session (marks it `has_manual_changes`). Capacity may drop only to
  * `held + booked + live offers` (`capacity_below_bookings`); raising it enqueues
@@ -238,6 +295,9 @@ export const updateSession = action(
       claimWindowMinutes: input.claimWindowMinutes ?? current.claimWindowMinutes,
       webinarGeekUrl: !isEvent || input.webinarGeekUrl === undefined ? current.webinarGeekUrl : input.webinarGeekUrl,
       webinarGeekBroadcastId: !isEvent || input.webinarGeekBroadcastId === undefined ? current.webinarGeekBroadcastId : input.webinarGeekBroadcastId,
+      registrationQuestions: isEvent && input.registrationQuestions ? input.registrationQuestions : current.registrationQuestions,
+      networkingEnabled: isEvent ? (input.networkingEnabled ?? current.networkingEnabled) : false,
+      networkingTopics: isEvent && input.networkingTopics ? input.networkingTopics : current.networkingTopics,
     };
     assertSessionShape({ kind: current.kind, ...next });
     if (current.publishedAt) assertPublishable(next.title, next.description);
@@ -256,6 +316,11 @@ export const updateSession = action(
       .where(eq(sessions.id, current.id))
       .returning();
     if (after > before) await offerNext(ctx, current.id, `capacity:${after}:${minuteOf(ctx.now)}`);
+    // A webinar's title, start or broadcast changed: the webinar module follows, and another broadcast registers every seat anew.
+    if (row!.eventCategory === "webinar" && !row!.webinarId) {
+      const broadcastChanged = current.webinarGeekBroadcastId !== null && current.webinarGeekBroadcastId !== row!.webinarGeekBroadcastId;
+      await ctx.enqueue({ kind: "webinar.pull_results", payload: { sessionId: row!.id, broadcastChanged }, key: `webinar_session:${row!.id}:changed:${row!.updatedAt.getTime()}` });
+    }
     return { id: row!.id, warnings: await overlapWarnings(ctx, row!) };
   },
 );

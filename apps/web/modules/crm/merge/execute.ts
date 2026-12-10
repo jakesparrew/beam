@@ -26,6 +26,7 @@ import { ForbiddenError } from "@beam/core/errors";
 import { AppError, actorJson, ConflictError, eq, inArray, NotFoundError, sql, type Ctx, type SQL } from "@/lib/ctx";
 import { decryptSensitive, encryptSensitive, loadCurrentKeyVersion, rowsOf, sensitiveAad } from "@/lib/sensitive";
 import { exitPersonEnrolments } from "@/modules/automation/api";
+import { mergeConnections } from "@/modules/booking/api";
 import { onPersonsMerged } from "@/modules/credits/api";
 import { requestStatsRefresh } from "@/modules/ops/api";
 import { reassignCustomerAccount } from "@/modules/platform/api";
@@ -38,6 +39,8 @@ export type MergeRepointed = Record<string, number>;
 /** The columns an owner hook or platform handles; `merge-coverage.test.ts` asserts each is `skip`. */
 export const HOOK_HANDLED_COLUMNS = [
   "webinar_registrations.person_id",
+  "person_connections.requester_person_id",
+  "person_connections.recipient_person_id",
   "credit_grants.person_id",
   "memberships.person_id",
   "package_shares.shared_with_person_id",
@@ -382,6 +385,7 @@ export async function executeMerge(
   const webinar = await webinarMergePersons(tx, winnerId, loserId);
   repointed["hook:webinar.moved"] = webinar.moved;
   repointed["hook:webinar.collapsed"] = webinar.collapsed;
+  await mergeConnections(tx, winnerId, loserId);
   await onPersonsMerged(tx, ctx, { winnerPersonId: winnerId, loserPersonId: loserId });
   repointed["hook:credits"] = 1;
 

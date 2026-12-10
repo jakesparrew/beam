@@ -11,7 +11,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { useState, type FormEvent } from "react";
-import { Button, Textarea, cn } from "@beam/ui";
+import { Button, Input, Textarea, cn } from "@beam/ui";
 import { checkIn, markNoShow, revertNoShow, undoCheckIn, updateBookingNotes } from "../actions/attendance";
 import { useBookingRefresh } from "./booking-refresh";
 import { CancelDialog, type CancelDialogLabels } from "./cancel-dialog";
@@ -29,6 +29,8 @@ export type AttendeeRowView = {
   /** "To pay: €25.00" on an unpaid pay-at-desk row. */
   toPay: string | null;
   notes: string | null;
+  /** "Company: Acme · Diet: vegan" for an event with registration questions. */
+  answers: string | null;
   hasGuests: boolean;
   canCheckIn: boolean;
   canUndo: boolean;
@@ -51,6 +53,7 @@ export type AttendeeListLabels = {
   open: string;
   noHealthNotes: string;
   empty: string;
+  search: string;
   cancelDialog: CancelDialogLabels;
   errors: Record<string, string>;
 };
@@ -116,6 +119,9 @@ export function AttendeeList({ rows, labels, canWrite, canOverride }: { rows: At
   const refresh = useBookingRefresh();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const shown = q.trim() ? rows.filter((r) => plain(`${r.name} ${r.guestOf ?? ""} ${r.answers ?? ""}`).includes(plain(q.trim()))) : rows;
 
   async function run(id: string, fn: () => Promise<{ ok: boolean; error?: { code: string; message: string } }>) {
     setBusy(id);
@@ -133,6 +139,7 @@ export function AttendeeList({ rows, labels, canWrite, canOverride }: { rows: At
 
   return (
     <div className="grid gap-3">
+      {rows.length > 8 ? <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={labels.search} aria-label={labels.search} className="max-w-xs" /> : null}
       {error ? (
         <p role="alert" className="rounded-lg bg-[var(--status-bad-soft)] px-3 py-2 text-[0.8125rem] text-[var(--status-bad)]">
           {error}
@@ -151,7 +158,7 @@ export function AttendeeList({ rows, labels, canWrite, canOverride }: { rows: At
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => {
+              {shown.map((r) => {
                 const gone = r.status === "cancelled" || r.status === "late_cancelled";
                 return (
                   <tr key={r.bookingId} data-booking-id={r.bookingId} data-status={r.status} className={cn("border-b border-border align-top last:border-b-0 hover:bg-[#faf9f6]", gone && "text-muted-foreground")}>
@@ -165,6 +172,7 @@ export function AttendeeList({ rows, labels, canWrite, canOverride }: { rows: At
                               {labels.columns.guestOf} {r.guestOf}
                             </span>
                           ) : null}
+                          {r.answers ? <span className="max-w-80 text-[0.75rem] text-muted-foreground">{r.answers}</span> : null}
                         </span>
                       </Link>
                     </td>

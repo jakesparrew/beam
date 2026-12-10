@@ -141,6 +141,7 @@ export async function runPreflightScan(ctx: JobCtx): Promise<{ enqueued: number 
     .from(webinars)
     .where(
       and(
+        eq(webinars.provider, "native"),
         or(
           eq(webinars.status, "published"),
           and(eq(webinars.status, "draft"), eq(webinars.mode, "live"), or(isNotNull(webinars.publishRequestedAt), isNotNull(webinars.broadcastError))),

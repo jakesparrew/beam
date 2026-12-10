@@ -20,6 +20,7 @@ import { attendeeListLabels, attendeeRow, changeDialogLabels, getBooking, getBoo
 import { getBookingCommunication } from "../server/mails";
 import { checkinQrSvg } from "../server/qr";
 import { AttendanceButtons, CardNotes, SendMailButton } from "./booking-card-actions";
+import { TransferDialog } from "./transfer-dialog";
 import { AddGuestDialog, CancelDialog, RescheduleDialog } from "./cancel-dialog";
 import { StatusPill, type Tone } from "./kit";
 
@@ -77,6 +78,7 @@ export async function BookingDetail({ db, actor, bookingId, now }: { db: DbOrTx;
     toPayCents: card?.toPayCents ?? null,
     notes: booking.notes,
     attendedAt: booking.attendedAt,
+    answers: booking.registrationAnswers,
     guestCount: guests.filter((g) => g.status === "reserved" || g.status === "confirmed").length,
   };
   const row = attendeeRow(attendee, session, rules, { now, locale, tr, canOverride });
@@ -175,6 +177,22 @@ export async function BookingDetail({ db, actor, bookingId, now }: { db: DbOrTx;
                 email: tr("booking.manual.email"),
                 sharesBed: tr("booking.portalSession.guest_shares_bed"),
                 payment: tr("booking.manual.payment"),
+              }}
+            />
+          ) : null}
+          {canChange && booking.status === "confirmed" && session.kind === "event" && session.eventCategory !== "webinar" && (booking.paidWith === "order" || booking.paidWith === "free") && !row.hasGuests ? (
+            <TransferDialog
+              bookingId={booking.id}
+              labels={{
+                trigger: tr("booking.transfer.trigger"),
+                title: tr("booking.transfer.trigger"),
+                description: tr("booking.transfer.intro"),
+                firstName: tr("booking.manual.first_name"),
+                lastName: tr("booking.manual.last_name"),
+                email: tr("booking.manual.email"),
+                confirm: tr("booking.transfer.confirm"),
+                close: tr("booking.common.close"),
+                errors: { ...labels.errors, generic: tr("booking.errors.generic"), transfer_not_allowed: tr("booking.errors.transfer_not_allowed"), transfer_same_person: tr("booking.errors.transfer_same_person"), already_booked: tr("booking.errors.already_booked") },
               }}
             />
           ) : null}

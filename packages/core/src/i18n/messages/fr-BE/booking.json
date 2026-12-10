@@ -203,7 +203,10 @@
       "duplicate_session": "Vous avez choisi deux fois la même séance.",
       "too_many_sessions": "Vous pouvez réserver au maximum six séances ensemble.",
       "package_too_small": "Ce forfait n'a pas assez de séances pour tous les moments choisis.",
-      "extra_not_available": "Un extra choisi n'est plus disponible."
+      "extra_not_available": "Un extra choisi n'est plus disponible.",
+      "answers_required": "Répondez aux questions obligatoires.",
+      "transfer_not_allowed": "Ce billet ne peut pas être cédé (déjà commencé, payé avec des séances, avec invités ou un webinaire).",
+      "transfer_same_person": "C'est la même personne."
     },
     "calendar": {
       "title": "Séances",
@@ -295,7 +298,8 @@
       "step_kind": "Type de séance",
       "step_content": "Titre et description",
       "step_planning": "Date et places",
-      "step_access": "Prix et accès"
+      "step_access": "Prix et accès",
+      "search_guests": "Chercher un participant"
     },
     "templates": {
       "title": "Planning",
@@ -873,7 +877,7 @@
       "webinargeek_id": "ID de diffusion WebinarGeek (facultatif)",
       "webinargeek_id_hint": "À remplir uniquement si votre abonnement WebinarGeek inclut l'API : les participants sont alors inscrits automatiquement dans WebinarGeek.",
       "webinargeek_link": "Lien vers WebinarGeek",
-      "webinargeek_intro": "La diffusion a lieu sur WebinarGeek. Ici, vous gérez les détails, le prix, l'image et les supports ; exportez les inscriptions en CSV pour les importer dans WebinarGeek.",
+      "webinargeek_intro": "La diffusion se fait sur WebinarGeek. Ici, vous gérez les détails, le prix, le visuel et les supports. Les inscriptions partent d'elles-mêmes vers WebinarGeek et les résultats reviennent ici.",
       "export_csv": "Exporter les inscriptions (CSV)",
       "artwork": "Image",
       "artwork_hint": "PNG, JPG, WebP ou GIF, 10 Mo maximum. De préférence au format paysage (16:9).",
@@ -889,7 +893,18 @@
       "hide_materials": "Masquer à nouveau",
       "file_too_large": "Le fichier dépasse 10 Mo.",
       "image_type": "Choisissez une image PNG, JPG, WebP ou GIF.",
-      "search_placeholder": "Rechercher par titre ou lieu…"
+      "search_placeholder": "Rechercher par titre ou lieu…",
+      "webinargeek_pick": "Diffusion dans WebinarGeek",
+      "webinargeek_pick_hint": "Choisissez la diffusion : le lien, le début et la fin sont remplis et chaque inscrit se trouve aussitôt dans WebinarGeek.",
+      "webinargeek_fields": "WebinarGeek exige des champs que BEAM n'envoie pas : {fields}. Rendez-les facultatifs, sinon l'inscription échoue.",
+      "webinargeek_mails": "WebinarGeek envoie encore ses propres e-mails : {mails}. Désactivez-les, sinon les participants reçoivent tout en double.",
+      "door": "Accueil à l'entrée",
+      "message": "Message aux participants",
+      "message_intro": "Chaque personne inscrite reçoit ce message par e-mail ({count} personnes), même sans newsletter : il concerne l'événement réservé.",
+      "message_subject": "Objet",
+      "message_body": "Message",
+      "message_send": "Envoyer",
+      "message_sent": "Envoyé à {count} participants."
     },
     "list": {
       "subtitle": "Toutes les séances par jour. Ouvrez une séance pour les participants, l'enregistrement et la liste d'attente.",
@@ -1007,6 +1022,73 @@
       "site_open": "Le site dit ouvert",
       "site_closed": "Le site dit fermé",
       "times": "{count, plural, one {# séance} other {# séances}}"
+    },
+    "join": {
+      "soon": "Vous êtes inscrit·e. Le lien pour regarder apparaîtra ici dès que la diffusion sera prête.",
+      "cancelled": "Cette inscription a été annulée.",
+      "all_events": "Voir tous les événements"
+    },
+    "questions": {
+      "title": "Encore quelques questions",
+      "choose": "Choisissez…",
+      "edit_title": "Questions à l'inscription",
+      "edit_hint": "Six questions pratiques au plus, une fois par réservation (p. ex. entreprise, ce que vous voulez apprendre). Pas de questions de santé : la déclaration de santé est là pour cela.",
+      "label": "Question",
+      "options": "Choix",
+      "options_hint": "P. ex. oui, non · vide = réponse libre",
+      "required": "Obligatoire",
+      "add": "Ajouter une question",
+      "remove": "Supprimer",
+      "answers": "Réponses"
+    },
+    "networking": {
+      "title": "Mettre les participants en relation",
+      "enabled": "Les participants peuvent se voir et prendre contact (s'ils le souhaitent)",
+      "topics": "Sujets",
+      "topics_hint": "Séparés par des virgules, p. ex. entreprendre, sport, alimentation",
+      "portal_title": "Rencontrez les autres participants",
+      "portal_intro": "Envie de rencontrer d'autres participants ? Cochez la case et décrivez-vous en bref. Seuls les participants qui cochent aussi voient votre prénom, l'initiale de votre nom et votre carte. Votre e-mail ou téléphone n'apparaît qu'après un oui des deux côtés.",
+      "opt_in": "Me montrer aux autres participants de cet événement",
+      "headline": "Qui êtes-vous, en une phrase",
+      "headline_hint": "p. ex. Coach, maman de deux enfants, aime courir",
+      "looking_for": "De quoi aimeriez-vous parler ?",
+      "shares_email": "Partager mon e-mail après un oui",
+      "shares_phone": "Partager mon téléphone après un oui",
+      "save": "Enregistrer",
+      "saved": "Enregistré.",
+      "others": "Qui vient aussi",
+      "nobody": "Personne d'autre n'a encore coché la case.",
+      "connect": "Faire connaissance",
+      "asked": "Demandé",
+      "accept": "Oui, volontiers",
+      "decline": "Non merci",
+      "connected": "Vous êtes en contact :",
+      "mail_requested_subject": "{from} aimerait faire connaissance à {title}",
+      "mail_requested_body": "Bonjour {name},\n\n{from} vient aussi à {title} et aimerait faire connaissance. Répondez sur votre réservation :\n{url}\n\nBEAM",
+      "mail_accepted_subject": "{from} aimerait aussi faire connaissance",
+      "mail_accepted_body": "Bonjour {name},\n\n{from} a dit oui. Votre réservation pour {title} montre maintenant comment vous joindre :\n{url}\n\nBEAM",
+      "staff_title": "Qui veut faire connaissance",
+      "staff_none": "Personne n'a encore coché la case.",
+      "hide": "Masquer",
+      "show": "Afficher à nouveau",
+      "hidden": "masqué"
+    },
+    "transfer": {
+      "trigger": "Céder le billet",
+      "intro": "Vous ne pouvez pas venir ? Cédez votre billet. La nouvelle personne reçoit son propre billet avec code QR ; le vôtre ne fonctionne plus.",
+      "confirm": "Céder",
+      "mail_subject": "Votre billet pour {title} a été cédé",
+      "mail_body": "Bonjour {name},\n\nVotre billet pour {title} a été cédé à {to}. Votre ancien billet et son code QR ne fonctionnent plus.\n\nÀ bientôt,\nBEAM"
+    },
+    "series": {
+      "title": "Autres dates",
+      "repeat": "Répéter à d'autres dates",
+      "intro": "Chaque date devient une copie en brouillon : mêmes textes, lieu, places, prix, visuel et questions. Les types de billets et le matériel se reprennent à part. Publiez chaque date une fois vérifiée.",
+      "add": "Une autre date",
+      "save": "Créer les copies",
+      "done": "{count} brouillon(s) créé(s).",
+      "draft": "brouillon",
+      "none": "Pas encore d'autres dates."
     }
   }
 }

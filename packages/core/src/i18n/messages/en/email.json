@@ -665,6 +665,12 @@
           "yes": "Has been to an event",
           "no": "No event yet"
         },
+        "webinars": {
+          "label": "Webinars",
+          "watched": "Watched a webinar live (last year)",
+          "missed": "Registered, did not watch (90 days)",
+          "registered": "Registered for a webinar (last year)"
+        },
         "engaged": {
           "label": "Emails, last 90 days",
           "clicked": "Clicked a link",

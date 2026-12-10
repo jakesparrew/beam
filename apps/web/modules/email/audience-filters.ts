@@ -10,6 +10,7 @@ import { LOCALES } from "@beam/core/i18n";
 type FieldRule = Extract<SegmentRule, { type: "field" }>;
 const field = (name: string, cmp: FieldRule["cmp"], value?: unknown): SegmentRule => ({ type: "field", field: name, cmp, ...(value === undefined ? {} : { value }) });
 const mail = (kind: "email.opened" | "email.clicked", negate = false): SegmentRule => ({ type: "event", kind, withinDays: 90, ...(negate ? { negate } : {}) });
+const seen = (kind: Extract<SegmentRule, { type: "event" }>["kind"], withinDays: number): SegmentRule => ({ type: "event", kind, withinDays });
 
 export const AUDIENCE_FILTERS = {
   language: Object.fromEntries(LOCALES.map((l) => [l, [field("locale", "eq", l)]])),
@@ -31,6 +32,7 @@ export const AUDIENCE_FILTERS = {
   },
   spent: { some: [field("revenue_cents", "gte", 10_000)], more: [field("revenue_cents", "gte", 50_000)], most: [field("revenue_cents", "gte", 100_000)] },
   events: { yes: [field("events_attended", "gt", 0)], no: [field("events_attended", "eq", 0)] },
+  webinars: { watched: [seen("webinar.attended", 365)], missed: [seen("webinar.no_show", 90)], registered: [seen("webinar.registered", 365)] },
   engaged: { clicked: [mail("email.clicked")], opened: [mail("email.opened")], quiet: [mail("email.opened", true)] },
 } satisfies Record<string, Record<string, SegmentRule[]>>;
 

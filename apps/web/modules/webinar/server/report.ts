@@ -737,7 +737,7 @@ export async function upcomingWebinarHealth(db: DbOrTx, within: { hours: number 
         w.youtube_lifecycle, w.broadcast_error,
         (select count(*)::int from webinar_registrations r where r.webinar_id = w.id and r.status = 'registered') as registrations
       from webinars w
-      where w.mode in ('live', 'simulive') and w.starts_at is not null
+      where w.provider = 'native' and w.mode in ('live', 'simulive') and w.starts_at is not null
         and (w.status = 'live'
              or ((w.status = 'published' or (w.status = 'draft' and w.mode = 'live' and (w.publish_requested_at is not null or w.broadcast_error is not null)))
                  and w.starts_at > now() and w.starts_at <= now() + make_interval(hours => ${Math.trunc(within.hours)}::int)))

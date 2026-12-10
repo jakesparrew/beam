@@ -5,13 +5,16 @@
  *
  * webinar-P2: `webinar.scan_live` (every minute) and `webinar.scan_recordings` (every 10
  * minutes). webinar-P4 adds `webinar.scan_finalise` (every 5 minutes), webinar-P6 `webinar.preflight`
- * (every 5 minutes; its handler `runPreflightScan` is in `server/preflight.ts`).
+ * (every 5 minutes; its handler `runPreflightScan` is in `server/preflight.ts`). WebinarGeek
+ * webinars have one scan of their own, `webinar.scan_results` (every 15 minutes); the others read only
+ * webinars of BEAM's own player.
  */
 import { z } from "zod";
-import { webinars } from "@beam/db/schema";
+import { sessions, webinars } from "@beam/db/schema";
 import { and, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from "@/lib/ctx";
 import { defineSchedule, type JobCtx } from "@/lib/job-runner";
 import { jobKeys } from "./server/lifecycle";
+import { PULL_DAYS } from "./server/webinargeek";
 
 export const ScanLiveInput = z.object({}).passthrough();
 export const ScanRecordingsInput = z.object({}).passthrough();
@@ -35,6 +38,7 @@ export async function runScanLive(ctx: JobCtx): Promise<{ enqueued: number }> {
     .from(webinars)
     .where(
       and(
+        eq(webinars.provider, "native"),
         inArray(webinars.mode, ["live", "simulive"]),
         or(
           eq(webinars.status, "live"),
@@ -63,6 +67,7 @@ export async function runScanRecordings(ctx: JobCtx): Promise<{ enqueued: number
     .from(webinars)
     .where(
       and(
+        eq(webinars.provider, "native"),
         isNull(webinars.durationSec),
         sql`${webinars.status} not in ('cancelled', 'archived')`,
         or(
@@ -91,6 +96,7 @@ export async function runScanFinalise(ctx: JobCtx): Promise<{ enqueued: number }
     .from(webinars)
     .where(
       and(
+        eq(webinars.provider, "native"),
         isNull(webinars.finalisedAt),
         or(
           and(
@@ -111,9 +117,54 @@ export async function runScanFinalise(ctx: JobCtx): Promise<{ enqueued: number }
   return { enqueued: rows.length };
 }
 
+const HOUR_MS = 3600_000;
+
+/**
+ * Whether a WebinarGeek webinar is read again now. After the end: every hour for four hours (the
+ * numbers are complete after about two), every six hours that day, then once a day for two weeks
+ * (replay viewers). In the three days before the start every six hours, so a seat WebinarGeek missed
+ * is registered in time and a start that differs is noticed.
+ */
+export function isPullDue(s: { startsAt: Date; endsAt: Date; syncedAt: Date | null }, now: Date): boolean {
+  const sinceEnd = now.getTime() - s.endsAt.getTime();
+  const untilStart = s.startsAt.getTime() - now.getTime();
+  let every: number;
+  if (untilStart > 0) {
+    if (untilStart > 72 * HOUR_MS) return false;
+    every = 6 * HOUR_MS;
+  } else if (sinceEnd < HOUR_MS / 4 || sinceEnd > PULL_DAYS * 24 * HOUR_MS) return false;
+  else every = sinceEnd < 4 * HOUR_MS ? HOUR_MS : sinceEnd < 24 * HOUR_MS ? 6 * HOUR_MS : 24 * HOUR_MS;
+  // Five minutes of slack: the scan runs every quarter and the previous run ended a little later.
+  return !s.syncedAt || now.getTime() - s.syncedAt.getTime() >= every - 5 * 60_000;
+}
+
+/** `webinar.pull_results` for the WebinarGeek webinars that are due; at most one an hour each, also when it keeps failing. */
+export async function runScanResults(ctx: JobCtx): Promise<{ enqueued: number }> {
+  const now = ctx.now;
+  const rows = await ctx.tx
+    .select({ sessionId: sessions.id, startsAt: sessions.startsAt, endsAt: sessions.endsAt, syncedAt: webinars.providerSyncedAt })
+    .from(sessions)
+    .leftJoin(webinars, eq(webinars.sessionId, sessions.id))
+    .where(
+      and(
+        eq(sessions.kind, "event"),
+        eq(sessions.eventCategory, "webinar"),
+        isNull(sessions.webinarId),
+        isNotNull(sessions.webinarGeekBroadcastId),
+        inArray(sessions.status, ["open", "closed"]),
+        gt(sessions.endsAt, new Date(now.getTime() - PULL_DAYS * 24 * HOUR_MS)),
+        lte(sessions.startsAt, new Date(now.getTime() + 72 * HOUR_MS)),
+      ),
+    );
+  const due = rows.filter((r) => isPullDue(r, now));
+  for (const r of due) await ctx.enqueue({ kind: "webinar.pull_results", payload: { sessionId: r.sessionId }, key: `webinar_session:${r.sessionId}:pull:${now.toISOString().slice(0, 13)}` });
+  return { enqueued: due.length };
+}
+
 export const schedules = [
   defineSchedule({ kind: "webinar.scan_live", cron: "* * * * *", catchUp: false }),
   defineSchedule({ kind: "webinar.scan_recordings", cron: "*/10 * * * *", catchUp: false }),
   defineSchedule({ kind: "webinar.scan_finalise", cron: "*/5 * * * *", catchUp: false }),
   defineSchedule({ kind: "webinar.preflight", cron: "*/5 * * * *", catchUp: false }),
+  defineSchedule({ kind: "webinar.scan_results", cron: "*/15 * * * *", catchUp: false }),
 ];

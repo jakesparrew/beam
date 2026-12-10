@@ -29,6 +29,10 @@ export const MERGE_STRATEGIES: Record<string, MergeStrategy> = {
   "wellbeing_checkins.person_id": "keep_winner",
   // one tick per person, day and habit
   "habit_ticks.person_id": "keep_winner",
+  // the networking card: the winner's own card stays; booking's mergeConnections settles the pairs
+  "person_cards.person_id": "keep_winner",
+  "person_connections.requester_person_id": "skip",
+  "person_connections.recipient_person_id": "skip",
   // moved unless the winner holds a row with the same key
   "privacy_requests.person_id": "repoint",
   "provider_customers.person_id": "repoint",

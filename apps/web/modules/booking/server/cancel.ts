@@ -27,7 +27,7 @@ import { getSetting } from "@/lib/settings";
 import { cancelOrder, refundOrderLine } from "@/modules/commerce/api";
 import { grantCredits, releaseCredits } from "@/modules/credits/api";
 import { sendTransactional } from "@/modules/email/api";
-import { LIVE_STATUSES, lockSession, readAvailabilityRow, type BookingRow, type SessionRow } from "./book";
+import { LIVE_STATUSES, lockSession, readAvailabilityRow, syncWebinarSeat, type BookingRow, type SessionRow } from "./book";
 import { recordBookingFact } from "./facts";
 import { expireClaimedOffers } from "./order-hooks";
 
@@ -202,6 +202,7 @@ async function applyPlan(ctx: Ctx, booking: BookingRow, session: SessionRow, pla
     by: opts.by,
     cancelReasonCode: plan.code,
   });
+  await syncWebinarSeat(ctx, updated, session);
   await sendCancellationEmail(ctx, updated, session, { notify: opts.notify, refunded: refundRequested, creditReleased });
   return { booking: updated, plan, creditReleased, refundRequested, unpaidOrderId };
 }

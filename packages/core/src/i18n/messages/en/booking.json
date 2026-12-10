@@ -203,7 +203,10 @@
       "duplicate_session": "You chose the same session twice.",
       "too_many_sessions": "You can book at most six sessions together.",
       "package_too_small": "This package does not have enough sessions for every time you chose.",
-      "extra_not_available": "An extra you chose is no longer available."
+      "extra_not_available": "An extra you chose is no longer available.",
+      "answers_required": "Please answer the required questions.",
+      "transfer_not_allowed": "This ticket can't be passed on (already started, paid with credits, has guests, or a webinar).",
+      "transfer_same_person": "That is the same person."
     },
     "calendar": {
       "title": "Sessions",
@@ -295,7 +298,8 @@
       "step_kind": "Kind of session",
       "step_content": "Title and description",
       "step_planning": "Date and places",
-      "step_access": "Price and access"
+      "step_access": "Price and access",
+      "search_guests": "Find a guest"
     },
     "templates": {
       "title": "Planning",
@@ -873,7 +877,7 @@
       "webinargeek_id": "WebinarGeek broadcast ID (optional)",
       "webinargeek_id_hint": "Only fill this in when your WebinarGeek plan includes the API: participants are then registered in WebinarGeek automatically.",
       "webinargeek_link": "Link to WebinarGeek",
-      "webinargeek_intro": "The broadcast runs on WebinarGeek. Here you manage the details, price, artwork and materials; export the registrations as CSV to import them into WebinarGeek.",
+      "webinargeek_intro": "The broadcast runs on WebinarGeek. Here you manage the details, price, artwork and materials. Registrations go to WebinarGeek by themselves and the results come back.",
       "export_csv": "Export registrations (CSV)",
       "artwork": "Artwork",
       "artwork_hint": "PNG, JPG, WebP or GIF, at most 10 MB. Landscape (16:9) works best.",
@@ -889,7 +893,18 @@
       "hide_materials": "Hide again",
       "file_too_large": "The file is larger than 10 MB.",
       "image_type": "Choose a PNG, JPG, WebP or GIF image.",
-      "search_placeholder": "Search by title or location…"
+      "search_placeholder": "Search by title or location…",
+      "webinargeek_pick": "Broadcast in WebinarGeek",
+      "webinargeek_pick_hint": "Choose the broadcast: the link, the start and the end are filled in, and everyone who registers is in WebinarGeek at once.",
+      "webinargeek_fields": "WebinarGeek requires fields BEAM does not send: {fields}. Make them optional there, or registering fails.",
+      "webinargeek_mails": "WebinarGeek still sends its own emails: {mails}. Switch them off there, or participants get everything twice.",
+      "door": "Door check-in",
+      "message": "Message guests",
+      "message_intro": "Everyone with a seat gets this message by email ({count} people), also those without the newsletter: it is about the event they booked.",
+      "message_subject": "Subject",
+      "message_body": "Message",
+      "message_send": "Send",
+      "message_sent": "Sent to {count} guests."
     },
     "list": {
       "subtitle": "All sessions per day. Open a session for its participants, check-in and waiting list.",
@@ -1007,6 +1022,73 @@
       "site_open": "Website says open",
       "site_closed": "Website says closed",
       "times": "{count, plural, one {# session} other {# sessions}}"
+    },
+    "join": {
+      "soon": "You are registered. The link to watch appears here as soon as the broadcast is ready.",
+      "cancelled": "This registration was cancelled.",
+      "all_events": "See all events"
+    },
+    "questions": {
+      "title": "A few questions",
+      "choose": "Choose…",
+      "edit_title": "Registration questions",
+      "edit_hint": "At most six practical questions, once per booking (e.g. company, what you want to learn). No health questions: the health declaration is for that.",
+      "label": "Question",
+      "options": "Choices",
+      "options_hint": "E.g. yes, no · empty = open answer",
+      "required": "Required",
+      "add": "Add a question",
+      "remove": "Remove",
+      "answers": "Answers"
+    },
+    "networking": {
+      "title": "Connect guests",
+      "enabled": "Guests can see each other and get in touch (if they choose to)",
+      "topics": "Topics",
+      "topics_hint": "Separated by commas, e.g. business, sport, food",
+      "portal_title": "Meet the other guests",
+      "portal_intro": "Want to meet other guests? Tick the box and say briefly who you are. Only guests who tick it too see your first name, the initial of your last name and your card. Your email or phone shows only after you both say yes.",
+      "opt_in": "Show me to the other guests of this event",
+      "headline": "Who you are, in one line",
+      "headline_hint": "e.g. Coach, mum of two, loves running",
+      "looking_for": "What would you like to talk about?",
+      "shares_email": "Share my email after a yes",
+      "shares_phone": "Share my phone after a yes",
+      "save": "Save",
+      "saved": "Saved.",
+      "others": "Who else is coming",
+      "nobody": "Nobody else has ticked it yet.",
+      "connect": "Say hello",
+      "asked": "Asked",
+      "accept": "Yes, gladly",
+      "decline": "No, thanks",
+      "connected": "You are connected:",
+      "mail_requested_subject": "{from} would like to meet you at {title}",
+      "mail_requested_body": "Hi {name},\n\n{from} is also coming to {title} and would like to meet you. Answer on your booking:\n{url}\n\nBEAM",
+      "mail_accepted_subject": "{from} would like to meet you too",
+      "mail_accepted_body": "Hi {name},\n\n{from} said yes. Your booking for {title} now shows how to reach each other:\n{url}\n\nBEAM",
+      "staff_title": "Who wants to meet others",
+      "staff_none": "Nobody has ticked it yet.",
+      "hide": "Hide",
+      "show": "Show again",
+      "hidden": "hidden"
+    },
+    "transfer": {
+      "trigger": "Pass the ticket on",
+      "intro": "Can't come? Pass your ticket on. The new person gets their own ticket with a QR code; yours stops working.",
+      "confirm": "Pass it on",
+      "mail_subject": "Your ticket for {title} was passed on",
+      "mail_body": "Hi {name},\n\nYour ticket for {title} was passed on to {to}. Your old ticket and QR code no longer work.\n\nSee you another time,\nBEAM"
+    },
+    "series": {
+      "title": "Other dates",
+      "repeat": "Repeat on other dates",
+      "intro": "Each date becomes a draft copy: same texts, place, seats, price, artwork and questions. Ticket types and materials are not copied. Publish each date once it is right.",
+      "add": "Another date",
+      "save": "Make the copies",
+      "done": "{count} draft(s) made.",
+      "draft": "draft",
+      "none": "No other dates yet."
     }
   }
 }

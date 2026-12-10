@@ -138,7 +138,7 @@ export function consentWordingVersion(purpose: "events" | "newsletter", wordingV
 }
 
 /** Only the five UTM keys, trimmed, 1-200 characters each. */
-function cleanUtm(utm: Utm | undefined): Utm {
+export function cleanUtm(utm: Utm | undefined): Utm {
   const out: Record<string, string> = {};
   for (const k of ["source", "medium", "campaign", "content", "term"] as const) {
     const v = utm?.[k]?.trim();
@@ -148,7 +148,7 @@ function cleanUtm(utm: Utm | undefined): Utm {
 }
 
 /** The `webinar.registered` data of section 4.1. */
-function registeredData(w: WebinarRow, r: RegistrationRow) {
+export function registeredData(w: WebinarRow, r: RegistrationRow) {
   return {
     webinar_id: w.id,
     slug: w.slug,
@@ -161,6 +161,7 @@ function registeredData(w: WebinarRow, r: RegistrationRow) {
     person_status: r.personStatus,
     source: r.source,
     utm: (r.utm ?? {}) as Record<string, string>,
+    ...(r.bookingId ? { booking_id: r.bookingId } : {}),
   };
 }
 
@@ -319,7 +320,7 @@ export type PublicRegistrationInput = {
 /** The public webinar of a slug (published, live or ended), or null. */
 export async function findPublicWebinarBySlug(tx: DbOrTx, slug: string): Promise<WebinarRow | null> {
   const [w] = await tx.select().from(webinars).where(eq(webinars.slug, slug));
-  return w && isWebinarStatusPublic(w.status) ? w : null;
+  return w && w.provider === "native" && isWebinarStatusPublic(w.status) ? w : null;
 }
 
 /**
@@ -384,7 +385,7 @@ async function existingRegistrationByEmail(tx: DbOrTx, webinarId: string, email:
  */
 export async function requestAccessLink(tx: Tx, ctx: Ctx, input: { slug: string; email: string }): Promise<{ sent: boolean }> {
   const [w] = await tx.select().from(webinars).where(eq(webinars.slug, input.slug));
-  if (!w || !isWebinarStatusPublic(w.status)) return { sent: false };
+  if (!w || w.provider !== "native" || !isWebinarStatusPublic(w.status)) return { sent: false };
   const found = await existingRegistrationByEmail(tx, w.id, input.email);
   if (!found || found.status !== "registered") return { sent: false };
   const r = await lockRegistration(tx, found.id);
@@ -402,7 +403,7 @@ export async function limitPublicRegistration(db: DbOrTx, ip: string | null, now
 // ---------------------------------------------------------------------------------------------
 
 /** `registered` -> `cancelled` and `webinar.registration_cancelled`; a cancelled one is left as is. */
-export async function cancelRegistration(tx: Tx, ctx: Ctx, registrationId: string, by: "customer" | "staff"): Promise<{ cancelled: boolean }> {
+export async function cancelRegistration(tx: Tx, ctx: Ctx, registrationId: string, by: "customer" | "staff" | "system"): Promise<{ cancelled: boolean }> {
   const r = await lockRegistration(tx, registrationId);
   if (r.status === "cancelled") return { cancelled: false };
   if (r.status === "blocked") throw new ConflictError("registration_blocked");

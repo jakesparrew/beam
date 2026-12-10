@@ -203,7 +203,10 @@
       "duplicate_session": "Je koos dezelfde sessie twee keer.",
       "too_many_sessions": "Je kunt maximaal zes sessies samen boeken.",
       "package_too_small": "Dit pakket heeft niet genoeg sessies voor alle gekozen momenten.",
-      "extra_not_available": "Een gekozen extra is niet meer beschikbaar."
+      "extra_not_available": "Een gekozen extra is niet meer beschikbaar.",
+      "answers_required": "Beantwoord de verplichte vragen.",
+      "transfer_not_allowed": "Dit ticket kan niet doorgegeven worden (al begonnen, betaald met beurten, met gasten of een webinar).",
+      "transfer_same_person": "Dat is dezelfde persoon."
     },
     "calendar": {
       "title": "Sessies",
@@ -295,7 +298,8 @@
       "step_kind": "Soort sessie",
       "step_content": "Titel en beschrijving",
       "step_planning": "Datum en plaatsen",
-      "step_access": "Prijs en toegang"
+      "step_access": "Prijs en toegang",
+      "search_guests": "Zoek een deelnemer"
     },
     "templates": {
       "title": "Planning",
@@ -873,7 +877,7 @@
       "webinargeek_id": "WebinarGeek broadcast-ID (optioneel)",
       "webinargeek_id_hint": "Alleen invullen als jullie WebinarGeek-abonnement de API bevat: dan worden deelnemers automatisch in WebinarGeek ingeschreven.",
       "webinargeek_link": "Link naar WebinarGeek",
-      "webinargeek_intro": "De uitzending loopt op WebinarGeek. Hier beheer je de gegevens, prijs, afbeelding en materialen; de inschrijvingen exporteer je als CSV om in WebinarGeek te importeren.",
+      "webinargeek_intro": "De uitzending loopt op WebinarGeek. Hier beheer je de gegevens, de prijs, het beeld en het materiaal. Inschrijvingen gaan vanzelf naar WebinarGeek en de resultaten komen terug.",
       "export_csv": "Inschrijvingen exporteren (CSV)",
       "artwork": "Afbeelding",
       "artwork_hint": "PNG, JPG, WebP of GIF, maximaal 10 MB. Liefst liggend (16:9).",
@@ -889,7 +893,18 @@
       "hide_materials": "Weer verbergen",
       "file_too_large": "Het bestand is groter dan 10 MB.",
       "image_type": "Kies een PNG-, JPG-, WebP- of GIF-afbeelding.",
-      "search_placeholder": "Zoek op titel of locatie…"
+      "search_placeholder": "Zoek op titel of locatie…",
+      "webinargeek_pick": "Uitzending in WebinarGeek",
+      "webinargeek_pick_hint": "Kies de uitzending: de link, het begin en het einde worden ingevuld en iedereen die inschrijft staat meteen ook in WebinarGeek.",
+      "webinargeek_fields": "WebinarGeek vraagt verplichte velden die BEAM niet meestuurt: {fields}. Zet ze daar op niet verplicht, anders mislukt het inschrijven.",
+      "webinargeek_mails": "WebinarGeek stuurt zelf nog mails: {mails}. Zet ze daar uit, anders krijgen deelnemers alles dubbel.",
+      "door": "Check-in aan de deur",
+      "message": "Bericht aan deelnemers",
+      "message_intro": "Iedereen met een plaats krijgt dit bericht per mail ({count} personen). Ook wie geen nieuwsbrief wil: het gaat over het event dat ze boekten.",
+      "message_subject": "Onderwerp",
+      "message_body": "Bericht",
+      "message_send": "Versturen",
+      "message_sent": "Verstuurd naar {count} deelnemers."
     },
     "list": {
       "subtitle": "Alle sessies per dag. Open een sessie voor deelnemers, inchecken en de wachtlijst.",
@@ -1007,6 +1022,73 @@
       "site_open": "Website zegt open",
       "site_closed": "Website zegt gesloten",
       "times": "{count, plural, one {# sessie} other {# sessies}}"
+    },
+    "join": {
+      "soon": "Je bent ingeschreven. De link om te kijken verschijnt hier zodra de uitzending klaarstaat.",
+      "cancelled": "Deze inschrijving is geannuleerd.",
+      "all_events": "Bekijk alle events"
+    },
+    "questions": {
+      "title": "Nog een paar vragen",
+      "choose": "Kies…",
+      "edit_title": "Vragen bij inschrijving",
+      "edit_hint": "Hoogstens zes praktische vragen, één keer per boeking (bv. bedrijf, wat je wil leren). Geen gezondheidsvragen: daarvoor dient de gezondheidsverklaring.",
+      "label": "Vraag",
+      "options": "Keuzes",
+      "options_hint": "Bv. ja, nee · leeg = open antwoord",
+      "required": "Verplicht",
+      "add": "Vraag toevoegen",
+      "remove": "Verwijderen",
+      "answers": "Antwoorden"
+    },
+    "networking": {
+      "title": "Deelnemers verbinden",
+      "enabled": "Deelnemers kunnen elkaar zien en contact zoeken (wie dat zelf wil)",
+      "topics": "Onderwerpen",
+      "topics_hint": "Gescheiden door komma's, bv. ondernemen, sport, voeding",
+      "portal_title": "Ontmoet de andere deelnemers",
+      "portal_intro": "Wil je andere deelnemers leren kennen? Vink het aan en schrijf kort wie je bent. Alleen deelnemers die het ook aanvinken zien je voornaam, de eerste letter van je achternaam en je kaartje. Je e-mail of telefoon zien ze pas als jullie allebei ja zeggen.",
+      "opt_in": "Toon mij aan de andere deelnemers van dit event",
+      "headline": "Wie ben je, in één zin",
+      "headline_hint": "bv. Coach, mama van twee, loopt graag",
+      "looking_for": "Waarover wil je praten?",
+      "shares_email": "Mijn e-mail delen na een ja",
+      "shares_phone": "Mijn telefoon delen na een ja",
+      "save": "Bewaren",
+      "saved": "Bewaard.",
+      "others": "Wie komt er nog",
+      "nobody": "Nog niemand anders heeft het aangevinkt.",
+      "connect": "Kennismaken",
+      "asked": "Gevraagd",
+      "accept": "Ja, graag",
+      "decline": "Nee, dank je",
+      "connected": "Jullie zijn verbonden:",
+      "mail_requested_subject": "{from} wil kennismaken op {title}",
+      "mail_requested_body": "Dag {name},\n\n{from} komt ook naar {title} en wil graag kennismaken. Kijk op je boeking of je dat ook wil:\n{url}\n\nBEAM",
+      "mail_accepted_subject": "{from} wil ook kennismaken",
+      "mail_accepted_body": "Dag {name},\n\n{from} zei ja. Op je boeking voor {title} zie je nu hoe je elkaar bereikt:\n{url}\n\nBEAM",
+      "staff_title": "Wie wil kennismaken",
+      "staff_none": "Nog niemand heeft het aangevinkt.",
+      "hide": "Verbergen",
+      "show": "Terug tonen",
+      "hidden": "verborgen"
+    },
+    "transfer": {
+      "trigger": "Ticket doorgeven",
+      "intro": "Kan je niet komen? Geef je ticket door. De nieuwe persoon krijgt een eigen ticket met QR-code; jouw ticket werkt dan niet meer.",
+      "confirm": "Doorgeven",
+      "mail_subject": "Je ticket voor {title} is doorgegeven",
+      "mail_body": "Dag {name},\n\nJe ticket voor {title} is doorgegeven aan {to}. Je oude ticket en QR-code werken niet meer.\n\nTot een volgende keer,\nBEAM"
+    },
+    "series": {
+      "title": "Andere data",
+      "repeat": "Herhalen op andere data",
+      "intro": "Elke datum wordt een kopie als concept: zelfde teksten, plaats, plaatsen, prijs, beeld en vragen. Ticketsoorten en materiaal neem je apart over. Publiceer elke datum als hij klopt.",
+      "add": "Nog een datum",
+      "save": "Kopieën maken",
+      "done": "{count} concept(en) gemaakt.",
+      "draft": "concept",
+      "none": "Nog geen andere data."
     }
   }
 }

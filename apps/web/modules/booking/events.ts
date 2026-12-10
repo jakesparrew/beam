@@ -42,6 +42,8 @@ const ConfirmedData = BookingFactData.extend({ rescheduled_from_booking_id: z.uu
 const CancelledData = BookingFactData.extend({ cancel_reason_code: z.enum(CANCEL_REASON_CODES) });
 const RescheduledData = BookingFactData.extend({ rescheduled_from_booking_id: z.uuid(), new_booking_id: z.uuid() });
 const EventEndedData = BookingFactData.extend({ attended: z.boolean() });
+const ConnectionData = z.object({ session_id: z.uuid(), connection_id: z.uuid(), other_person_id: z.uuid() });
+const TransferredData = BookingFactData.extend({ from_person_id: z.uuid(), to_person_id: z.uuid(), direction: z.enum(["in", "out"]) });
 const OfferedData = BookingFactData.extend({ offer_expires_at: instant, offers_count: z.number().int().min(1).max(5) });
 const RequeuedData = BookingFactData.extend({
   from: z.enum(WAITLIST_QUEUES),
@@ -62,6 +64,9 @@ export const events = [
   defineEvent({ kind: "booking.check_in_undone", data: BookingFactData, subject: "person" }),
   defineEvent({ kind: "booking.no_show", data: BookingFactData, subject: "person" }),
   defineEvent({ kind: "booking.event_ended", data: EventEndedData, subject: "person" }),
+  defineEvent({ kind: "booking.transferred", data: TransferredData, subject: "person" }),
+  defineEvent({ kind: "connection.requested", data: ConnectionData, subject: "person" }),
+  defineEvent({ kind: "connection.accepted", data: ConnectionData, subject: "person" }),
   defineEvent({ kind: "waitlist.joined", data: BookingFactData, subject: "person" }),
   defineEvent({ kind: "waitlist.flagged", data: FlaggedData, subject: "person" }),
   defineEvent({ kind: "waitlist.requeued", data: RequeuedData, subject: "person" }),

@@ -594,7 +594,12 @@
         "recent_empty": "Nog geen activiteit.",
         "full_timeline": "Volledige tijdlijn",
         "visits_strip": "Bezoeken, laatste 12 maanden",
-        "visits_month": "{month}: {count, plural, =0 {geen bezoeken} one {# bezoek} other {# bezoeken}}"
+        "visits_month": "{month}: {count, plural, =0 {geen bezoeken} one {# bezoek} other {# bezoeken}}",
+        "events": "Events en webinars",
+        "watched_min": "{count} min",
+        "watched_live": "live gekeken",
+        "watched_replay": "replay",
+        "watched_none": "Niet gekeken"
       },
       "followup": {
         "first_visit": "Eerste bezoek op komst",
@@ -788,7 +793,10 @@
       "webinar_question_asked": "Stelde een vraag in het webinar",
       "webinar_chat_posted": "Schreef in de chat van het webinar",
       "via_mail": "via mail “{mail}”",
-      "via_mail_button": "via mail “{mail}”, knop “{button}”"
+      "via_mail_button": "via mail “{mail}”, knop “{button}”",
+      "booking_transferred": "Ticket doorgegeven",
+      "connection_requested": "Wil kennismaken op een event",
+      "connection_accepted": "Kennismaking aanvaard"
     },
     "duplicates": {
       "title": "Mogelijke dubbels",

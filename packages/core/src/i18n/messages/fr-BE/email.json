@@ -665,6 +665,12 @@
           "yes": "Déjà venu à un événement",
           "no": "Pas encore d'événement"
         },
+        "webinars": {
+          "label": "Webinaires",
+          "watched": "A regardé un webinaire en direct (dernière année)",
+          "missed": "Inscrit, pas regardé (90 jours)",
+          "registered": "Inscrit à un webinaire (dernière année)"
+        },
         "engaged": {
           "label": "E-mails, 90 derniers jours",
           "clicked": "A cliqué sur un lien",

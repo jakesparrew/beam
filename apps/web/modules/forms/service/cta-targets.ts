@@ -27,7 +27,7 @@ export async function linkableWebinarSlug(db: DbOrTx, webinarId: string): Promis
   const [w] = await db
     .select({ slug: webinars.slug })
     .from(webinars)
-    .where(and(eq(webinars.id, webinarId), inArray(webinars.status, [...LINKABLE_WEBINAR_STATUSES])));
+    .where(and(eq(webinars.id, webinarId), eq(webinars.provider, "native"), inArray(webinars.status, [...LINKABLE_WEBINAR_STATUSES])));
   return w?.slug ?? null;
 }
 

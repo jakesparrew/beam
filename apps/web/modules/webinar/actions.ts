@@ -53,6 +53,7 @@ import * as interactions from "./server/interactions";
 import * as lifecycle from "./server/lifecycle";
 import * as registration from "./server/registration";
 import { buildRegistrantsCsv, listRegistrantExportRows } from "./server/report";
+import { pullResults } from "./server/webinargeek";
 
 const staff = { audience: "staff", permission: "webinars.host", audit: false } as const;
 
@@ -195,3 +196,10 @@ export const exportWebinarRegistrants = action({ name: "webinar.export_webinar_r
   await ctx.audit({ action: "webinar.registrants_exported", entityType: "webinar", entityId: w.id, newValue: { rows: rows.length, fileId } });
   return { fileId };
 });
+
+// ---------------------------------------------------------------------------------------------
+// WebinarGeek
+// ---------------------------------------------------------------------------------------------
+
+/** "Fetch now" on the Results tab: reads the broadcast here, so the jobs per person run right after this answer. */
+export const syncWebinarResults = action({ name: "webinar.sync_results", ...staff, input: z.object({ sessionId: z.uuid() }) }, (ctx, input) => pullResults(ctx, input.sessionId));

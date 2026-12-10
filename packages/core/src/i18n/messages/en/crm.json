@@ -594,7 +594,12 @@
         "recent_empty": "No activity yet.",
         "full_timeline": "Full timeline",
         "visits_strip": "Visits, last 12 months",
-        "visits_month": "{month}: {count, plural, =0 {no visits} one {# visit} other {# visits}}"
+        "visits_month": "{month}: {count, plural, =0 {no visits} one {# visit} other {# visits}}",
+        "events": "Events and webinars",
+        "watched_min": "{count} min",
+        "watched_live": "live",
+        "watched_replay": "replay",
+        "watched_none": "Did not watch"
       },
       "followup": {
         "first_visit": "First visit coming up",
@@ -788,7 +793,10 @@
       "webinar_question_asked": "Asked a question in the webinar",
       "webinar_chat_posted": "Wrote in the webinar chat",
       "via_mail": "via email “{mail}”",
-      "via_mail_button": "via email “{mail}”, button “{button}”"
+      "via_mail_button": "via email “{mail}”, button “{button}”",
+      "booking_transferred": "Ticket passed on",
+      "connection_requested": "Asked to meet at an event",
+      "connection_accepted": "Connection accepted"
     },
     "duplicates": {
       "title": "Possible duplicates",

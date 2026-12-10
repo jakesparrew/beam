@@ -11,6 +11,7 @@ import { Alert, AlertDescription, Button, FormField, Input, LocalizedInput, type
 import { updateSession } from "../actions/sessions";
 import { addSessionMaterial, removeSessionImage, removeSessionMaterial, setMaterialsReleased, uploadSessionImage } from "../actions/event-media";
 import { eurosToCents } from "./session-form";
+import { WebinarGeekFields, type BroadcastChoice, type WebinarGeekFieldLabels } from "./webinargeek-fields";
 
 type Locale = "nl-BE" | "fr-BE" | "en";
 const LOCALES: readonly Locale[] = ["nl-BE", "fr-BE", "en"];
@@ -39,9 +40,23 @@ export type EventDetailsValues = {
   price: string;
   webinarGeekUrl: string;
   webinarGeekBroadcastId: string;
+  questions: Array<{ key: string; label: string; options: string[]; required: boolean }>;
+  networkingEnabled: boolean;
+  networkingTopics: string[];
 };
 
-export type EventDetailsLabels = {
+type QuestionDraft = { key: string; label: string; options: string; required: boolean };
+const MAX_QUESTIONS = 6;
+const keyOf = (label: string, taken: Set<string>) => {
+  const base = label.normalize("NFD").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase().slice(0, 36) || "q";
+  let key = base;
+  for (let i = 2; taken.has(key); i++) key = `${base}_${i}`;
+  taken.add(key);
+  return key;
+};
+const csv = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
+
+export type EventDetailsLabels = WebinarGeekFieldLabels & {
   title: LocalizedInputLabels<Locale>;
   description: LocalizedInputLabels<Locale>;
   startsAt: string;
@@ -50,22 +65,33 @@ export type EventDetailsLabels = {
   location: string;
   price: string;
   priceHint: string;
-  webinarGeekUrl: string;
-  webinarGeekUrlHint: string;
-  webinarGeekId: string;
-  webinarGeekIdHint: string;
   save: string;
   saving: string;
   saved: string;
   errors: Record<string, string>;
+  questions: { title: string; hint: string; label: string; options: string; optionsHint: string; required: string; add: string; remove: string };
+  networking: { title: string; enabled: string; topics: string; topicsHint: string };
 };
 
-export function EventDetailsForm({ initial, labels }: { initial: EventDetailsValues; labels: EventDetailsLabels }) {
+export function EventDetailsForm({ initial, broadcasts = [], labels }: { initial: EventDetailsValues; broadcasts?: BroadcastChoice[]; labels: EventDetailsLabels }) {
   const router = useRouter();
   const [title, setTitle] = useState(initial.title);
   const [description, setDescription] = useState(initial.description);
+  const [questions, setQuestions] = useState<QuestionDraft[]>(initial.questions.map((q) => ({ ...q, options: q.options.join(", ") })));
+  const setQuestion = (i: number, patch: Partial<QuestionDraft>) => setQuestions((qs) => qs.map((q, j) => (j === i ? { ...q, ...patch } : q)));
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
+
+  /** The questions as stored: an existing one keeps its key, so answers already given stay with it. */
+  function questionsOut() {
+    const taken = new Set(questions.filter((q) => q.key).map((q) => q.key));
+    return questions
+      .filter((q) => q.label.trim())
+      .map((q) => {
+        const options = csv(q.options).slice(0, 12);
+        return { key: q.key || keyOf(q.label, taken), label: { "nl-BE": q.label.trim() }, kind: options.length >= 2 ? ("choice" as const) : ("text" as const), options: options.length >= 2 ? options : [], required: q.required };
+      });
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -92,7 +118,7 @@ export function EventDetailsForm({ initial, labels }: { initial: EventDetailsVal
         ...(price !== initial.price ? { priceCents } : {}),
         ...(initial.isWebinar
           ? { webinarGeekUrl: str(f.get("webinarGeekUrl")) || null, webinarGeekBroadcastId: str(f.get("webinarGeekBroadcastId")) || null }
-          : {}),
+          : { registrationQuestions: questionsOut(), networkingEnabled: f.get("networkingEnabled") === "on", networkingTopics: csv(str(f.get("networkingTopics"))).slice(0, 12) }),
       });
       const failed = errorText(res, labels.errors);
       setMessage(failed ? { error: true, text: failed } : { error: false, text: labels.saved });
@@ -129,15 +155,49 @@ export function EventDetailsForm({ initial, labels }: { initial: EventDetailsVal
         </FormField>
       </div>
       {initial.isWebinar ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label={labels.webinarGeekUrl} hint={labels.webinarGeekUrlHint}>
-            <Input name="webinarGeekUrl" type="url" inputMode="url" placeholder="https://" maxLength={2000} defaultValue={initial.webinarGeekUrl} />
-          </FormField>
-          <FormField label={labels.webinarGeekId} hint={labels.webinarGeekIdHint}>
-            <Input name="webinarGeekBroadcastId" inputMode="numeric" maxLength={20} defaultValue={initial.webinarGeekBroadcastId} />
-          </FormField>
-        </div>
-      ) : null}
+        <WebinarGeekFields choices={broadcasts} url={initial.webinarGeekUrl} broadcastId={initial.webinarGeekBroadcastId} labels={labels} />
+      ) : (
+        <>
+          <fieldset className="grid gap-3 border-t border-border pt-4">
+            <legend className="text-sm font-semibold">{labels.questions.title}</legend>
+            <p className="text-[0.8125rem] text-muted-foreground">{labels.questions.hint}</p>
+            {questions.map((q, i) => (
+              <div key={i} className="grid items-end gap-3 sm:grid-cols-[2fr_2fr_auto_auto]">
+                <FormField label={labels.questions.label}>
+                  <Input value={q.label} maxLength={200} onChange={(e) => setQuestion(i, { label: e.target.value })} />
+                </FormField>
+                <FormField label={labels.questions.options}>
+                  <Input value={q.options} maxLength={500} placeholder={labels.questions.optionsHint} title={labels.questions.optionsHint} onChange={(e) => setQuestion(i, { options: e.target.value })} />
+                </FormField>
+                <label className="flex h-9 items-center gap-2 text-sm">
+                  <input type="checkbox" checked={q.required} onChange={(e) => setQuestion(i, { required: e.target.checked })} />
+                  {labels.questions.required}
+                </label>
+                <Button type="button" variant="ghost" size="sm" className="h-9" onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))}>
+                  {labels.questions.remove}
+                </Button>
+              </div>
+            ))}
+            {questions.length < MAX_QUESTIONS ? (
+              <div>
+                <Button type="button" variant="outline" size="sm" onClick={() => setQuestions((qs) => [...qs, { key: "", label: "", options: "", required: false }])}>
+                  + {labels.questions.add}
+                </Button>
+              </div>
+            ) : null}
+          </fieldset>
+          <fieldset className="grid gap-3 border-t border-border pt-4">
+            <legend className="text-sm font-semibold">{labels.networking.title}</legend>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="networkingEnabled" defaultChecked={initial.networkingEnabled} />
+              {labels.networking.enabled}
+            </label>
+            <FormField label={labels.networking.topics} hint={labels.networking.topicsHint}>
+              <Input name="networkingTopics" maxLength={600} defaultValue={initial.networkingTopics.join(", ")} />
+            </FormField>
+          </fieldset>
+        </>
+      )}
       <div>
         <Button type="submit" disabled={pending}>
           {pending ? labels.saving : labels.save}

@@ -16,7 +16,7 @@
  * chat message per registration and mode).
  */
 import { z } from "zod";
-import { WATCH_MODES, WEBINAR_MODES } from "@beam/core/webinar";
+import { REGISTRATION_SOURCES, WATCH_MODES, WEBINAR_MODES } from "@beam/core/webinar";
 import { defineEvent } from "@/lib/events";
 
 /** An instant: a `Date` or an ISO string, stored as ISO text. */
@@ -34,9 +34,11 @@ export const WebinarRegisteredData = z.object({
   registration_id: z.uuid(),
   session: z.object({ id: z.uuid(), kind: z.literal("event") }).nullable(),
   person_status: z.enum(["lead", "customer", "member"]),
-  source: z.enum(["site", "portal", "admin", "automation"]),
+  source: z.enum(REGISTRATION_SOURCES),
   utm: z.record(z.string(), z.string()).default({}),
   rescheduled: z.literal(true).optional(),
+  /** The seat of a WebinarGeek webinar (`booking.confirmed` is the same moment on the timeline). */
+  booking_id: z.uuid().optional(),
 });
 export type WebinarRegisteredData = z.input<typeof WebinarRegisteredData>;
 
@@ -51,11 +53,11 @@ export const WebinarRescheduledData = z.object({
 });
 export type WebinarRescheduledData = z.input<typeof WebinarRescheduledData>;
 
-/** `webinar.registration_cancelled` data: who cancelled (the customer or staff). */
+/** `webinar.registration_cancelled` data: who cancelled (`system`: the seat of a WebinarGeek webinar was cancelled). */
 export const WebinarRegistrationCancelledData = z.object({
   webinar_id: z.uuid(),
   registration_id: z.uuid(),
-  by: z.enum(["customer", "staff"]),
+  by: z.enum(["customer", "staff", "system"]),
 });
 export type WebinarRegistrationCancelledData = z.input<typeof WebinarRegistrationCancelledData>;
 

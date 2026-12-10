@@ -64,7 +64,8 @@ export const EVENT_SEEDS: SeedAutomation[] = [
     requiresFlag: null,
     release: "V1",
     definition: definition({
-      trigger: { event: "booking.confirmed", where: { "data.session_kind": "event" } },
+      // A webinar has its own reminders with the link to watch (`webinar-registration`).
+      trigger: { event: "booking.confirmed", where: { "data.session_kind": "event", "data.event_category": { ne: "webinar" } } },
       anchor: "data.starts_at",
       subject: "ref",
       re_entry: "always",

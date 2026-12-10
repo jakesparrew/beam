@@ -98,6 +98,8 @@ export type GuestBookFormProps = {
   session: BookFormSession;
   /** The other sessions picked on the moment page, all in the booking until removed here. */
   moreSessions: BookFormSession[];
+  /** An event's registration questions (the field names are `answers.<key>`). */
+  questions?: { title: string; choose: string; items: Array<{ key: string; label: string; options: string[]; required: boolean }> } | null;
   emergency: boolean;
   /** Ask the emergency contact as soon as a night is in the booking (required for a guest). */
   emergencyIfNight: boolean;
@@ -374,6 +376,29 @@ export function GuestBookForm(p: GuestBookFormProps) {
           </div>
         </div>
       )}
+
+      {p.questions?.items.length ? (
+        <fieldset className="grid gap-4" data-testid="event-questions">
+          <legend className={LEGEND}>{p.questions.title}</legend>
+          {p.questions.items.map((q) =>
+            q.options.length ? (
+              <label key={q.key} className="grid gap-1.5 text-sm font-medium">
+                {q.label}
+                <select name={`answers.${q.key}`} required={q.required} defaultValue={v(`answers.${q.key}`)} aria-invalid={bad(`answers.${q.key}`)} className={INPUT}>
+                  <option value="">{p.questions!.choose}</option>
+                  {q.options.map((o) => (
+                    <option key={o} value={o}>
+                      {o}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <span key={q.key}>{text(`answers.${q.key}`, q.label, { maxLength: 500, required: q.required })}</span>
+            ),
+          )}
+        </fieldset>
+      ) : null}
 
       <fieldset className="grid gap-3">
         <legend className={LEGEND}>{p.labels.payTitle}</legend>

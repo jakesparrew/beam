@@ -11,10 +11,13 @@ import { NotFoundError, eq, getAppDb } from "@/lib/ctx";
 import { softTranslator, translator } from "@/lib/i18n";
 import { getSetting } from "@/lib/settings";
 import { addMyGuest, cancelMyBooking } from "@/modules/booking/actions";
+import { transferMyBooking } from "@/modules/booking/actions/transfer";
 import { getEventAccess, getMyBooking } from "@/modules/booking/queries";
 import { GuestFields } from "@/modules/booking/ui/portal/guest-fields";
 import { PolicyNote } from "@/modules/booking/ui/portal/policy-note";
 import { QrCard } from "@/modules/booking/ui/portal/qr-card";
+import { NetworkingPanel } from "@/modules/booking/ui/portal/networking-panel";
+import { getNetworking } from "@/modules/booking/server/networking";
 import { getPageUrl } from "@/modules/site/api";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -57,10 +60,13 @@ export default async function MyBookingPage({
   const rules = await getSetting(db, "booking_rules");
   // Owner requirement 5: the WebinarGeek link and the released materials of an event or webinar.
   const access = b.kind === "event" ? await getEventAccess(db, id) : { joinUrl: null, materials: [] };
+  // Plan 4.6: "meet the other guests", only on the person's own seat at an event with networking on.
+  const networking = b.kind === "event" && b.personId === me && !b.isGuest ? await getNetworking(db, me, b.sessionId) : null;
   // House rules and preparation, for a day or night visit that is still to come.
   const visitPage = b.kind === "event" ? null : await getPageUrl(db, { slug: "your-visit" }, locale);
   const now = new Date();
   const here = `/${URL_SEGMENT[locale]}/account/bookings/${id}`;
+  const listHref = `/${URL_SEGMENT[locale]}/account/bookings`;
 
   const [line] =
     b.status === "reserved"
@@ -75,6 +81,13 @@ export default async function MyBookingPage({
       redirect(`${here}?error=${encodeURIComponent(reason)}` as Route);
     }
     redirect(`${here}?done=cancelled` as Route);
+  }
+
+  async function transfer(formData: FormData) {
+    "use server";
+    const res = await transferMyBooking({ bookingId: id, email: str(formData, "email") ?? "", firstName: str(formData, "firstName") ?? "", lastName: str(formData, "lastName") ?? "" });
+    if (!res.ok) redirect(`${here}?error=${encodeURIComponent(res.error.message)}` as Route);
+    redirect(listHref as Route);
   }
 
   async function invite(formData: FormData) {
@@ -113,6 +126,8 @@ export default async function MyBookingPage({
   const canCancel = confirmed && !started && b.sessionStatus !== "cancelled";
   const canReschedule = canCancel && inFree && (isOwnerRow || iBookedThisGuest);
   const liveGuests = b.guests.filter((g) => g.status === "confirmed" || g.status === "reserved");
+  // Plan 4.2: an event ticket (not a webinar, not paid with credits, no guests of its own) can be passed on until the start.
+  const canTransfer = canCancel && isOwnerRow && b.kind === "event" && !access.joinUrl && (b.paidWith === "order" || b.paidWith === "free") && liveGuests.length === 0;
   const canInvite = canCancel && isOwnerRow && rules.max_guests_per_booking > liveGuests.length && b.kind !== "event";
   const outcome = !inFree
     ? tr("booking.portalBooking.cancel_confirm_late")
@@ -258,6 +273,58 @@ export default async function MyBookingPage({
             ) : null}
             <button type="submit" className={cn(buttonVariants({ variant: "destructive" }), "min-h-11")} data-testid="cancel-confirm">
               {tr("booking.portalBooking.cancel")}
+            </button>
+          </form>
+        </details>
+      ) : null}
+
+      {networking ? (
+        <NetworkingPanel
+          sessionId={b.sessionId}
+          data={networking}
+          labels={{
+            title: tr("booking.networking.portal_title"),
+            intro: tr("booking.networking.portal_intro"),
+            optIn: tr("booking.networking.opt_in"),
+            headline: tr("booking.networking.headline"),
+            headlineHint: tr("booking.networking.headline_hint"),
+            lookingFor: tr("booking.networking.looking_for"),
+            topics: tr("booking.networking.topics"),
+            sharesEmail: tr("booking.networking.shares_email"),
+            sharesPhone: tr("booking.networking.shares_phone"),
+            save: tr("booking.networking.save"),
+            saved: tr("booking.networking.saved"),
+            others: tr("booking.networking.others"),
+            nobody: tr("booking.networking.nobody"),
+            connect: tr("booking.networking.connect"),
+            asked: tr("booking.networking.asked"),
+            accept: tr("booking.networking.accept"),
+            decline: tr("booking.networking.decline"),
+            connected: tr("booking.networking.connected"),
+            failed: tr("booking.errors.generic"),
+          }}
+        />
+      ) : null}
+
+      {canTransfer ? (
+        <details className="rounded-md border p-3" data-testid="transfer-ticket">
+          <summary className="flex min-h-11 cursor-pointer items-center font-medium">{tr("booking.transfer.trigger")}</summary>
+          <form action={transfer} className="mt-3 grid gap-3 sm:grid-cols-2">
+            <p className="sm:col-span-2">{tr("booking.transfer.intro")}</p>
+            <label className="grid gap-1 text-sm font-medium">
+              {tr("booking.manual.first_name")}
+              <input name="firstName" required maxLength={100} autoComplete="off" className="min-h-11 rounded-md border px-3" />
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              {tr("booking.manual.last_name")}
+              <input name="lastName" required maxLength={100} autoComplete="off" className="min-h-11 rounded-md border px-3" />
+            </label>
+            <label className="grid gap-1 text-sm font-medium sm:col-span-2">
+              {tr("booking.manual.email")}
+              <input name="email" type="email" required maxLength={254} autoComplete="off" className="min-h-11 rounded-md border px-3" />
+            </label>
+            <button type="submit" className={cn(buttonVariants({}), "min-h-11 justify-self-start")} data-testid="transfer-confirm">
+              {tr("booking.transfer.confirm")}
             </button>
           </form>
         </details>

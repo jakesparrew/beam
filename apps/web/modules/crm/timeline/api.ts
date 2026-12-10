@@ -136,6 +136,8 @@ async function eventItems(tx: DbOrTx, input: ListInput, personIds: string[] | nu
   }
   const cat = categoryFilter(input.categories);
   if (cat) conds.push(cat);
+  // A webinar seat is already on the timeline as its booking.
+  conds.push(sql`not (kind = 'webinar.registered' and data ? 'booking_id')`);
   const rows = rowsOf<EventRow>(
     await tx.execute(sql`
       select id::text as id, ${ms} as occurred_ms, kind, person_id, company_id, data, is_sensitive, mode::text as mode

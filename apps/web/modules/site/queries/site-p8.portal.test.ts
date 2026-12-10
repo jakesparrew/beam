@@ -64,6 +64,7 @@ function registration(title: string, startsAt: Date | null): Row {
   const row: Row = {
     registrationId: randomUUID(),
     webinarId: randomUUID(),
+    sessionId: null,
     title: { "nl-BE": `${title} (nl)`, "fr-BE": `${title} (fr)`, en: title },
     mode: startsAt ? "live" : "on_demand",
     registeredMode: startsAt ? "live" : "on_demand",

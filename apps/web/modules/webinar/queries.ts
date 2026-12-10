@@ -91,7 +91,8 @@ export async function listWebinars(
 ): Promise<{ rows: WebinarListRow[]; hasMore: boolean }> {
   const tab = opts.tab ?? "upcoming";
   const page = Math.max(1, opts.page ?? 1);
-  const where: SQL[] = [opts.status ? eq(webinars.status, opts.status) : TAB_WHERE[tab]];
+  // A WebinarGeek webinar is managed as an event (`/admin/sessions/<id>`), never in this list.
+  const where: SQL[] = [eq(webinars.provider, "native"), opts.status ? eq(webinars.status, opts.status) : TAB_WHERE[tab]];
   if (opts.mode) where.push(eq(webinars.mode, opts.mode));
   const q = opts.q?.trim();
   if (q) where.push(sql`(${webinars.slug} ilike ${`%${q}%`} or ${webinars.title}::text ilike ${`%${q}%`})`);
@@ -279,7 +280,7 @@ export function webinarFormLabels(tr: Tr) {
 
 /** Every webinar row (the first-run empty state of `/admin/webinars`). */
 export async function countWebinars(db: DbOrTx): Promise<number> {
-  const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(webinars);
+  const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(webinars).where(eq(webinars.provider, "native"));
   return Number(row?.n ?? 0);
 }
 
@@ -323,7 +324,7 @@ export type PublicWebinar = {
  */
 export async function getWebinarBySlug(db: DbOrTx, slug: string, locale: Locale, now: Date = new Date()): Promise<PublicWebinar | null> {
   const [w] = await db.select().from(webinars).where(eq(webinars.slug, slug));
-  if (!w || (w.status !== "cancelled" && !PUBLIC_STATUSES.includes(w.status))) return null;
+  if (!w || w.provider !== "native" || (w.status !== "cancelled" && !PUBLIC_STATUSES.includes(w.status))) return null;
   const presenters = await db
     .select({ displayName: webinarPresenters.displayName, role: webinarPresenters.role })
     .from(webinarPresenters)
@@ -340,7 +341,7 @@ export async function getWebinarBySlug(db: DbOrTx, slug: string, locale: Locale,
 /** The slug of a webinar id when it is public (the 308 fallback of `/[locale]/webinars/[id]`). */
 export async function publicSlugById(db: DbOrTx, idOrSlug: string): Promise<string | null> {
   if (!isUuid(idOrSlug)) return null;
-  const [w] = await db.select({ slug: webinars.slug, status: webinars.status }).from(webinars).where(eq(webinars.id, idOrSlug.toLowerCase()));
+  const [w] = await db.select({ slug: webinars.slug, status: webinars.status }).from(webinars).where(and(eq(webinars.id, idOrSlug.toLowerCase()), eq(webinars.provider, "native")));
   return w && (w.status === "cancelled" || PUBLIC_STATUSES.includes(w.status)) ? w.slug : null;
 }
 
@@ -351,6 +352,7 @@ export async function listPublicWebinarRows(db: DbOrTx, opts: { locale: Locale; 
     .from(webinars)
     .where(
       and(
+        eq(webinars.provider, "native"),
         sql`${opts.locale} = any(${webinars.locales})`,
         or(
           and(eq(webinars.mode, "on_demand"), eq(webinars.status, "published")),
@@ -451,7 +453,7 @@ async function countedViews(db: DbOrTx, registrationIds: string[]): Promise<Map<
  * on-demand webinars in `locale`, with the person's registration when there is one).
  */
 export async function listMyWebinars(db: DbOrTx, personId: string, locale: Locale, now: Date = new Date()): Promise<MyWebinars> {
-  const regs = (await listPersonRegistrations(db, personId)).filter((x) => x.registration.status === "registered");
+  const regs = (await listPersonRegistrations(db, personId)).filter((x) => x.registration.status === "registered" && x.webinar.provider === "native");
   const views = await countedViews(
     db,
     regs.map((x) => x.registration.id),

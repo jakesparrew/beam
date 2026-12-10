@@ -6,12 +6,15 @@
  * index on `sessions.webinar_id`. A session with `webinar_id` is never bookable here: booking's
  * actions refuse it with `conflict` reason `webinar_session`. Both functions run in the caller's
  * transaction, take the row lock and are idempotent. There is no `linkWebinarSession` (D50).
+ *
+ * A WebinarGeek webinar is the other way round: an ordinary bookable session without `webinar_id`.
+ * The webinar module registers its seats there and writes back the watch link and who watched.
  */
 import type { Tx } from "@beam/db";
-import { sessions } from "@beam/db/schema";
+import { bookings, sessions } from "@beam/db/schema";
 import { BookingConflictError, sessionTransition } from "@beam/core/booking";
 import { LocalizedTextSchema, type LocalizedText } from "@beam/core/i18n";
-import { ValidationError, eq, type Ctx } from "@/lib/ctx";
+import { ValidationError, and, eq, inArray, sql, type Ctx } from "@/lib/ctx";
 
 type SessionRow = typeof sessions.$inferSelect;
 
@@ -100,4 +103,32 @@ export async function cancelWebinarSession(tx: Tx, ctx: Ctx, input: { webinarId:
     .set({ status: "cancelled", cancelledAt: ctx.now, cancelReason: reason, updatedAt: ctx.now })
     .where(eq(sessions.id, existing.id));
   return { cancelled: true };
+}
+
+/** The personal watch link of a seat; `""` marks a registration whose answer carried none (the webinar's own link is used). */
+export async function setWebinarWatchUrl(tx: Tx, input: { bookingId: string; url: string | null }): Promise<void> {
+  await tx
+    .update(bookings)
+    .set({ webinarGeekWatchUrl: input.url ?? "", version: sql`${bookings.version} + 1`, updatedAt: sql`now()` })
+    .where(eq(bookings.id, input.bookingId));
+}
+
+/**
+ * Who was at a WebinarGeek webinar: `attended` with the moment they joined, or `no_show` when
+ * `attendedAt` is null. Writes no booking fact: `webinar.attended` and `webinar.no_show` say it, and
+ * the first-visit and review journeys of `booking.attended` are about a visit to the centre. Only a
+ * live seat changes, and a seat that attended never becomes a no-show.
+ */
+export async function setWebinarSeatAttendance(tx: Tx, input: { bookingId: string; attendedAt: Date | null; now: Date }): Promise<void> {
+  const attended = input.attendedAt !== null;
+  await tx
+    .update(bookings)
+    .set({
+      status: attended ? "attended" : "no_show",
+      attendedAt: input.attendedAt,
+      noShowMarkedAt: attended ? null : input.now,
+      version: sql`${bookings.version} + 1`,
+      updatedAt: input.now,
+    })
+    .where(and(eq(bookings.id, input.bookingId), inArray(bookings.status, attended ? ["confirmed", "no_show"] : ["confirmed"])));
 }

@@ -85,6 +85,8 @@ export const webhookEventsProvider = pgEnum("webhook_events_provider", [
   "meta",
   // Stripe payments (commerce: the Stripe adapter replaces the V1 stub).
   "stripe",
+  // WebinarGeek: "look at this broadcast again" (webinar module).
+  "webinargeek",
 ]);
 export const integrationCallsProvider = pgEnum("integration_calls_provider", [
   "mollie",

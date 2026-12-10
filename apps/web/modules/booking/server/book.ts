@@ -15,6 +15,7 @@ import {
   SessionFullError,
   bookingTransition,
   childrenAllowed,
+  checkRegistrationAnswers,
   computeAvailability,
   deriveIpSalt,
   duplicateSignals,
@@ -28,6 +29,7 @@ import {
   type BookingRules,
   type DupCandidate,
   type PaidWith,
+  type RegistrationAnswers,
 } from "@beam/core/booking";
 import type { Utm } from "@beam/core/commerce";
 import { URL_SEGMENT, formatDateTime, missingLocales, pick, type Locale } from "@beam/core/i18n";
@@ -99,6 +101,8 @@ export type BookSeatsInput = {
   requirePromo?: boolean;
   /** The visit's `utm_*` values, stored on the order. */
   utm?: Utm;
+  /** An event's registration questions, answered once for the booking (on the owner's seat). */
+  answers?: RegistrationAnswers;
 };
 
 export type BookResult =
@@ -282,28 +286,35 @@ function isUniqueViolation(error: unknown): boolean {
   return e?.code === "23505" || e?.cause?.code === "23505";
 }
 
+type WebinarSeatSession = Pick<SessionRow, "kind"> & Partial<Pick<SessionRow, "eventCategory" | "webinarId">>;
+const isWebinarGeekSeat = (s: WebinarSeatSession) => s.kind === "event" && s.eventCategory === "webinar" && !s.webinarId;
+
+/** Tells the webinar module that a seat of a WebinarGeek webinar was confirmed or cancelled (`webinar.sync_seat`). */
+export async function syncWebinarSeat(ctx: Ctx, booking: Pick<BookingRow, "id" | "version">, session: WebinarSeatSession): Promise<void> {
+  if (!isWebinarGeekSeat(session)) return;
+  await ctx.enqueue({ kind: "webinar.sync_seat", payload: { bookingId: booking.id }, key: `booking:${booking.id}:webinar_seat:v${booking.version}` });
+}
+
 /**
  * R59: `booking.booking_confirmed` (owner) or `booking.guest_invited` (guest), QR inline, key
- * `booking:<id>:confirmed`. Owner requirement 5: a WebinarGeek webinar adds its link to the email,
- * and a confirmed seat with a broadcast id enqueues `bookings.register_webinargeek` (same transaction).
+ * `booking:<id>:confirmed`. A WebinarGeek webinar's email carries `/join/<code>` instead of the QR:
+ * the page that opens the personal watch link, which WebinarGeek gives a moment later.
  * A day or night session links the "Your visit" page (house rules, preparation), when it is published.
  */
 export async function sendConfirmationEmail(
   ctx: Ctx,
   booking: BookingRow,
-  session: Pick<SessionRow, "kind" | "title" | "startsAt"> & Partial<Pick<SessionRow, "webinarGeekUrl" | "webinarGeekBroadcastId">>,
+  session: Pick<SessionRow, "kind" | "title" | "startsAt"> & Partial<Pick<SessionRow, "eventCategory" | "webinarId">>,
   /** `key`: staff send it again under a key of its own (`server/mails.ts`). */
   opts: { payAtDesk?: boolean; key?: string } = {},
 ): Promise<boolean> {
-  if (booking.status === "confirmed" && session.webinarGeekBroadcastId) {
-    await ctx.enqueue({ kind: "bookings.register_webinargeek", payload: { bookingId: booking.id }, key: `booking:${booking.id}:webinargeek` });
-  }
+  if (booking.status === "confirmed") await syncWebinarSeat(ctx, booking, session);
   const [person] = await ctx.tx.select({ email: persons.email, locale: persons.locale }).from(persons).where(eq(persons.id, booking.personId));
   if (!person?.email) return false;
   const locale = person.locale;
   // A WebinarGeek webinar has no reception check-in: its email carries the webinar link instead of
   // the QR (the guest template keeps its QR).
-  const joinUrl = booking.guestOfBookingId ? null : (session.webinarGeekUrl ?? null);
+  const joinUrl = booking.guestOfBookingId || !isWebinarGeekSeat(session) ? null : appUrl(`/${URL_SEGMENT[locale]}/join/${booking.checkinCode}`);
   const fileId = joinUrl ? null : await renderCheckinQr(ctx, booking);
   const visitPage = session.kind === "event" ? null : await getPageUrl(ctx.tx, { slug: "your-visit" }, locale);
   const base = {
@@ -559,6 +570,17 @@ type PreparedSeats = {
  * decision) the same party on `moreSessionIds`, with `extras` as extra lines, all in one order.
  * Runs in the caller's transaction.
  */
+/** The answers to an event's questions on the owner's seat; a customer must answer the required ones. */
+async function storeAnswers(tx: Tx, session: SessionRow, seat: BookingRow | undefined, input: BookSeatsInput): Promise<void> {
+  const questions = session.kind === "event" ? session.registrationQuestions : [];
+  if (!questions.length || !seat) return;
+  const { answers, missing } = checkRegistrationAnswers(questions, input.answers ?? {});
+  if (missing.length && input.by === "customer") throw new ValidationError("answers_required", Object.fromEntries(missing.map((k) => [`answers.${k}`, "required"])));
+  if (!Object.keys(answers).length) return;
+  await tx.update(bookings).set({ registrationAnswers: answers }).where(eq(bookings.id, seat.id));
+  seat.registrationAnswers = answers;
+}
+
 export async function bookSeats(tx: Tx, ctx: Ctx, input: BookSeatsInput): Promise<BookResult> {
   const more = input.moreSessionIds ?? [];
   const sessionIds = [input.sessionId, ...more];
@@ -573,6 +595,7 @@ export async function bookSeats(tx: Tx, ctx: Ctx, input: BookSeatsInput): Promis
 
   const first = await prepareSeats(tx, ctx, { ...input, guests: guestsFor(locked.get(input.sessionId)?.kind) });
   if ("repeat" in first) return first.repeat;
+  await storeAnswers(tx, first.session, first.inserted[0], input);
   const parts: PreparedSeats[] = [first];
   const pkg = input.buyPackageProductId ? await packageForSeat(tx, first.session, input) : null;
   let packageUnits = pkg ? first.session.creditCost : 0;

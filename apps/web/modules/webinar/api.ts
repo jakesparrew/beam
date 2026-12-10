@@ -49,6 +49,8 @@ export type WebinarSummary = {
 export type PersonWebinarRow = {
   registrationId: string;
   webinarId: string;
+  /** The bookable event of a WebinarGeek webinar; null for the own player. */
+  sessionId: string | null;
   title: LocalizedText;
   mode: WebinarMode;
   registeredMode: WatchMode;
@@ -99,6 +101,7 @@ function personRowOf(x: PersonRegistrationRow): PersonWebinarRow {
   return {
     registrationId: x.registration.id,
     webinarId: x.webinar.id,
+    sessionId: x.webinar.sessionId,
     title: x.webinar.title,
     mode: x.webinar.mode,
     registeredMode: x.registration.registeredMode,
@@ -112,7 +115,7 @@ function personRowOf(x: PersonRegistrationRow): PersonWebinarRow {
 export type WebinarCard = { id: string; slug: string; title: string; mode: WebinarMode; startsAt: Date | null; spokenLocale: Locale; landingUrl: string };
 
 export async function getWebinarForSession(db: DbOrTx, sessionId: string): Promise<WebinarSummary | null> {
-  const [w] = await db.select().from(webinars).where(and(eq(webinars.sessionId, sessionId), inArray(webinars.status, [...PUBLIC_STATUSES])));
+  const [w] = await db.select().from(webinars).where(and(eq(webinars.sessionId, sessionId), eq(webinars.provider, "native"), inArray(webinars.status, [...PUBLIC_STATUSES])));
   return w ? summaryOf(w, w.spokenLocale) : null;
 }
 
@@ -230,7 +233,7 @@ export function listWebinarLeadsWithoutBooking(
 export async function getWebinarCards(tx: DbOrTx, ids: string[], locale: Locale): Promise<WebinarCard[]> {
   const wanted = [...new Set(ids.filter((id) => UUID.test(id)))];
   if (!wanted.length) return [];
-  const rows = await tx.select().from(webinars).where(and(inArray(webinars.id, wanted), inArray(webinars.status, [...PUBLIC_STATUSES])));
+  const rows = await tx.select().from(webinars).where(and(inArray(webinars.id, wanted), eq(webinars.provider, "native"), inArray(webinars.status, [...PUBLIC_STATUSES])));
   const byId = new Map(rows.map((w) => [w.id, w]));
   return wanted.flatMap((id) => {
     const w = byId.get(id);
@@ -268,8 +271,9 @@ export async function listWebinarOptions(
     .from(webinars)
     .where(
       ids
-        ? and(inArray(webinars.id, ids), inArray(webinars.status, [...PUBLIC_STATUSES]))
+        ? and(inArray(webinars.id, ids), eq(webinars.provider, "native"), inArray(webinars.status, [...PUBLIC_STATUSES]))
         : and(
+            eq(webinars.provider, "native"),
             eq(webinars.status, "published"),
             sql`${input.locale} = any(${webinars.locales})`,
             or(eq(webinars.mode, "on_demand"), gt(webinars.startsAt, input.now)),
@@ -285,7 +289,8 @@ export async function listWebinarOptions(
 export async function listUpcomingRegistrationsForPerson(db: DbOrTx, personId: string): Promise<PersonWebinarRow[]> {
   const now = new Date();
   return (await listPersonRegistrations(db, personId))
-    .filter((x) => x.registration.status === "registered" && isUpcoming(x.webinar, now))
+    // A WebinarGeek seat is a booking and stands in that list.
+    .filter((x) => x.registration.status === "registered" && x.webinar.provider === "native" && isUpcoming(x.webinar, now))
     .sort((a, b) => (a.webinar.startsAt?.getTime() ?? 0) - (b.webinar.startsAt?.getTime() ?? 0))
     .map(personRowOf);
 }

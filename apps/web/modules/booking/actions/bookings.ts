@@ -7,7 +7,7 @@
  * unexported.
  */
 import { z } from "zod";
-import { AGE_GROUPS } from "@beam/core/booking";
+import { AGE_GROUPS, RegistrationAnswersSchema } from "@beam/core/booking";
 import { Utm, isVoucherCodeFormat } from "@beam/core/commerce";
 import { ForbiddenError } from "@beam/core/errors";
 import { action } from "@/lib/action";
@@ -81,6 +81,7 @@ const BookSessionInput = z.object({
   useEuroCredit: z.boolean().optional(),
   acceptTerms: z.boolean().optional(),
   emergencyContact: EmergencyContact.optional(),
+  answers: RegistrationAnswersSchema.optional(),
   clientKey: z.uuid(),
   ...Party,
 });
@@ -123,6 +124,7 @@ const BookAsGuestInput = z.object({
   promoCode: z.string().trim().max(64).optional(),
   acceptTerms: z.boolean().optional(),
   emergencyContact: EmergencyContact.optional(),
+  answers: RegistrationAnswersSchema.optional(),
   clientKey: z.uuid(),
   ...Party,
 });
@@ -170,6 +172,7 @@ export const bookAsGuest = action(
       ...(utm ? { utm } : {}),
       ...(input.acceptTerms ? { acceptTerms: true } : {}),
       ...(input.emergencyContact ? { emergencyContact: input.emergencyContact } : {}),
+      ...(input.answers ? { answers: input.answers } : {}),
       clientKey: input.clientKey,
       source: "site",
       by: "customer",

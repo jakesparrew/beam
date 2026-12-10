@@ -9,24 +9,30 @@
  * alert inside `webinar.sync_status` (rule 43; both in `server/preflight.ts`). Every handler is idempotent: a second run with the same
  * payload leaves the same state (`jobs.test.ts`).
  *
+ * WebinarGeek webinars have their own jobs, all in `server/webinargeek.ts`: `webinar.sync_seat` (a seat
+ * was confirmed or cancelled), `webinar.pull_results` and `webinar.import_viewer` (who watched, how
+ * long, what they answered) and the scan `webinar.scan_results`.
+ *
  * The YouTube client is not one of the shared `getIntegrations()` clients: `youtubeFor(ctx)`
  * applies the same real/fake rule (`integrationMode('youtube', 'GOOGLE_OAUTH_REFRESH_TOKEN')`),
  * builds the real client with `onCall: ctx.integrationLog`, and keeps one fake per process so
  * local broadcasts survive between jobs. Tests install their fake with `setYouTubeClient()`.
  */
 import { z } from "zod";
-import { jobs as jobsTable, webinarRegistrations, webinars } from "@beam/db/schema";
+import { jobs as jobsTable, sessions, webinarRegistrations, webinars } from "@beam/db/schema";
 import { PermanentError } from "@beam/core/errors";
 import { URL_SEGMENT, formatDateTime, type Locale } from "@beam/core/i18n";
 import { localHourKey } from "@beam/core/platform";
 import { isPermanentFailure, scrubError } from "@beam/integrations/_shared";
 import { broadcastMarker, createYouTubeClient, createYouTubeFake, type YouTubeClient } from "@beam/integrations/youtube";
-import { and, asc, desc, enqueueJob, eq, sql, writeDurably, type Ctx } from "@/lib/ctx";
+import { and, asc, desc, enqueueJob, eq, inArray, sql, writeDurably, type Ctx } from "@/lib/ctx";
 import { integrationMode, routedOnCall } from "@/lib/integrations";
 import { defineJob, type JobCtx } from "@/lib/job-runner";
+import { defineWebhookHandler } from "@/lib/webhooks";
 import { sendTransactional } from "@/modules/email/api";
-import { ScanFinaliseInput, ScanLiveInput, ScanRecordingsInput, runScanFinalise, runScanLive, runScanRecordings } from "./schedules";
+import { ScanFinaliseInput, ScanLiveInput, ScanRecordingsInput, runScanFinalise, runScanLive, runScanRecordings, runScanResults } from "./schedules";
 import { finaliseWebinar } from "./server/watch";
+import { importViewer, pullResults, syncSeat } from "./server/webinargeek";
 import { PreflightCheckInput, PreflightScanInput, checkHeartbeats, runPreflightCheck, runPreflightScan } from "./server/preflight";
 import { completeBroadcastPublish, jobKeys, lockWebinar, moveLiveState, noticeEmailKey, textIn, type NoticeReason, type WebinarRow } from "./server/lifecycle";
 
@@ -368,6 +374,46 @@ export async function runFinalise(ctx: JobCtx, input: z.infer<typeof WebinarIdIn
 // Registration
 // ---------------------------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------------------------
+// WebinarGeek (docs/plan/07-events-webinars.md section 5)
+// ---------------------------------------------------------------------------------------------
+
+const SyncSeatInput = z.object({ bookingId: z.uuid() });
+const PullResultsInput = z.object({ sessionId: z.uuid(), broadcastChanged: z.boolean().optional() });
+const ImportViewerInput = z.object({ registrationId: z.uuid(), subscriptionId: z.string().min(1) });
+const ScanResultsInput = z.object({}).passthrough();
+
+/** Every broadcast id a delivery names (`broadcast_id` or `broadcast.id`, at any depth): nothing else of the body is kept. */
+export function broadcastIdsIn(value: unknown): string[] {
+  const ids = new Set<string>();
+  const visit = (v: unknown): void => {
+    if (Array.isArray(v)) return v.forEach(visit);
+    if (!v || typeof v !== "object") return;
+    for (const [key, child] of Object.entries(v)) {
+      const id = key === "broadcast_id" ? child : key === "broadcast" && child && typeof child === "object" ? (child as { id?: unknown }).id : undefined;
+      if (typeof id === "number" || (typeof id === "string" && id)) ids.add(String(id));
+      visit(child);
+    }
+  };
+  visit(value);
+  return [...ids];
+}
+
+/** WebinarGeek says something changed: the broadcasts it names are read again (the delivery itself is never trusted as data). */
+export const webhookHandlers = [
+  defineWebhookHandler({
+    provider: "webinargeek",
+    handle: async (ctx, event) => {
+      const ids = (event.payload as { broadcastIds?: string[] } | null)?.broadcastIds ?? [];
+      if (!ids.length) return;
+      const rows = await ctx.tx.select({ id: sessions.id }).from(sessions).where(inArray(sessions.webinarGeekBroadcastId, ids));
+      // One pull per five minutes: a full room signs up or leaves in one burst.
+      const slot = Math.floor(ctx.now.getTime() / 300_000);
+      for (const s of rows) await ctx.enqueue({ kind: "webinar.pull_results", payload: { sessionId: s.id }, key: `webinar_session:${s.id}:pull:hook:${slot}`, runAt: new Date((slot + 1) * 300_000) });
+    },
+  }),
+];
+
 export const jobs = [
   defineJob({ kind: "webinar.create_broadcast", lane: "fast", priority: 3, maxAttempts: 6, input: WebinarIdInput, run: runCreateBroadcast, onDead: onCreateBroadcastDead }),
   defineJob({ kind: "webinar.update_broadcast", lane: "fast", priority: 3, maxAttempts: 6, input: UpdateBroadcastInput, run: runUpdateBroadcast }),
@@ -382,4 +428,8 @@ export const jobs = [
   defineJob({ kind: "webinar.scan_finalise", lane: "fast", priority: 2, maxAttempts: 2, input: ScanFinaliseInput, run: runScanFinalise }),
   defineJob({ kind: "webinar.preflight_check", lane: "fast", priority: 2, maxAttempts: 3, input: PreflightCheckInput, run: runPreflightCheck }),
   defineJob({ kind: "webinar.preflight", lane: "fast", priority: 2, maxAttempts: 2, input: PreflightScanInput, run: runPreflightScan }),
+  defineJob({ kind: "webinar.sync_seat", lane: "fast", maxAttempts: 6, input: SyncSeatInput, run: (ctx, input) => syncSeat(ctx, input.bookingId) }),
+  defineJob({ kind: "webinar.pull_results", lane: "bulk", maxAttempts: 3, input: PullResultsInput, run: (ctx, input) => pullResults(ctx, input.sessionId, { broadcastChanged: input.broadcastChanged }) }),
+  defineJob({ kind: "webinar.import_viewer", lane: "bulk", maxAttempts: 6, input: ImportViewerInput, run: (ctx, input) => importViewer(ctx, input) }),
+  defineJob({ kind: "webinar.scan_results", lane: "fast", priority: 2, maxAttempts: 2, input: ScanResultsInput, run: runScanResults }),
 ];

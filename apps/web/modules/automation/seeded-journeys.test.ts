@@ -137,7 +137,7 @@ describe("scenario 1: event-registration with the real seed", () => {
     const p = await makePerson(h.db);
     const startsAt = new Date("2026-11-08T09:00:00Z"); // Sunday 10:00 Brussels
     const { booking, session } = await f.makeBooking(h.db, { personId: p.id, startsAt, status: "confirmed", kind: "event" });
-    await event(p.id, "booking.confirmed", T0, { session_kind: "event", starts_at: startsAt.toISOString(), is_first_booking: false, session_id: session.id, booking_id: booking.id }, { type: "booking", id: booking.id });
+    await event(p.id, "booking.confirmed", T0, { session_kind: "event", event_category: "lecture", starts_at: startsAt.toISOString(), is_first_booking: false, session_id: session.id, booking_id: booking.id }, { type: "booking", id: booking.id });
     await tick(T0);
     const e = await enrolmentOf(p.id, "event-registration");
     expect(e).toMatchObject({ status: "active", subjectKey: `booking:${booking.id}`, nextStepKey: "reminder_day_of", nextStepAt: new Date("2026-11-08T06:00:00Z") });
@@ -161,7 +161,7 @@ describe("scenario 1: event-registration with the real seed", () => {
     const startsAt = new Date(T0.getTime() + 20 * DAYS);
     const one = await f.makeBooking(h.db, { personId: p.id, startsAt, status: "confirmed", kind: "event" });
     const two = await f.makeBooking(h.db, { personId: p.id, startsAt: new Date(startsAt.getTime() + DAYS), status: "confirmed", kind: "event" });
-    for (const b of [one, two]) await event(p.id, "booking.confirmed", T0, { session_kind: "event", starts_at: b.session.startsAt.toISOString() }, { type: "booking", id: b.booking.id });
+    for (const b of [one, two]) await event(p.id, "booking.confirmed", T0, { session_kind: "event", event_category: "lecture", starts_at: b.session.startsAt.toISOString() }, { type: "booking", id: b.booking.id });
     await tick(T0);
     await event(p.id, "booking.cancelled", new Date(T0.getTime() + HOURS), { cancel_reason_code: "customer" }, { type: "booking", id: one.booking.id });
     await tick(new Date(T0.getTime() + HOURS));

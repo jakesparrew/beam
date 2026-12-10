@@ -1,14 +1,13 @@
 /**
  * Owner requirements 4 and 5: events and WebinarGeek webinars. Price typed on the form (own ticket
- * product, 0 = free), end time, WebinarGeek fields, artwork and materials, the portal access, the
- * CSV rows and the `bookings.register_webinargeek` job (run twice, WebinarGeek fake).
+ * product, 0 = free), end time, WebinarGeek fields, artwork and materials, the portal access and the
+ * CSV rows. What happens in WebinarGeek itself is `modules/webinar/webinargeek.test.ts`.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DbHandle } from "@beam/db";
-import { bookings, products, sessions } from "@beam/db/schema";
+import { products, sessions } from "@beam/db/schema";
 import { createTestDb, makePerson } from "@beam/db/testing";
 import { brusselsTime } from "@beam/core/booking";
-import { createWebinarGeekFake } from "@beam/integrations/webinargeek";
 
 const jar = new Map<string, string>();
 vi.mock("next/headers", () => ({
@@ -26,10 +25,9 @@ process.env.AUTH_SECRET ??= "test-secret-for-signed-file-links-0123456789";
 const actions = await import("./sessions");
 const media = await import("./event-media");
 const { eq, setAppDb } = await import("@/lib/ctx");
-const { resetRuntime, runJobTwice } = await import("@/lib/testing");
+const { resetRuntime } = await import("@/lib/testing");
 const { getProductPrice } = await import("@/modules/commerce/api");
-const { getEventAccess, listEventRegistrations } = await import("../queries/event-registrations");
-const { setWebinarGeekClient } = await import("../jobs/webinargeek");
+const { EVENT_REGISTRATION_COLUMNS, getEventAccess, listEventRegistrations } = await import("../queries/event-registrations");
 const { FULL_NAME, addBooking, clearSchedule, staffSession } = await import("./booking-p2.fixtures");
 
 let h: DbHandle;
@@ -38,7 +36,6 @@ beforeAll(async () => {
   setAppDb(h.db);
 });
 afterAll(async () => {
-  setWebinarGeekClient(undefined);
   resetRuntime();
   await h.close();
 });
@@ -126,25 +123,16 @@ describe("artwork, materials and portal access", () => {
   });
 });
 
-describe("registrations: CSV rows and bookings.register_webinargeek", () => {
-  it("exports live seats only and registers a confirmed seat in WebinarGeek once (job run twice)", async () => {
+describe("registrations: CSV rows", () => {
+  it("exports live seats only and says who WebinarGeek knows", async () => {
     const s = await created({ ...webinar, webinarGeekBroadcastId: "777" });
     const an = await makePerson(h.db, { email: "an@example.com", firstName: "An", lastName: "Peeters" });
-    const seat = await addBooking(h.db, s.id, { personId: an.id });
+    await addBooking(h.db, s.id, { personId: an.id, webinarGeekWatchUrl: "https://beam.webinargeek.com/watch/1" });
     await addBooking(h.db, s.id, { status: "cancelled" });
-
-    const fake = createWebinarGeekFake();
-    setWebinarGeekClient(fake);
-    const { first, second } = await runJobTwice(h.db, "bookings.register_webinargeek", { bookingId: seat.id });
-    expect(first).toEqual({ registered: "1" });
-    expect(second).toEqual({ skipped: "registered" });
-    expect(fake.subscriptions).toMatchObject([{ broadcastId: "777", email: "an@example.com", firstName: "An", lastName: "Peeters", externalId: seat.id }]);
-    const [b] = await h.db.select().from(bookings).where(eq(bookings.id, seat.id));
-    expect(b!.webinarGeekWatchUrl).toMatch(/^https:\/\//);
 
     const rows = await listEventRegistrations(h.db, s.id);
     expect(rows).toHaveLength(1);
     expect(rows[0]!.slice(0, 3)).toEqual(["An", "Peeters", "an@example.com"]);
-    expect(rows[0]!.at(-1)).toBe("yes");
+    expect(rows[0]![EVENT_REGISTRATION_COLUMNS.indexOf("webinargeek_registered")]).toBe("yes");
   });
 });

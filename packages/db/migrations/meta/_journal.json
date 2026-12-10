@@ -505,6 +505,27 @@
       "when": 1796468306169,
       "tag": "0071_habit_ticks",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796744974308,
+      "tag": "0072_events_webinars",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796745962866,
+      "tag": "0073_webinargeek_results",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796746013459,
+      "tag": "0074_webinar_conversions_view",
+      "breakpoints": true
     }
   ]
 }

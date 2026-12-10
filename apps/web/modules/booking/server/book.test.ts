@@ -282,7 +282,7 @@ describe("eligibility", () => {
     await expect(book(customerActor(person.id), { sessionId: session.id, personId: person.id, payWith: "free" })).resolves.toMatchObject({ kind: "confirmed" });
   });
 
-  it("owner requirement 5: a free WebinarGeek webinar mails its link (no QR) and enqueues the WebinarGeek registration", async () => {
+  it("owner requirement 5: a free WebinarGeek webinar mails its join link (no QR) and tells the webinar module about the seat", async () => {
     const session = await openSession(h.db, {
       kind: "event",
       eventCategory: "webinar",
@@ -297,9 +297,9 @@ describe("eligibility", () => {
     const [row] = await rowsOf(session.id);
     const [mail] = await h.db.select().from(emailMessages).where(eq(emailMessages.idempotencyKey, `booking:${row!.id}:confirmed`));
     expect(mail!.attachments).toEqual([]);
-    expect(mail!.props).toMatchObject({ joinUrl: "https://beam.webinargeek.com/ademwerk" });
-    const queued = await h.db.select().from(jobs).where(eq(jobs.idempotencyKey, `booking:${row!.id}:webinargeek`));
-    expect(queued).toMatchObject([{ kind: "bookings.register_webinargeek", payload: { bookingId: row!.id } }]);
+    expect(mail!.props).toMatchObject({ joinUrl: expect.stringMatching(new RegExp(`/join/${row!.checkinCode}$`)) as unknown });
+    const queued = await h.db.select().from(jobs).where(eq(jobs.idempotencyKey, `booking:${row!.id}:webinar_seat:v${row!.version}`));
+    expect(queued).toMatchObject([{ kind: "webinar.sync_seat", payload: { bookingId: row!.id } }]);
   });
 
   it("member-only uses getMembershipForPerson().isMember; a staff status override without membership is refused", async () => {
@@ -510,5 +510,26 @@ describe("health declaration and emergency contact (R62b)", () => {
     await grantFor(person.id, 1, { creditKind: "night" });
     const night = await openSession(h.db, { kind: "night", creditKind: "night" });
     await expect(book(staff(), { sessionId: night.id, personId: person.id, payWith: "credit" })).resolves.toMatchObject({ kind: "confirmed" });
+  });
+});
+
+describe("event registration questions", () => {
+  it("refuses a customer who skips a required question and keeps the answers on the owner's seat", async () => {
+    const event = await openSession(h.db, {
+      kind: "event",
+      eventCategory: "experience",
+      creditKind: null,
+      creditCost: 0,
+      registrationQuestions: [
+        { key: "company", label: { "nl-BE": "Bedrijf" }, kind: "text", options: [], required: true },
+        { key: "diet", label: { "nl-BE": "Dieet" }, kind: "choice", options: ["vegan", "geen"], required: false },
+      ],
+    });
+    const person = await makePerson(h.db);
+    const me = customerActor(person.id);
+    await expect(book(me, { sessionId: event.id, personId: person.id, payWith: "free" })).rejects.toThrow("answers_required");
+    await book(me, { sessionId: event.id, personId: person.id, payWith: "free", answers: { company: "Acme", diet: "pizza", extra: "x" } });
+    const [row] = await rowsOf(event.id);
+    expect(row!.registrationAnswers).toEqual({ company: "Acme" });
   });
 });

@@ -220,7 +220,7 @@ export default async function WebinarRegistrationsPage({ params, searchParams }:
             muted: g("muted"),
             statuses: { registered: g("status.registered"), cancelled: g("status.cancelled"), blocked: g("status.blocked") },
             segments: { lead: g("segment.lead"), customer: g("segment.customer"), member: g("segment.member") },
-            sources: { site: g("source.site"), portal: g("source.portal"), admin: g("source.admin"), automation: g("source.automation") },
+            sources: { site: g("source.site"), portal: g("source.portal"), admin: g("source.admin"), automation: g("source.automation"), booking: g("source.booking"), provider: g("source.provider") },
             modes: { live: tr("webinar.enum.watch_mode.live"), replay: tr("webinar.enum.watch_mode.replay"), on_demand: tr("webinar.enum.watch_mode.on_demand") },
             cancel: g("cancel"),
             resend: g("resend"),

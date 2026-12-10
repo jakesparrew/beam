@@ -45,6 +45,8 @@ const r2 = { status: "draft" as const, requiresFlag: null, release: "R2" as cons
 export const WEBINAR_SEEDS: SeedAutomation[] = [
   {
     ...r2,
+    status: "active",
+    release: "V1",
     slug: "webinar-registration",
     name: "Webinar registration",
     description: "Reminders 7 days, 3 days and 3 hours before a live webinar (webinar's access email is the confirmation).",
@@ -54,7 +56,8 @@ export const WEBINAR_SEEDS: SeedAutomation[] = [
     purpose: null,
     requiresDpia: null,
     definition: definition({
-      trigger: { event: "webinar.registered", where: live },
+      // Who registered on WebinarGeek's own page gets WebinarGeek's reminders.
+      trigger: { event: "webinar.registered", where: { ...live, "data.source": { ne: "provider" } } },
       anchor: "data.starts_at",
       subject: "ref",
       re_entry: "after_days:0",

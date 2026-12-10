@@ -5,6 +5,7 @@ import { getAppDb } from "@/lib/ctx";
 import { adminLocale, translator } from "@/lib/i18n";
 import { listCompanyOptions, listProductOptions } from "@/modules/booking/queries";
 import { SessionForm, type SessionFormLabels } from "@/modules/booking/ui/session-form";
+import { broadcastChoices } from "../broadcast-choices";
 import { PageHeader, stepFormLabels } from "@/modules/platform/ui/admin-kit";
 
 const show = (text: LocalizedText | null | undefined, locale: Locale) => text?.[locale] || text?.["nl-BE"] || text?.en || text?.["fr-BE"] || "";
@@ -22,7 +23,7 @@ export default async function NewSessionPage({ searchParams }: { searchParams: P
   const locale = await adminLocale();
   const tr = translator(locale);
   const db = await getAppDb();
-  const [products, companies] = await Promise.all([listProductOptions(db), listCompanyOptions(db)]);
+  const [products, companies, broadcasts] = await Promise.all([listProductOptions(db), listCompanyOptions(db), broadcastChoices(locale)]);
   const localeNames = { "nl-BE": tr("platform.shell.locale_nl"), "fr-BE": tr("platform.shell.locale_fr"), en: tr("platform.shell.locale_en") };
   const localized = (field: string) => ({ field, locales: localeNames, missing: tr("platform.settings.locale_missing"), complete: tr("platform.settings.locale_complete") });
 
@@ -58,6 +59,8 @@ export default async function NewSessionPage({ searchParams }: { searchParams: P
     webinarGeekUrlHint: tr("booking.event.webinargeek_url_hint"),
     webinarGeekId: tr("booking.event.webinargeek_id"),
     webinarGeekIdHint: tr("booking.event.webinargeek_id_hint"),
+    webinarGeekPick: tr("booking.event.webinargeek_pick"),
+    webinarGeekPickHint: tr("booking.event.webinargeek_pick_hint"),
     stepKind: tr("booking.session.step_kind"),
     stepContent: tr("booking.session.step_content"),
     stepPlanning: tr("booking.session.step_planning"),
@@ -78,6 +81,7 @@ export default async function NewSessionPage({ searchParams }: { searchParams: P
         products={products.map((p) => ({ id: p.id, label: `${show(p.name, locale)} (${p.sku})` }))}
         companies={companies.map((c) => ({ id: c.id, label: c.name }))}
         labels={labels}
+        broadcasts={broadcasts}
         initialCategory={initialCategory}
       />
     </div>

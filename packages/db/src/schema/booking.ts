@@ -11,6 +11,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   smallint,
@@ -20,7 +21,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
-import { newCheckinCode } from "@beam/core/booking";
+import { newCheckinCode, type RegistrationQuestion } from "@beam/core/booking";
 import { orderLines, products } from "./commerce";
 import { companies, persons } from "./crm";
 import { localized, timestamps, id, tstz } from "./_shared";
@@ -189,6 +190,13 @@ export const sessions = pgTable(
     materialFileIds: uuid().array().notNull().default(sql`'{}'::uuid[]`),
     /** Set when staff release the materials to the people booked; null keeps them hidden. */
     materialsReleasedAt: tstz(),
+    /** Events: up to six questions asked once per ticket at registration (`RegistrationQuestions` in core). */
+    registrationQuestions: jsonb().$type<RegistrationQuestion[]>().notNull().default([]),
+    /** Events: guests who tick the box see each other's card ("Who is coming"), with these topics. */
+    networkingEnabled: boolean().notNull().default(false),
+    networkingTopics: text().array().notNull().default(sql`'{}'::text[]`),
+    /** Events made together with "Repeat on other dates" share this id. */
+    seriesId: uuid(),
     cancelledAt: tstz(),
     cancelReason: text(),
     ...timestamps(),
@@ -337,6 +345,10 @@ export const bookings = pgTable(
     reminderSentAt: tstz(),
     /** The personal WebinarGeek watch link, once `bookings.register_webinargeek` registered the seat. */
     webinarGeekWatchUrl: text(),
+    /** Answers to the event's `registration_questions`, by question key. */
+    registrationAnswers: jsonb().$type<Record<string, string>>().notNull().default({}),
+    /** The guest's own tick to be listed under "Who is coming" for this event; null = not listed. */
+    networkingOptedInAt: tstz(),
     cancelledAt: tstz(),
     cancelReasonCode: bookingsCancelReasonCode(),
     cancelReason: text(),
@@ -505,5 +517,76 @@ export const habitTicks = pgTable(
   (t) => [
     uniqueIndex("habit_ticks_person_day_habit_uq").on(t.personId, t.onDate, t.habitKey),
     check("habit_ticks_key_ck", sql`char_length(${t.habitKey}) between 1 and 40`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// person_cards, person_connections (guests of an event finding each other)
+// ---------------------------------------------------------------------------
+
+/**
+ * What a guest shows the other guests of an event they ticked the box for (07-events-webinars.md
+ * section 4.6). One per person, reused for every event. Contact details come from `persons` and
+ * are shown only after both said yes.
+ */
+export const personCards = pgTable(
+  "person_cards",
+  {
+    id: id(),
+    personId: uuid()
+      .notNull()
+      .references(() => persons.id),
+    headline: text().notNull().default(""),
+    lookingFor: text().notNull().default(""),
+    topics: text().array().notNull().default(sql`'{}'::text[]`),
+    linkUrl: text(),
+    sharesEmail: boolean().notNull().default(true),
+    sharesPhone: boolean().notNull().default(false),
+    /** 10 characters, in the "my card" QR; filled on insert like a check-in code. */
+    code: text()
+      .notNull()
+      .$defaultFn(() => newCheckinCode()),
+    /** Staff took the card off every list (and stopped its requests). */
+    hiddenAt: tstz(),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("person_cards_person_uq").on(t.personId),
+    uniqueIndex("person_cards_code_uq").on(t.code),
+    check("person_cards_text_ck", sql`char_length(${t.headline}) <= 140 and char_length(${t.lookingFor}) <= 200`),
+    check("person_cards_link_ck", sql`${t.linkUrl} is null or (${t.linkUrl} like 'https://%' and length(${t.linkUrl}) <= 300)`),
+  ],
+);
+
+export const personConnectionsStatus = pgEnum("person_connections_status", ["requested", "accepted", "declined"]);
+
+/** One row per pair of people, in the direction it was asked. */
+export const personConnections = pgTable(
+  "person_connections",
+  {
+    id: id(),
+    requesterPersonId: uuid()
+      .notNull()
+      .references(() => persons.id),
+    recipientPersonId: uuid()
+      .notNull()
+      .references(() => persons.id),
+    /** The event where it started. */
+    sessionId: uuid()
+      .notNull()
+      .references(() => sessions.id),
+    status: personConnectionsStatus().notNull().default("requested"),
+    note: text(),
+    respondedAt: tstz(),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("person_connections_pair_uq").on(sql`least(${t.requesterPersonId}, ${t.recipientPersonId})`, sql`greatest(${t.requesterPersonId}, ${t.recipientPersonId})`),
+    index("person_connections_requester_idx").on(t.requesterPersonId),
+    index("person_connections_recipient_idx").on(t.recipientPersonId),
+    index("person_connections_session_idx").on(t.sessionId),
+    check("person_connections_not_self_ck", sql`${t.requesterPersonId} <> ${t.recipientPersonId}`),
+    check("person_connections_note_ck", sql`${t.note} is null or char_length(${t.note}) <= 300`),
+    check("person_connections_responded_ck", sql`(${t.status} = 'requested') = (${t.respondedAt} is null)`),
   ],
 );

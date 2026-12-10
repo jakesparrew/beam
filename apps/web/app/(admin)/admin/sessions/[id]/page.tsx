@@ -2,7 +2,7 @@ import type { Route } from "next";
 import { notFound } from "next/navigation";
 import { Badge, cn } from "@beam/ui";
 import { brusselsDate, brusselsTime } from "@beam/core/booking";
-import { formatDate, formatDateTime, type Locale, type LocalizedText } from "@beam/core/i18n";
+import { formatDate, formatDateTime, formatMoney, type Locale, type LocalizedText } from "@beam/core/i18n";
 import { hasPermission, requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
 import { flag } from "@/lib/flags";
@@ -27,12 +27,12 @@ import { SessionWaitlistTab } from "@/modules/booking/ui/session-waitlist-tab";
 import { LeadMagnetForm } from "@/modules/booking/ui/lead-magnet-form";
 import { TicketTypesForm } from "@/modules/booking/ui/ticket-types-form";
 import { listTicketTypesWithSold, readAvailabilityRow } from "@/modules/booking/server/book";
-import { EventDetailsForm, EventMediaPanel } from "@/modules/booking/ui/event-details";
+import { EventDetailsForm, EventMediaPanel, SettingRow, type EventPart } from "@/modules/booking/ui/event-details";
 import { MessageGuestsDialog } from "@/modules/booking/ui/message-guests-dialog";
 import { getProductPrice } from "@/modules/commerce/api";
 import { FillSessionButton } from "@/modules/ops/ui/FillSessionButton";
 import { fillSessionLabels } from "@/modules/ops/ui/fill-session-labels";
-import { PageHeader, PrimaryAction, Segmented, StatusPill, Surface, td, th, type Tone } from "@/modules/platform/ui/admin-kit";
+import { ActionMenu, menuItem, PageHeader, PrimaryAction, Segmented, StatusPill, Surface, td, th, type Tone } from "@/modules/platform/ui/admin-kit";
 import { files, sessions as sessionsTable } from "@beam/db/schema";
 import { and, asc, eq, inArray, ne } from "@/lib/ctx";
 import { RepeatEventDialog } from "@/modules/booking/ui/repeat-event-dialog";
@@ -124,6 +124,9 @@ export default async function SessionDetailPage({ params, searchParams }: { para
   const ticketProducts = isEvent && ticketsOn && canOverride ? (await listProductOptions(db)).filter((p) => p.kind === "ticket") : [];
   // Owner requirements 4 and 5: price, artwork and materials of an event or WebinarGeek webinar.
   const price = isEvent && session.productId ? await getProductPrice(db, session.productId, "public").catch(() => null) : null;
+  // The members' price only when it is below the public one ("none" is stored as a member version at the public price).
+  const memberQuote = price && session.productId ? await getProductPrice(db, session.productId, "member").catch(() => null) : null;
+  const memberPrice = memberQuote && price && memberQuote.amountCents < price.amountCents ? memberQuote : null;
   const materialRows = session.materialFileIds.length
     ? await db.select({ id: files.id, name: files.name }).from(files).where(inArray(files.id, session.materialFileIds))
     : [];
@@ -164,6 +167,9 @@ export default async function SessionDetailPage({ params, searchParams }: { para
           .orderBy(asc(sessionsTable.startsAt))
       : [];
   const networkers = tab === "details" && session.networkingEnabled ? await listNetworkers(db, id) : [];
+  const canMessage = isEvent && canWrite && !cancelled && seated > 0;
+  const canFill = hasPermission(actor, "email.write") && session.status === "open" && !session.webinarId && session.startsAt > now && !!block && block.availableTotal > 0;
+  const menuShown = canMessage || isEvent || canFill;
   const tabHref = (t: Tab) => (t === "attendees" ? `/admin/sessions/${id}` : `/admin/sessions/${id}?tab=${t}`) as Route;
 
   return (
@@ -188,29 +194,34 @@ export default async function SessionDetailPage({ params, searchParams }: { para
                 {tr("booking.event.door")}
               </a>
             ) : null}
-            {isEvent && canWrite && !cancelled && seated > 0 ? (
-              <MessageGuestsDialog
-                sessionId={id}
-                labels={{
-                  trigger: tr("booking.event.message"),
-                  title: tr("booking.event.message"),
-                  description: tr("booking.event.message_intro", { count: seated }),
-                  subject: tr("booking.event.message_subject"),
-                  body: tr("booking.event.message_body"),
-                  send: tr("booking.event.message_send"),
-                  close: tr("booking.common.close"),
-                  sent: tr("booking.event.message_sent", { count: "{count}" }),
-                  failed: tr("platform.errors.validation"),
-                }}
-              />
-            ) : null}
-            {isEvent ? (
-              <a href={`/admin/sessions/${id}/registrations.csv`} className={secondary} data-testid="registrations-csv">
-                {tr("booking.event.export_csv")}
-              </a>
-            ) : null}
-            {hasPermission(actor, "email.write") && session.status === "open" && !session.webinarId && session.startsAt > now && block && block.availableTotal > 0 ? (
-              <FillSessionButton sessionId={id} size="default" labels={fillSessionLabels(tr, Object.fromEntries(["unauthorized", "forbidden", "validation", "not_found", "conflict", "rate_limited"].map((c) => [c, tr(`platform.errors.${c}`)])))} />
+            {menuShown ? (
+              <ActionMenu label={tr("booking.session.actions")}>
+                {canMessage ? (
+                  <MessageGuestsDialog
+                    sessionId={id}
+                    triggerClassName={menuItem}
+                    labels={{
+                      trigger: tr("booking.event.message"),
+                      title: tr("booking.event.message"),
+                      description: tr("booking.event.message_intro", { count: seated }),
+                      subject: tr("booking.event.message_subject"),
+                      body: tr("booking.event.message_body"),
+                      send: tr("booking.event.message_send"),
+                      close: tr("booking.common.close"),
+                      sent: tr("booking.event.message_sent", { count: "{count}" }),
+                      failed: tr("platform.errors.validation"),
+                    }}
+                  />
+                ) : null}
+                {isEvent ? (
+                  <a href={`/admin/sessions/${id}/registrations.csv`} className={menuItem} data-testid="registrations-csv">
+                    {tr("booking.event.export_csv")}
+                  </a>
+                ) : null}
+                {canFill ? (
+                  <FillSessionButton sessionId={id} triggerClassName={menuItem} labels={fillSessionLabels(tr, Object.fromEntries(["unauthorized", "forbidden", "validation", "not_found", "conflict", "rate_limited"].map((c) => [c, tr(`platform.errors.${c}`)])))} />
+                ) : null}
+              </ActionMenu>
             ) : null}
             {canWrite && !cancelled ? <PrimaryAction href={`/admin/bookings/new?sessionId=${id}` as Route}>+ {tr("booking.session.manual_booking")}</PrimaryAction> : null}
           </>
@@ -328,154 +339,242 @@ export default async function SessionDetailPage({ params, searchParams }: { para
       ) : null}
 
       {tab === "details" && isEvent ? (
-        <Surface className="grid gap-4" aria-label={session.eventCategory === "webinar" ? tr("booking.event.webinar_details") : tr("booking.event.details")} data-testid="event-details">
-          {session.webinarGeekUrl ? (
-            <p className="text-sm">
-              {tr("booking.event.webinargeek_link")}:{" "}
-              <a href={session.webinarGeekUrl} target="_blank" rel="noreferrer" className="underline underline-offset-4">
-                {session.webinarGeekUrl}
-              </a>
-            </p>
-          ) : null}
+        <div className="grid gap-3" data-testid="event-details">
           {session.eventCategory === "webinar" ? <p className="text-sm text-muted-foreground">{tr("booking.event.webinargeek_intro")}</p> : null}
           {setup?.requiredFields.length ? <Notice tone="warn">{tr("booking.event.webinargeek_fields", { fields: setup.requiredFields.join(", ") })}</Notice> : null}
           {setup?.activeMails.length ? <Notice tone="warn">{tr("booking.event.webinargeek_mails", { mails: setup.activeMails.join(", ") })}</Notice> : null}
-          {canOverride && !cancelled ? (
-            <>
-              <EventDetailsForm
-                broadcasts={broadcasts}
-                initial={{
-                  id,
-                  updatedAt: session.updatedAt.toISOString(),
-                  isWebinar: session.eventCategory === "webinar",
-                  title: session.title,
-                  description: session.description ?? {},
-                  startsLocal: localInput(session.startsAt),
-                  endsLocal: localInput(session.endsAt),
-                  capacity: session.capacitySeats ?? 0,
-                  location: session.location ?? "",
-                  price: price && price.amountCents > 0 ? (price.amountCents / 100).toFixed(2) : "",
-                  webinarGeekUrl: session.webinarGeekUrl ?? "",
-                  webinarGeekBroadcastId: session.webinarGeekBroadcastId ?? "",
-                  questions: session.registrationQuestions.map((q) => ({ key: q.key, label: q.label["nl-BE"], options: q.options, required: q.required })),
-                  networkingEnabled: session.networkingEnabled,
-                  networkingTopics: session.networkingTopics,
-                }}
-                labels={{
-                  title: localized(tr("booking.templates.name")),
-                  description: localized(tr("booking.templates.description")),
-                  startsAt: tr("booking.event.starts_at"),
-                  endsAt: tr("booking.event.ends_at"),
-                  seats: tr("booking.templates.capacity_seats"),
-                  location: tr("booking.templates.location"),
-                  price: tr("booking.event.price"),
-                  priceHint: tr("booking.event.price_hint"),
-                  webinarGeekUrl: tr("booking.event.webinargeek_url"),
-                  webinarGeekUrlHint: tr("booking.event.webinargeek_url_hint"),
-                  webinarGeekId: tr("booking.event.webinargeek_id"),
-                  webinarGeekIdHint: tr("booking.event.webinargeek_id_hint"),
-                  webinarGeekPick: tr("booking.event.webinargeek_pick"),
-                  webinarGeekPickHint: tr("booking.event.webinargeek_pick_hint"),
-                  none: "—",
-                  questions: {
-                    title: tr("booking.questions.edit_title"),
-                    hint: tr("booking.questions.edit_hint"),
-                    label: tr("booking.questions.label"),
-                    options: tr("booking.questions.options"),
-                    optionsHint: tr("booking.questions.options_hint"),
-                    required: tr("booking.questions.required"),
-                    add: tr("booking.questions.add"),
-                    remove: tr("booking.questions.remove"),
-                  },
-                  networking: { title: tr("booking.networking.title"), enabled: tr("booking.networking.enabled"), topics: tr("booking.networking.topics"), topicsHint: tr("booking.networking.topics_hint") },
-                  save: tr("booking.common.save"),
-                  saving: tr("booking.common.saving"),
-                  saved: tr("booking.common.saved"),
-                  errors: { ...errors, validation: tr("platform.errors.validation") },
-                }}
-              />
-              <EventMediaPanel
-                sessionId={id}
-                imageUrl={session.imageFileId ? `/api/public/files/${session.imageFileId}` : null}
-                materials={materials}
-                releasedAt={session.materialsReleasedAt ? formatDateTime(session.materialsReleasedAt, locale) : null}
-                labels={{
-                  artwork: tr("booking.event.artwork"),
-                  artworkHint: tr("booking.event.artwork_hint"),
-                  artworkAlt: tr("booking.event.artwork_alt", { title: show(session.title, locale) }),
-                  materials: tr("booking.event.materials"),
-                  materialsHint: tr("booking.event.materials_hint"),
-                  noMaterials: tr("booking.event.no_materials"),
-                  upload: tr("booking.event.upload"),
-                  uploading: tr("booking.event.uploading"),
-                  remove: tr("booking.common.delete"),
-                  released: tr("booking.event.materials_released", { date: "{date}" }),
-                  notReleased: tr("booking.event.materials_hidden"),
-                  release: tr("booking.event.release_materials"),
-                  unrelease: tr("booking.event.hide_materials"),
-                  errors: { ...errors, validation: tr("platform.errors.validation"), file_too_large: tr("booking.event.file_too_large"), image_type_not_allowed: tr("booking.event.image_type"), svg_not_allowed: tr("booking.event.image_type") },
-                }}
-              />
-            </>
-          ) : null}
-          {session.networkingEnabled ? (
-            <section className="grid gap-2 border-t border-border pt-4" data-testid="event-networking">
-              <h3 className="text-sm font-semibold">{tr("booking.networking.staff_title")}</h3>
-              {networkers.length ? (
-                <ul className="grid gap-1 text-sm">
-                  {networkers.map((n) => (
-                    <li key={n.personId} className="flex items-center justify-between gap-3">
-                      <a href={`/admin/persons/${n.personId}`} className={cn("hover:underline", n.hiddenAt && "text-muted-foreground line-through")}>
-                        {`${n.firstName ?? ""} ${n.lastName ?? ""}`.trim()}
-                        {n.headline ? <span className="text-muted-foreground"> · {n.headline}</span> : null}
-                      </a>
-                      {canWrite ? <HideCardButton personId={n.personId} hidden={!!n.hiddenAt} labels={{ hide: tr("booking.networking.hide"), show: tr("booking.networking.show") }} /> : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-muted-foreground">{tr("booking.networking.staff_none")}</p>
-              )}
-            </section>
-          ) : null}
-          {canOverride && isEvent ? (
-            <section className="grid gap-2 border-t border-border pt-4" data-testid="event-series">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="text-sm font-semibold">{tr("booking.series.title")}</h3>
-                {!cancelled ? (
-                  <RepeatEventDialog
-                    sessionId={id}
-                    labels={{
-                      trigger: tr("booking.series.repeat"),
-                      title: tr("booking.series.repeat"),
-                      description: tr("booking.series.intro"),
-                      start: tr("booking.event.starts_at"),
-                      add: tr("booking.series.add"),
-                      save: tr("booking.series.save"),
-                      close: tr("booking.common.close"),
-                      done: tr("booking.series.done", { count: "{count}" }),
-                      failed: tr("platform.errors.validation"),
-                    }}
-                  />
-                ) : null}
-              </div>
-              {series.length ? (
-                <ul className="flex flex-wrap gap-2 text-sm">
-                  {series.map((x) => (
-                    <li key={x.id}>
-                      <a href={`/admin/sessions/${x.id}?tab=details`} className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 hover:bg-muted">
-                        <span className="first-letter:uppercase">{formatDate(x.startsAt, locale)} · {brusselsTime(x.startsAt)}</span>
-                        {!x.publishedAt ? <span className="text-muted-foreground">({tr("booking.series.draft")})</span> : x.status === "cancelled" ? <span className="text-muted-foreground">({tr("booking.status.cancelled")})</span> : null}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-muted-foreground">{tr("booking.series.none")}</p>
-              )}
-            </section>
-          ) : null}
-        </Surface>
+          <Surface flush aria-label={session.eventCategory === "webinar" ? tr("booking.event.webinar_details") : tr("booking.event.details")} data-testid="event-settings">
+            {(() => {
+              const editable = canOverride && !cancelled;
+              const isWebinar = session.eventCategory === "webinar";
+              const edit = tr("booking.settings.edit");
+              const values = {
+                id,
+                updatedAt: session.updatedAt.toISOString(),
+                isWebinar,
+                title: session.title,
+                description: session.description ?? {},
+                startsLocal: localInput(session.startsAt),
+                endsLocal: localInput(session.endsAt),
+                capacity: session.capacitySeats ?? 0,
+                location: session.location ?? "",
+                price: price && price.amountCents > 0 ? (price.amountCents / 100).toFixed(2) : "",
+                memberPrice: memberPrice ? (memberPrice.amountCents / 100).toFixed(2) : "",
+                isMemberOnly: session.isMemberOnly,
+                webinarGeekUrl: session.webinarGeekUrl ?? "",
+                webinarGeekBroadcastId: session.webinarGeekBroadcastId ?? "",
+                questions: session.registrationQuestions.map((q) => ({ key: q.key, label: q.label["nl-BE"], options: q.options, required: q.required })),
+                networkingEnabled: session.networkingEnabled,
+                networkingTopics: session.networkingTopics,
+              };
+              const labels = {
+                title: localized(tr("booking.templates.name")),
+                description: localized(tr("booking.templates.description")),
+                startsAt: tr("booking.event.starts_at"),
+                endsAt: tr("booking.event.ends_at"),
+                seats: tr("booking.templates.capacity_seats"),
+                location: tr("booking.templates.location"),
+                price: tr("booking.event.price"),
+                pricing: { free: tr("booking.settings.free"), paid: tr("booking.settings.paid"), member: tr("booking.settings.member_price"), memberHint: tr("booking.settings.member_price_hint"), membersOnly: tr("booking.settings.members_only_label") },
+                webinarGeekUrl: tr("booking.event.webinargeek_url"),
+                webinarGeekUrlHint: tr("booking.event.webinargeek_url_hint"),
+                webinarGeekId: tr("booking.event.webinargeek_id"),
+                webinarGeekIdHint: tr("booking.event.webinargeek_id_hint"),
+                webinarGeekPick: tr("booking.event.webinargeek_pick"),
+                webinarGeekPickHint: tr("booking.event.webinargeek_pick_hint"),
+                none: "—",
+                questions: {
+                  hint: tr("booking.questions.edit_hint"),
+                  label: tr("booking.questions.label"),
+                  options: tr("booking.questions.options"),
+                  optionsHint: tr("booking.questions.options_hint"),
+                  required: tr("booking.questions.required"),
+                  add: tr("booking.questions.add"),
+                  remove: tr("booking.questions.remove"),
+                },
+                networking: { enabled: tr("booking.networking.enabled"), topics: tr("booking.networking.topics"), topicsHint: tr("booking.networking.topics_hint") },
+                save: tr("booking.common.save"),
+                saving: tr("booking.common.saving"),
+                saved: tr("booking.common.saved"),
+                errors: { ...errors, validation: tr("platform.errors.validation") },
+              };
+              const form = (part: EventPart) => (editable ? <EventDetailsForm part={part} initial={values} labels={labels} broadcasts={broadcasts} /> : null);
+              const descriptionText = show(session.description ?? {}, locale);
+              const visibleNetworkers = networkers.filter((n) => !n.hiddenAt).length;
+              return (
+                <>
+                  <SettingRow title={tr("booking.settings.name")} editLabel={edit} summary={<span className="line-clamp-1">{show(session.title, locale)} · {descriptionText || tr("booking.settings.no_description")}</span>} testId="setting-name">
+                    {form("name")}
+                  </SettingRow>
+                  <SettingRow
+                    title={tr("booking.settings.when")}
+                    editLabel={edit}
+                    summary={<span className="first-letter:uppercase">{[`${formatDate(session.startsAt, locale)} · ${brusselsTime(session.startsAt)}–${brusselsTime(session.endsAt)}`, isWebinar ? null : session.location, tr("booking.settings.seats", { count: session.capacitySeats ?? 0 })].filter(Boolean).join(" · ")}</span>}
+                    testId="setting-when"
+                  >
+                    {form("when")}
+                  </SettingRow>
+                  <SettingRow
+                    title={tr("booking.settings.price")}
+                    editLabel={edit}
+                    summary={[
+                      price && price.amountCents > 0 ? formatMoney(price.amountCents, locale) : tr("booking.settings.free"),
+                      memberPrice ? tr("booking.settings.members_price", { price: formatMoney(memberPrice.amountCents, locale) }) : null,
+                      session.isMemberOnly ? tr("booking.settings.members_only") : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    testId="setting-price"
+                  >
+                    {form("price")}
+                  </SettingRow>
+                  {isWebinar ? (
+                    <SettingRow
+                      title={tr("booking.settings.webinargeek")}
+                      editLabel={edit}
+                      wide
+                      summary={
+                        session.webinarGeekUrl ? (
+                          <a href={session.webinarGeekUrl} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+                            {session.webinarGeekUrl}
+                          </a>
+                        ) : (
+                          tr("booking.settings.not_linked")
+                        )
+                      }
+                      testId="setting-webinargeek"
+                    >
+                      {form("webinargeek")}
+                    </SettingRow>
+                  ) : null}
+                  <SettingRow
+                    title={tr("booking.settings.media")}
+                    editLabel={edit}
+                    wide
+                    summary={[
+                      tr(session.imageFileId ? "booking.settings.image" : "booking.settings.no_image"),
+                      tr("booking.settings.files", { count: materials.length }),
+                      materials.length ? tr(session.materialsReleasedAt ? "booking.settings.shared" : "booking.settings.not_shared") : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    testId="setting-media"
+                  >
+                    {editable ? (
+                      <EventMediaPanel
+                        sessionId={id}
+                        imageUrl={session.imageFileId ? `/api/public/files/${session.imageFileId}` : null}
+                        materials={materials}
+                        releasedAt={session.materialsReleasedAt ? formatDateTime(session.materialsReleasedAt, locale) : null}
+                        labels={{
+                          artwork: tr("booking.event.artwork"),
+                          artworkHint: tr("booking.event.artwork_hint"),
+                          artworkAlt: tr("booking.event.artwork_alt", { title: show(session.title, locale) }),
+                          materials: tr("booking.event.materials"),
+                          materialsHint: tr("booking.event.materials_hint"),
+                          noMaterials: tr("booking.event.no_materials"),
+                          upload: tr("booking.event.upload"),
+                          uploading: tr("booking.event.uploading"),
+                          remove: tr("booking.common.delete"),
+                          released: tr("booking.event.materials_released", { date: "{date}" }),
+                          notReleased: tr("booking.event.materials_hidden"),
+                          release: tr("booking.event.release_materials"),
+                          unrelease: tr("booking.event.hide_materials"),
+                          errors: { ...errors, validation: tr("platform.errors.validation"), file_too_large: tr("booking.event.file_too_large"), image_type_not_allowed: tr("booking.event.image_type"), svg_not_allowed: tr("booking.event.image_type") },
+                        }}
+                      />
+                    ) : null}
+                  </SettingRow>
+                  {isWebinar ? null : (
+                    <>
+                      <SettingRow
+                        title={tr("booking.settings.questions")}
+                        editLabel={edit}
+                        summary={<span className="line-clamp-1">{[tr("booking.settings.questions_count", { count: session.registrationQuestions.length }), ...session.registrationQuestions.map((q) => q.label["nl-BE"])].join(" · ")}</span>}
+                        testId="setting-questions"
+                      >
+                        {form("questions")}
+                      </SettingRow>
+                      <SettingRow
+                        title={tr("booking.settings.networking")}
+                        editLabel={edit}
+                        summary={session.networkingEnabled ? tr("booking.settings.networking_on", { count: visibleNetworkers }) : tr("booking.settings.off")}
+                        testId="setting-networking"
+                      >
+                        {editable ? (
+                          <div className="grid gap-5">
+                            {form("networking")}
+                            {session.networkingEnabled ? (
+                              <section className="grid gap-2 border-t border-border pt-4" data-testid="event-networking">
+                                <h3 className="text-sm font-semibold">{tr("booking.networking.staff_title")}</h3>
+                                {networkers.length ? (
+                                  <ul className="grid gap-1 text-sm">
+                                    {networkers.map((n) => (
+                                      <li key={n.personId} className="flex items-center justify-between gap-3">
+                                        <a href={`/admin/persons/${n.personId}`} className={cn("min-w-0 truncate hover:underline", n.hiddenAt && "text-muted-foreground line-through")}>
+                                          {`${n.firstName ?? ""} ${n.lastName ?? ""}`.trim()}
+                                          {n.headline ? <span className="text-muted-foreground"> · {n.headline}</span> : null}
+                                        </a>
+                                        {canWrite ? <HideCardButton personId={n.personId} hidden={!!n.hiddenAt} labels={{ hide: tr("booking.networking.hide"), show: tr("booking.networking.show") }} /> : null}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <p className="text-sm text-muted-foreground">{tr("booking.networking.staff_none")}</p>
+                                )}
+                              </section>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </SettingRow>
+                    </>
+                  )}
+                  {canOverride ? (
+                    <SettingRow
+                      title={tr("booking.settings.series")}
+                      editLabel={edit}
+                      testId="event-series"
+                      summary={
+                        series.length ? (
+                          <span className="mt-1 flex flex-wrap gap-1.5">
+                            {series.map((x) => (
+                              <a key={x.id} href={`/admin/sessions/${x.id}?tab=details`} className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-foreground hover:bg-muted">
+                                <span className="first-letter:uppercase">
+                                  {formatDate(x.startsAt, locale)} · {brusselsTime(x.startsAt)}
+                                </span>
+                                {!x.publishedAt ? <span className="text-muted-foreground">({tr("booking.series.draft")})</span> : x.status === "cancelled" ? <span className="text-muted-foreground">({tr("booking.status.cancelled")})</span> : null}
+                              </a>
+                            ))}
+                          </span>
+                        ) : (
+                          tr("booking.series.none")
+                        )
+                      }
+                      action={
+                        !cancelled ? (
+                          <RepeatEventDialog
+                            sessionId={id}
+                            labels={{
+                              trigger: tr("booking.series.repeat"),
+                              title: tr("booking.series.repeat"),
+                              description: tr("booking.series.intro"),
+                              start: tr("booking.event.starts_at"),
+                              add: tr("booking.series.add"),
+                              save: tr("booking.series.save"),
+                              close: tr("booking.common.close"),
+                              done: tr("booking.series.done", { count: "{count}" }),
+                              failed: tr("platform.errors.validation"),
+                            }}
+                          />
+                        ) : null
+                      }
+                    />
+                  ) : null}
+                </>
+              );
+            })()}
+          </Surface>
+        </div>
       ) : null}
 
       {tab === "lead" && showLead ? (

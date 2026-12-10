@@ -181,7 +181,7 @@ export const resolveEmailContent = action(
 /** The rows an `upcoming` block shows right now, for the canvas (read-only): the same rule the preview and the send apply. */
 export const previewUpcomingList = action(
   { name: "email.upcoming_preview", audience: "staff", permission: "email.write", input: UpcomingListInput, audit: false },
-  async (ctx, input) => (await resolveUpcoming(ctx.tx, input, ctx.now)).map((row) => ({ id: row.id, title: row.title, startsAt: row.startsAt.toISOString() })),
+  async (ctx, input) => (await resolveUpcoming(ctx.tx, input, ctx.now)).map((row) => ({ id: row.id, title: row.title, startsAt: row.startsAt.toISOString(), location: row.location ?? null })),
 );
 
 /**

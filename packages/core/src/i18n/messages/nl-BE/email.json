@@ -414,7 +414,8 @@
       "upcoming_kind_lc_night_sessions": "nachtsessies",
       "upcoming_kind_lc_webinars": "webinars",
       "upcoming_when_any": "zonder datumgrens",
-      "upcoming_when_days": "in de komende {days} dagen"
+      "upcoming_when_days": "in de komende {days} dagen",
+      "picker_change": "Ander kiezen"
     },
     "preview": {
       "title": "Voorbeeld van sjabloon",

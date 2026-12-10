@@ -21,7 +21,7 @@
  * `fallback` (or absent) everyone else.
  */
 import { promotionLastMoment, SPACE_SCALE, type Block, type BlockAlign, type BlockStyle, type ButtonBlock, type ColumnsBlock, type EventBlock, type LeafBlock, type UpcomingKind, type WebinarBlock } from "@beam/core/email";
-import { formatDate, formatDateTime, formatMoney, t, URL_SEGMENT, type Locale } from "@beam/core/i18n";
+import { dateParts, formatDate, formatDateTime, formatMoney, t, URL_SEGMENT, type Locale } from "@beam/core/i18n";
 import { BRAND, type Brand } from "../layout/brand";
 import type { Warning } from "./a11y";
 import { escapeKeepingTokens, markdownToHtml } from "./markdown";
@@ -33,11 +33,11 @@ export type ProductCard = { id: string; name: string; sku: string; priceCents: n
  * `opensForCustomersAt` (R2): set while the session is a Lead Magnet in its lead window with no
  * general seat left; null or absent otherwise.
  */
-export type EventCard = { id: string; title: string; startsAt: Date | string; url: string; active: boolean; opensForCustomersAt?: Date | string | null };
+export type EventCard = { id: string; title: string; startsAt: Date | string; url: string; active: boolean; opensForCustomersAt?: Date | string | null; imageFileId?: string | null; location?: string | null };
 /** Webinar's card (`webinar.getWebinarCards`, R2); unknown, draft, cancelled and archived webinars have no card. */
 export type WebinarCard = { id: string; title: string; startsAt: Date | string | null; landingUrl: string };
 /** One row of an `upcoming` block: what is coming, when, and where its button leads (the event page, the booking page or the webinar's landing page). */
-export type UpcomingItem = { id: string; title: string; startsAt: Date | string; url: string };
+export type UpcomingItem = { id: string; title: string; startsAt: Date | string; url: string; location?: string | null };
 /** An active commerce promotion with a code (`commerce.listPromotionOptions`); a promotion that is not active has no card. */
 export type PromotionCard = { id: string; code: string; endsAt: Date | string | null };
 /** The rule of one `upcoming` block, by block id: the resolver answers with that block's rows. */
@@ -143,6 +143,11 @@ function buttonMjml(label: string, href: string, style: ButtonBlock["style"], br
   return `<mj-button href="${attr(href)}" ${colours} font-size="${brand.bodySize}px" font-weight="600" border-radius="${brand.buttonRadius ?? 15}px" inner-padding="14px 30px" padding="12px 40px"${extra}>${escapeKeepingTokens(label)}</mj-button>`;
 }
 
+/** The artwork on top of a card, rounded; nothing without one. */
+function cardImage(src: string | null | undefined, extra: string): string {
+  return src ? `<mj-image src="${attr(src)}" alt="" border-radius="12px" padding="8px 40px 4px"${extra} />` : "";
+}
+
 function leafMjml(block: LeafBlock, ctx: LeafCtx): string {
   const { brand, locale } = ctx;
   switch (block.type) {
@@ -169,10 +174,14 @@ function leafMjml(block: LeafBlock, ctx: LeafCtx): string {
       }
       const url = `${SHOP_BASE_URL}/${URL_SEGMENT[locale]}/account/shop/${encodeURIComponent(card.sku)}`;
       const price = block.showPrice && card.priceCents !== null ? `<p style="margin:4px 0 0;color:${brand.text}">${formatMoney(card.priceCents, locale)}</p>` : "";
+      const image = cardImage(card.imageUrl, look(block, "first"));
       return [
-        `<mj-text padding="8px 40px"${look(block, "first")}><p style="margin:0;font-weight:700;color:${brand.text}">${escapeKeepingTokens(card.name)}</p>${price}</mj-text>`,
+        image,
+        `<mj-text padding="8px 40px"${image ? "" : look(block, "first")}><p style="margin:0;font-weight:700;color:${brand.text}">${escapeKeepingTokens(card.name)}</p>${price}</mj-text>`,
         buttonMjml(block.ctaLabel, url, "primary", brand, look(block, "last")),
-      ].join("\n");
+      ]
+        .filter(Boolean)
+        .join("\n");
     }
     case "event": {
       const card = ctx.cards.events[block.sessionId];
@@ -180,13 +189,17 @@ function leafMjml(block: LeafBlock, ctx: LeafCtx): string {
         ctx.warnings?.push({ code: "event_unavailable", locale, blockId: block.id, detail: block.sessionId });
         return "";
       }
-      const head = `<p style="margin:0;font-weight:700;color:${brand.text}">${escapeKeepingTokens(card.title)}</p><p style="margin:4px 0 0;color:${brand.text}">${formatDateTime(card.startsAt, locale, "long")}</p>`;
+      // Without artwork or a place this is the card as it always was (an older newsletter compiles the same).
+      const place = card.location ? `<p style="margin:4px 0 0;color:${brand.muted}">${escapeKeepingTokens(card.location)}</p>` : "";
+      const head = `<p style="margin:0;font-weight:700;color:${brand.text}">${escapeKeepingTokens(card.title)}</p><p style="margin:4px 0 0;color:${brand.text}">${formatDateTime(card.startsAt, locale, "long")}</p>${place}`;
+      const image = cardImage(card.imageFileId ? ctx.imageBaseUrl + card.imageFileId : null, look(block, "first"));
+      const top = image ? "" : look(block, "first");
       const opensAt = leadWindowOpensAt(block, card, ctx.choice);
       if (opensAt) {
         const notice = `<p style="margin:8px 0 0;color:${brand.text};font-weight:600">${escapeKeepingTokens(opensForYouText(opensAt, locale))}</p>`;
-        return [`<mj-text padding="8px 40px"${look(block, "first")}>${head}${notice}</mj-text>`, buttonMjml(t(locale, "email.blocks.event_view"), card.url, "secondary", brand, look(block, "last"))].join("\n");
+        return [image, `<mj-text padding="8px 40px"${top}>${head}${notice}</mj-text>`, buttonMjml(t(locale, "email.blocks.event_view"), card.url, "secondary", brand, look(block, "last"))].filter(Boolean).join("\n");
       }
-      return [`<mj-text padding="8px 40px"${look(block, "first")}>${head}</mj-text>`, buttonMjml(block.ctaLabel, card.url, "primary", brand, look(block, "last"))].join("\n");
+      return [image, `<mj-text padding="8px 40px"${top}>${head}</mj-text>`, buttonMjml(block.ctaLabel, card.url, "primary", brand, look(block, "last"))].filter(Boolean).join("\n");
     }
     case "webinar": {
       const card = webinarCardOf(block, ctx.cards);
@@ -206,14 +219,17 @@ function leafMjml(block: LeafBlock, ctx: LeafCtx): string {
         ctx.warnings?.push({ code: "upcoming_empty", locale, blockId: block.id, detail: block.kind });
         return "";
       }
-      // Each row as an event card: title, date and time, the block's button. The block's space above goes on the first row, the space below on the last.
-      const background = block.background ? ` container-background-color="${block.background}"` : "";
-      return rows
-        .flatMap((row, i) => [
-          `<mj-text padding="8px 40px"${i === 0 ? look(block, "first") : background}><p style="margin:0;font-weight:700;color:${brand.text}">${escapeKeepingTokens(row.title)}</p><p style="margin:4px 0 0;color:${brand.text}">${formatDateTime(row.startsAt, locale, "long")}</p></mj-text>`,
-          buttonMjml(block.ctaLabel, row.url, "primary", brand, i === rows.length - 1 ? look(block, "last") : background),
-        ])
-        .join("\n");
+      // One compact agenda: a date chip, then the title, weekday, time and place, and the block's button text as a link.
+      const line = `border-top:1px solid ${brand.border}`;
+      const items = rows
+        .map((row, i) => {
+          const p = dateParts(row.startsAt, locale);
+          const border = i === 0 ? "" : line;
+          const where = [`${p.weekday} ${p.time}`, row.location].filter(Boolean).join(" · ");
+          return `<tr><td width="60" style="padding:14px 12px 14px 0;vertical-align:top;${border}"><div style="width:52px;border:1px solid ${brand.border};border-radius:10px;text-align:center;padding:6px 0"><div style="font-size:11px;line-height:1.2;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:${brand.color}">${escapeKeepingTokens(p.month)}</div><div style="font-size:20px;line-height:1.2;font-weight:700;color:${brand.text}">${escapeKeepingTokens(p.day)}</div></div></td><td style="padding:14px 0;vertical-align:top;${border}"><a href="${attr(row.url)}" style="color:${brand.text};font-weight:700;text-decoration:none">${escapeKeepingTokens(row.title)}</a><div style="margin-top:2px;color:${brand.muted};font-size:14px">${escapeKeepingTokens(where)}</div><div style="margin-top:6px"><a href="${attr(row.url)}" style="color:${brand.color};font-weight:700;text-decoration:none">${escapeKeepingTokens(block.ctaLabel)} &rarr;</a></div></td></tr>`;
+        })
+        .join("");
+      return `<mj-text padding="8px 40px"${look(block)}><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${items}</table></mj-text>`;
     }
     case "promotion": {
       const card = ctx.cards.promotions?.[block.promotionId];

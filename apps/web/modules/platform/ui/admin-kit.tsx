@@ -73,6 +73,24 @@ export function MoreMenu({ label, items }: { label: string; items: { key: string
   );
 }
 
+/** The look of a row in `ActionMenu`: links and dialog triggers alike. */
+export const menuItem = "flex h-8 w-full items-center rounded-md px-2.5 text-left text-[0.8125rem] font-medium whitespace-nowrap hover:bg-muted";
+
+/** A labelled "Actions" button that opens a list of rows (links or pop-up triggers styled with `menuItem`); closed by the shell on Escape or a click outside. */
+export function ActionMenu({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <details className="relative" data-popover="" data-testid="action-menu">
+      <summary className="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[0.8125rem] font-semibold hover:bg-muted [&::-webkit-details-marker]:hidden">
+        {label}
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-3.5">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </summary>
+      <div className="absolute right-0 z-20 mt-1.5 grid min-w-56 gap-0.5 rounded-xl border border-border bg-card p-1.5 shadow-lg">{children}</div>
+    </details>
+  );
+}
+
 /** A row of filters and switches above the data. */
 export function Toolbar({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn("flex flex-wrap items-center gap-2", className)}>{children}</div>;

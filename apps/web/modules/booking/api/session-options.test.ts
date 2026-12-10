@@ -43,7 +43,7 @@ describe("listSessionOptions", () => {
   it("offers only published, live sessions that have not started, soonest first", async () => {
     const rows = await list();
     expect(rows.map((r) => r.sessionId)).toEqual([id.day, id.lecture, id.concert]);
-    expect(rows[2]).toEqual({ sessionId: id.concert, kind: "event", title: "Sound concert", startsAt: at(72), imageFileId: null });
+    expect(rows[2]).toEqual({ sessionId: id.concert, kind: "event", title: "Sound concert", startsAt: at(72), imageFileId: null, location: null });
   });
 
   it("narrows by kind and searches the title of the locale", async () => {

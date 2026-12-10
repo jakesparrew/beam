@@ -301,6 +301,9 @@ export default async function MyBookingPage({
             accept: tr("booking.networking.accept"),
             decline: tr("booking.networking.decline"),
             connected: tr("booking.networking.connected"),
+            yourCard: tr("booking.networking.your_card"),
+            editCard: tr("booking.networking.edit_card"),
+            wantsToMeet: tr("booking.networking.wants_to_meet"),
             failed: tr("booking.errors.generic"),
           }}
         />

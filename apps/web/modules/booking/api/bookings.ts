@@ -249,12 +249,12 @@ export async function getSessionCards(tx: DbOrTx, sessionIds: string[], locale: 
 export async function listSessionOptions(
   db: DbOrTx,
   input: { locale: Locale; now: Date; limit: number; kind?: "event" | "session"; q?: string; ids?: string[] },
-): Promise<Array<{ sessionId: string; kind: SessionKind; title: string; startsAt: Date; imageFileId: string | null }>> {
+): Promise<Array<{ sessionId: string; kind: SessionKind; title: string; startsAt: Date; imageFileId: string | null; location: string | null }>> {
   if (input.ids && !input.ids.length) return [];
   const title = sql<string>`${sessions.title}->>${input.locale}`;
   const q = input.q?.trim();
   return db
-    .select({ sessionId: sessions.id, kind: sessions.kind, title, startsAt: sessions.startsAt, imageFileId: sessions.imageFileId })
+    .select({ sessionId: sessions.id, kind: sessions.kind, title, startsAt: sessions.startsAt, imageFileId: sessions.imageFileId, location: sessions.location })
     .from(sessions)
     .where(
       and(

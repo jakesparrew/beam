@@ -414,7 +414,8 @@
       "upcoming_kind_lc_night_sessions": "night sessions",
       "upcoming_kind_lc_webinars": "webinars",
       "upcoming_when_any": "with no date limit",
-      "upcoming_when_days": "in the next {days} days"
+      "upcoming_when_days": "in the next {days} days",
+      "picker_change": "Choose another"
     },
     "preview": {
       "title": "Template preview",

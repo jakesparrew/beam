@@ -299,7 +299,8 @@
       "step_content": "Titel en beschrijving",
       "step_planning": "Datum en plaatsen",
       "step_access": "Prijs en toegang",
-      "search_guests": "Zoek een deelnemer"
+      "search_guests": "Zoek een deelnemer",
+      "actions": "Acties"
     },
     "templates": {
       "title": "Planning",
@@ -1071,7 +1072,10 @@
       "staff_none": "Nog niemand heeft het aangevinkt.",
       "hide": "Verbergen",
       "show": "Terug tonen",
-      "hidden": "verborgen"
+      "hidden": "verborgen",
+      "your_card": "Jouw kaartje",
+      "edit_card": "Aanpassen",
+      "wants_to_meet": "Wil met je kennismaken"
     },
     "transfer": {
       "trigger": "Ticket doorgeven",
@@ -1090,6 +1094,36 @@
       "done": "{count} concept(en) gemaakt.",
       "draft": "concept",
       "none": "Nog geen andere data."
+    },
+    "settings": {
+      "edit": "Wijzigen",
+      "name": "Naam en uitleg",
+      "when": "Wanneer en waar",
+      "price": "Prijs en toegang",
+      "webinargeek": "WebinarGeek",
+      "media": "Beeld en materiaal",
+      "questions": "Vragen bij inschrijving",
+      "networking": "Deelnemers verbinden",
+      "series": "Andere data",
+      "seats": "{count} plaatsen",
+      "free": "Gratis",
+      "paid": "Betalend",
+      "members_price": "leden {price}",
+      "members_only": "alleen leden",
+      "member_price": "Prijs voor leden (EUR)",
+      "member_price_hint": "Leeg laten: leden betalen de gewone prijs, of minder via hun abonnement.",
+      "members_only_label": "Alleen leden kunnen boeken",
+      "no_description": "nog geen uitleg",
+      "linked": "Gekoppeld",
+      "not_linked": "Nog niet gekoppeld",
+      "image": "beeld",
+      "no_image": "geen beeld",
+      "files": "{count, plural, one {# bestand} other {# bestanden}}",
+      "shared": "gedeeld",
+      "not_shared": "nog niet gedeeld",
+      "questions_count": "{count, plural, =0 {Geen vragen} one {# vraag} other {# vragen}}",
+      "networking_on": "Aan · {count, plural, =0 {nog niemand doet mee} one {# deelnemer doet mee} other {# deelnemers doen mee}}",
+      "off": "Uit"
     }
   }
 }

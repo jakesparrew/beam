@@ -112,6 +112,23 @@ describe("blocksToMjml", () => {
     expect(result.warnings.map((w) => w.code)).toEqual(expect.arrayContaining(["product_unavailable", "event_unavailable"]));
   });
 
+  it("shows the artwork of an event or product on top, and the place under the event's date", () => {
+    const withArt: ResolvedCards = {
+      products: { [PRODUCT]: { ...CARDS.products[PRODUCT]!, imageUrl: "https://beam.be/files/card.jpg" } },
+      events: { [SESSION]: { ...CARDS.events[SESSION]!, imageFileId: "f1", location: "Gent" } },
+    };
+    const blocks: Block[] = [
+      { id: "pr00000009", type: "product", productId: PRODUCT, showPrice: true, ctaLabel: "Buy" },
+      { id: "ev00000009", type: "event", sessionId: SESSION, ctaLabel: "Reserve a seat" },
+    ];
+    const mjml = blocksToMjml(blocks, { locale: "en", cards: withArt, imageBaseUrl: "https://beam.be/api/public/files/" });
+    expect(mjml).toContain('<mj-image src="https://beam.be/files/card.jpg"');
+    expect(mjml).toContain('<mj-image src="https://beam.be/api/public/files/f1"');
+    expect(mjml).toMatch(/Breathwork evening<\/p><p[^>]*>[^<]+<\/p><p[^>]*>Gent<\/p>/);
+    // Without them a card is as it was.
+    expect(blocksToMjml(blocks, { locale: "en", cards: CARDS })).not.toContain("<mj-image");
+  });
+
   it("collects card references across columns and variants", () => {
     expect(cardRefs([ALL_BLOCKS])).toEqual({ productIds: [PRODUCT], sessionIds: [SESSION], webinarIds: [], upcoming: [], promotionIds: [] });
   });

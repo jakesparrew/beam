@@ -5,7 +5,7 @@
  * request, and email or phone once both said yes. Texts come from the page.
  */
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Button, cn } from "@beam/ui";
 import { answerToConnect, askToConnect, saveMyNetworkingCard } from "../../actions/networking";
 import type { GuestToMeet } from "../../server/networking";
@@ -29,6 +29,9 @@ export type NetworkingLabels = {
   accept: string;
   decline: string;
   connected: string;
+  yourCard: string;
+  editCard: string;
+  wantsToMeet: string;
   failed: string;
 };
 
@@ -40,11 +43,45 @@ type Props = {
 
 const text = (v: FormDataEntryValue | null): string => (typeof v === "string" ? v : "");
 const FIELD = "min-h-11 w-full rounded-md border border-border bg-background px-3 text-sm";
+const initials = (name: string) => name.split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase();
+
+/** A guest's card: initials, name, line, what they look for, and topics (the ones in common first and dark). */
+function GuestCard({ name, headline, lookingFor, topics, mine, children, highlight, own }: { name: string; headline?: string | null; lookingFor?: string | null; topics: string[]; mine: readonly string[]; children?: ReactNode; highlight?: boolean; own?: boolean }) {
+  const sorted = [...topics].sort((a, b) => Number(mine.includes(b)) - Number(mine.includes(a)));
+  return (
+    <div className={cn("grid content-start gap-2 rounded-xl bg-[#f6efdf] p-3.5 text-sm", highlight && "ring-2 ring-[#212842]")}>
+      <div className="flex items-center gap-3">
+        {own ? null : (
+          <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-[#212842] text-[0.8125rem] font-semibold text-white">
+            {initials(name)}
+          </span>
+        )}
+        <span className="grid min-w-0">
+          <span className="font-semibold">{name}</span>
+          {headline ? <span className="text-[0.8125rem]">{headline}</span> : null}
+        </span>
+      </div>
+      {lookingFor ? <span className="text-muted-foreground">{lookingFor}</span> : null}
+      {sorted.length ? (
+        <span className="flex flex-wrap gap-1">
+          {sorted.map((t) => (
+            <span key={t} className={cn("rounded-full px-2 py-0.5 text-[0.75rem]", mine.includes(t) ? "bg-[#212842] text-white" : "bg-white")}>
+              {t}
+            </span>
+          ))}
+        </span>
+      ) : null}
+      {children}
+    </div>
+  );
+}
 
 export function NetworkingPanel({ sessionId, data, labels }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // A saved card shows as a card; the form opens on "Edit" (or when there is none yet).
+  const [editing, setEditing] = useState(!data.optedIn || !data.card);
 
   async function run(fn: () => Promise<{ ok: boolean }>, done?: string) {
     setBusy(true);
@@ -52,7 +89,10 @@ export function NetworkingPanel({ sessionId, data, labels }: Props) {
     try {
       const res = await fn();
       setNote(res.ok ? (done ?? null) : labels.failed);
-      if (res.ok) router.refresh();
+      if (res.ok) {
+        setEditing(false);
+        router.refresh();
+      }
     } finally {
       setBusy(false);
     }
@@ -77,12 +117,32 @@ export function NetworkingPanel({ sessionId, data, labels }: Props) {
   }
 
   const card = data.card;
+  const mine = card?.topics ?? [];
+  const common = (topics: string[]) => topics.filter((t) => mine.includes(t)).length;
+  // Requests waiting for my answer first, then the guests I have most in common with.
+  const guests = [...data.guests].sort((a, b) => Number(b.connection?.status === "requested" && !b.connection.askedByMe) - Number(a.connection?.status === "requested" && !a.connection.askedByMe) || common(b.topics) - common(a.topics));
   return (
     <section className="grid gap-4 rounded-2xl border border-border p-4" data-testid="networking">
       <div className="grid gap-1">
         <h2 className="font-display text-xl">{labels.title}</h2>
         <p className="text-sm text-muted-foreground">{labels.intro}</p>
       </div>
+      {!editing && card && data.optedIn ? (
+        <div className="grid gap-2">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <GuestCard own name={labels.yourCard} headline={card.headline} lookingFor={card.lookingFor} topics={card.topics} mine={mine}>
+              <Button type="button" size="sm" variant="outline" className="justify-self-start" onClick={() => setEditing(true)}>
+                {labels.editCard}
+              </Button>
+            </GuestCard>
+          </div>
+          {note ? (
+            <span role="status" className="text-sm">
+              {note}
+            </span>
+          ) : null}
+        </div>
+      ) : (
       <form onSubmit={save} className="grid gap-3">
         <label className="flex min-h-11 items-center gap-3 font-medium">
           <input type="checkbox" name="optIn" defaultChecked={data.optedIn} className="size-5" />
@@ -130,28 +190,21 @@ export function NetworkingPanel({ sessionId, data, labels }: Props) {
           ) : null}
         </div>
       </form>
+      )}
 
       {data.optedIn ? (
         <div className="grid gap-3 border-t border-border pt-4">
           <h3 className="font-semibold">{labels.others}</h3>
-          {data.guests.length ? (
+          {guests.length ? (
             <ul className="grid gap-3 sm:grid-cols-2">
-              {data.guests.map((g) => (
-                <li key={g.personId} className="grid content-start gap-1.5 rounded-xl bg-[#f6efdf] p-3 text-sm">
-                  <span className="font-semibold">{g.name}</span>
-                  {g.headline ? <span>{g.headline}</span> : null}
-                  {g.lookingFor ? <span className="text-muted-foreground">{g.lookingFor}</span> : null}
-                  {g.topics.length ? (
-                    <span className="flex flex-wrap gap-1">
-                      {g.topics.map((t) => (
-                        <span key={t} className="rounded-full bg-white px-2 py-0.5 text-[0.75rem]">
-                          {t}
-                        </span>
-                      ))}
-                    </span>
-                  ) : null}
+              {guests.map((g) => {
+                const incoming = g.connection?.status === "requested" && !g.connection.askedByMe;
+                return (
+                <li key={g.personId}>
+                  <GuestCard name={g.name} headline={g.headline} lookingFor={g.lookingFor} topics={g.topics} mine={mine} highlight={incoming}>
+                  {incoming ? <span className="font-medium">{labels.wantsToMeet}</span> : null}
                   {g.contact ? (
-                    <span className="grid" data-testid="contact">
+                    <span className="grid rounded-lg bg-white px-3 py-2" data-testid="contact">
                       <span className="font-medium">{labels.connected}</span>
                       {g.contact.email ? <a href={`mailto:${g.contact.email}`} className="underline">{g.contact.email}</a> : null}
                       {g.contact.phone ? <a href={`tel:${g.contact.phone}`} className="underline">{g.contact.phone}</a> : null}
@@ -166,14 +219,16 @@ export function NetworkingPanel({ sessionId, data, labels }: Props) {
                       </Button>
                     </span>
                   ) : g.connection ? (
-                    <span className={cn("text-muted-foreground")}>{g.connection.askedByMe ? labels.asked : ""}</span>
+                    <span className="text-muted-foreground">{g.connection.askedByMe ? labels.asked : ""}</span>
                   ) : (
-                    <Button type="button" size="sm" variant="outline" className="justify-self-start" disabled={busy} onClick={() => void run(() => askToConnect({ sessionId, otherPersonId: g.personId }))}>
+                    <Button type="button" size="sm" className="justify-self-start" disabled={busy} onClick={() => void run(() => askToConnect({ sessionId, otherPersonId: g.personId }))}>
                       {labels.connect}
                     </Button>
                   )}
+                  </GuestCard>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           ) : (
             <p className="text-sm text-muted-foreground">{labels.nobody}</p>

@@ -299,7 +299,8 @@
       "step_content": "Title and description",
       "step_planning": "Date and places",
       "step_access": "Price and access",
-      "search_guests": "Find a guest"
+      "search_guests": "Find a guest",
+      "actions": "Actions"
     },
     "templates": {
       "title": "Planning",
@@ -1071,7 +1072,10 @@
       "staff_none": "Nobody has ticked it yet.",
       "hide": "Hide",
       "show": "Show again",
-      "hidden": "hidden"
+      "hidden": "hidden",
+      "your_card": "Your card",
+      "edit_card": "Edit",
+      "wants_to_meet": "Would like to meet you"
     },
     "transfer": {
       "trigger": "Pass the ticket on",
@@ -1090,6 +1094,36 @@
       "done": "{count} draft(s) made.",
       "draft": "draft",
       "none": "No other dates yet."
+    },
+    "settings": {
+      "edit": "Edit",
+      "name": "Name and description",
+      "when": "When and where",
+      "price": "Price and access",
+      "webinargeek": "WebinarGeek",
+      "media": "Image and materials",
+      "questions": "Questions at sign-up",
+      "networking": "Connect participants",
+      "series": "Other dates",
+      "seats": "{count} seats",
+      "free": "Free",
+      "paid": "Paid",
+      "members_price": "members {price}",
+      "members_only": "members only",
+      "member_price": "Member price (EUR)",
+      "member_price_hint": "Leave empty: members pay the normal price, or less through their membership.",
+      "members_only_label": "Only members can book",
+      "no_description": "no description yet",
+      "linked": "Linked",
+      "not_linked": "Not linked yet",
+      "image": "image",
+      "no_image": "no image",
+      "files": "{count, plural, one {# file} other {# files}}",
+      "shared": "shared",
+      "not_shared": "not shared yet",
+      "questions_count": "{count, plural, =0 {No questions} one {# question} other {# questions}}",
+      "networking_on": "On · {count, plural, =0 {nobody yet} one {# participant} other {# participants}}",
+      "off": "Off"
     }
   }
 }

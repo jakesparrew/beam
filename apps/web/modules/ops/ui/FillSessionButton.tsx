@@ -35,7 +35,7 @@ export type FillSessionLabels = {
 
 type State = { kind: "idle" } | { kind: "busy" } | { kind: "preview"; audience: FillAudience } | { kind: "error"; message: string };
 
-export function FillSessionButton({ sessionId, labels, size = "sm" }: { sessionId: string; labels: FillSessionLabels; size?: "sm" | "default" }) {
+export function FillSessionButton({ sessionId, labels, size = "sm", triggerClassName }: { sessionId: string; labels: FillSessionLabels; size?: "sm" | "default"; triggerClassName?: string }) {
   const router = useRouter();
   const [state, setState] = useState<State>({ kind: "idle" });
   const fail = (code: string) => setState({ kind: "error", message: labels.errors[code] ?? labels.error });
@@ -57,9 +57,15 @@ export function FillSessionButton({ sessionId, labels, size = "sm" }: { sessionI
   const dialogOpen = state.kind !== "idle";
   return (
     <>
-      <Button size={size} variant="outline" className="shrink-0" disabled={state.kind === "busy"} onClick={() => void preview()} data-testid="fill-session">
-        {labels.mail}
-      </Button>
+      {triggerClassName ? (
+        <button type="button" className={triggerClassName} disabled={state.kind === "busy"} onClick={() => void preview()} data-testid="fill-session">
+          {labels.mail}
+        </button>
+      ) : (
+        <Button size={size} variant="outline" className="shrink-0" disabled={state.kind === "busy"} onClick={() => void preview()} data-testid="fill-session">
+          {labels.mail}
+        </Button>
+      )}
       <Dialog open={dialogOpen} onOpenChange={(o) => (o ? null : setState({ kind: "idle" }))}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

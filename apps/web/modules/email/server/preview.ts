@@ -189,6 +189,8 @@ export function resolveCardsFor(tx: DbOrTx, locale: Locale, now: Date = new Date
           url: url ?? `${appOrigin()}${s.bookUrl}`,
           active: startsAt.getTime() > now.getTime(),
           opensForCustomersAt: s.opensForCustomersAt ?? null,
+          imageFileId: s.imageFileId,
+          location: s.location,
         };
       }
     } catch (error) {

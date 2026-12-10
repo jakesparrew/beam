@@ -71,6 +71,8 @@ const UpdateSessionInput = z.object({
   notes: z.string().trim().max(5000).nullish(),
   claimWindowMinutes: z.number().int().min(10).max(2880).optional(),
   priceCents: PriceCents.optional(),
+  /** Sent with `priceCents`: the members' price of the ticket, null = none. */
+  memberPriceCents: PriceCents.nullable().optional(),
   webinarGeekUrl: WebinarGeekUrl.nullish(),
   webinarGeekBroadcastId: WebinarGeekBroadcastId.nullish(),
   registrationQuestions: RegistrationQuestionsSchema.optional(),
@@ -134,9 +136,9 @@ const eventSku = (sessionId: string): string => `EVT-${sessionId.replace(/-/g, "
  * product, so the booking is `free`); otherwise the event's own ticket product, created or
  * re-priced through commerce, so payment runs through the normal order and Stripe checkout.
  */
-async function eventProductId(ctx: Ctx, sessionId: string, title: LocalizedText, priceCents: number): Promise<string | null> {
+async function eventProductId(ctx: Ctx, sessionId: string, title: LocalizedText, priceCents: number, memberPriceCents?: number | null): Promise<string | null> {
   if (priceCents === 0) return null;
-  const { productId } = await upsertEventTicketProduct(ctx.tx, ctx, { sku: eventSku(sessionId), name: title, amountCents: priceCents });
+  const { productId } = await upsertEventTicketProduct(ctx.tx, ctx, { sku: eventSku(sessionId), name: title, amountCents: priceCents, ...(memberPriceCents !== undefined ? { memberAmountCents: memberPriceCents } : {}) });
   return productId;
 }
 
@@ -285,7 +287,7 @@ export const updateSession = action(
       creditCost: input.creditCost ?? current.creditCost,
       productId:
         isEvent && input.priceCents !== undefined
-          ? await eventProductId(ctx, current.id, title, input.priceCents)
+          ? await eventProductId(ctx, current.id, title, input.priceCents, input.memberPriceCents)
           : input.productId === undefined
             ? current.productId
             : input.productId,

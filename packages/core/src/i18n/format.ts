@@ -71,6 +71,13 @@ export function formatDateTime(date: Date | string, locale: Locale, style: DateS
   return dateFormat(locale, { dateStyle: style, timeStyle: "short" }).format(toDate(date));
 }
 
+/** Day, short month, short weekday and time of a moment in Brussels (the date chip and line of event cards); no trailing dots. */
+export function dateParts(date: Date | string, locale: Locale): { day: string; month: string; weekday: string; time: string } {
+  const d = toDate(date);
+  const part = (o: Intl.DateTimeFormatOptions) => dateFormat(locale, o).format(d).replace(/\.$/, "");
+  return { day: part({ day: "numeric" }), month: part({ month: "short" }), weekday: part({ weekday: "short" }), time: part({ timeStyle: "short" }) };
+}
+
 function toDate(value: Date | string): Date {
   const d = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) throw new TypeError(`invalid date: ${String(value)}`);

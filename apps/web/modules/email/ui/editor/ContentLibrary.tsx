@@ -14,8 +14,8 @@
  * Both read `listEmailContent` (`email.write`), which searches on the server and returns at most
  * 50 rows per group. Titles and dates are in the language of the open tab.
  */
-import { useCallback, useEffect, useState, type RefObject } from "react";
-import { Button, cn, Combobox, Input, type ComboboxOption } from "@beam/ui";
+import { useEffect, useState, type RefObject } from "react";
+import { Button, cn, Input } from "@beam/ui";
 import { promotionLastMoment } from "@beam/core/email";
 import { formatDate, formatDateTime, formatMoney, type Locale } from "@beam/core/i18n";
 import { listEmailContent } from "../../actions";
@@ -170,55 +170,65 @@ export type ContentPickerProps = {
 };
 
 export function ContentPicker({ kind, value, chosen, locale, labels, disabled, onPick, onClear }: ContentPickerProps) {
-  const { rows } = useContent(locale, "", kind);
-  // Every row this picker has shown, so the picked option can be turned back into its item.
-  const [found, setFound] = useState<Record<string, ContentItem>>({});
-  const known: Record<string, ContentItem> = { ...found, ...Object.fromEntries((rows ?? []).map((r) => [r.id, r])), ...(chosen ? { [chosen.id]: chosen } : {}) };
-  const option = useCallback((item: ContentItem): ComboboxOption => ({ value: item.id, label: item.title, hint: contentFact(item, locale, labels) }), [locale, labels]);
-  const options = [...(chosen && !(rows ?? []).some((r) => r.id === chosen.id) ? [chosen] : []), ...(rows ?? [])].map(option);
-  // Stable, or the combobox would search again on every render.
-  const search = useCallback(
-    async (term: string) => {
-      const result = await listEmailContent({ locale, kind, q: term });
-      const items = result.ok ? result.data : [];
-      setFound((f) => ({ ...f, ...Object.fromEntries(items.map((r) => [r.id, r])) }));
-      return items.map(option);
-    },
-    [locale, kind, option],
-  );
-  return (
-    <div className="grid gap-1.5" data-native-undo="" data-testid={`content-picker-${kind}`}>
-      <Combobox
-        options={options}
-        value={value ?? ""}
-        disabled={disabled}
-        initialCount={8}
-        aria-label={lab(labels, `picker_${kind}`)}
-        labels={{ placeholder: lab(labels, `picker_${kind}`), search: lab(labels, "picker_search"), noMatch: lab(labels, "picker_no_match"), more: lab(labels, "picker_more") }}
-        onSearch={search}
-        onChange={(id) => {
-          const item = known[id];
-          if (item) onPick(item);
-        }}
-      />
-      {value !== null ? (
-        <div className="flex items-start gap-2 rounded-md border bg-card p-2">
-          {chosen ? <Thumb item={chosen} /> : null}
-          <span className="grid min-w-0 flex-1">
-            {chosen ? (
-              <>
-                <span className="text-sm leading-snug">{chosen.title}</span>
-                <span className="text-xs text-muted-foreground tabular-nums">{contentFact(chosen, locale, labels)}</span>
-              </>
-            ) : (
-              <span className="text-xs text-muted-foreground">{lab(labels, chosen === null ? "card_missing" : "content_loading")}</span>
-            )}
-          </span>
+  const [q, setQ] = useState("");
+  // The list shows while nothing is chosen, and after "Choose another".
+  const [browsing, setBrowsing] = useState(false);
+  const { rows, loading } = useContent(locale, q, kind);
+  if (value !== null && !browsing) {
+    return (
+      <div className="flex items-center gap-3 rounded-xl border bg-card p-2" data-testid={`content-picker-${kind}`}>
+        {chosen ? <Thumb item={chosen} /> : null}
+        <span className="grid min-w-0 flex-1 gap-0.5">
+          {chosen ? (
+            <>
+              <span className="line-clamp-2 text-sm leading-snug font-medium">{chosen.title}</span>
+              <span className="truncate text-xs text-muted-foreground tabular-nums">{contentFact(chosen, locale, labels)}</span>
+            </>
+          ) : (
+            <span className="text-xs text-muted-foreground">{lab(labels, chosen === null ? "card_missing" : "content_loading")}</span>
+          )}
+        </span>
+        <span className="grid gap-1">
+          <Button type="button" size="sm" variant="outline" className="h-7 px-2" disabled={disabled} onClick={() => setBrowsing(true)} data-testid="content-picker-change">
+            {lab(labels, "picker_change")}
+          </Button>
           <Button type="button" size="sm" variant="ghost" className="h-7 px-2" disabled={disabled} onClick={onClear} data-testid="content-picker-clear">
             {lab(labels, "picker_clear")}
           </Button>
-        </div>
-      ) : null}
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className="grid gap-2" data-native-undo="" data-testid={`content-picker-${kind}`}>
+      <div className="relative">
+        <Icon name="search" className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground" />
+        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={lab(labels, "picker_search")} aria-label={lab(labels, `picker_${kind}`)} maxLength={80} className="h-9 pl-8 text-sm" disabled={disabled} />
+      </div>
+      <div className={cn("grid max-h-80 content-start gap-1.5 overflow-y-auto", loading && rows !== null && "opacity-60")} aria-busy={loading} role="listbox" aria-label={lab(labels, `picker_${kind}`)}>
+        {rows === null ? <p className="text-xs text-muted-foreground">{lab(labels, "content_loading")}</p> : null}
+        {rows !== null && !loading && !rows.length ? <p className="text-xs text-muted-foreground">{lab(labels, "picker_no_match")}</p> : null}
+        {(rows ?? []).map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="option"
+            aria-selected={item.id === value}
+            disabled={disabled}
+            onClick={() => {
+              onPick(item);
+              setBrowsing(false);
+            }}
+            className={cn("flex min-h-14 items-center gap-3 rounded-xl border bg-card p-2 text-left hover:border-foreground/40 hover:bg-muted/50", item.id === value && "border-foreground")}
+          >
+            <Thumb item={item} />
+            <span className="grid min-w-0 gap-0.5">
+              <span className="line-clamp-2 text-sm leading-snug font-medium">{item.title}</span>
+              <span className="truncate text-xs text-muted-foreground tabular-nums">{[contentFact(item, locale, labels), item.location].filter(Boolean).join(" · ")}</span>
+            </span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

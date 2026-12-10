@@ -1,13 +1,29 @@
 "use client";
 /**
- * Owner requirements 4 and 5 on `/admin/sessions/[id]` of an event or webinar: the edit form
- * (title, description, venue, start and end, capacity, price with 0 = free, WebinarGeek link and
- * broadcast id; `updateSession`) and the media panel (artwork, presentations and supporting
- * materials, and "share with participants"). Texts come from the page.
+ * Owner requirements 4 and 5 on `/admin/sessions/[id]` of an event or webinar, as a short list of
+ * parts (`SettingRow`): each shows a one-line summary and opens a pop-up with only its own fields.
+ * `EventDetailsForm` is the form of one part (name, when and where, price and access, WebinarGeek,
+ * questions, networking) and saves only those fields (`updateSession`); `EventMediaPanel` holds
+ * the artwork, presentations and supporting materials. Texts come from the page.
  */
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { Alert, AlertDescription, Button, FormField, Input, LocalizedInput, type LocalizedInputLabels, type LocalizedValue } from "@beam/ui";
+import { createContext, useContext, useState, type FormEvent, type ReactNode } from "react";
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  cn,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  FormField,
+  Input,
+  LocalizedInput,
+  type LocalizedInputLabels,
+  type LocalizedValue,
+} from "@beam/ui";
 import { updateSession } from "../actions/sessions";
 import { addSessionMaterial, removeSessionImage, removeSessionMaterial, setMaterialsReleased, uploadSessionImage } from "../actions/event-media";
 import { eurosToCents } from "./session-form";
@@ -26,6 +42,40 @@ function errorText(res: Result, errors: Record<string, string>): string | null {
   return (errors[reason] ?? errors.validation ?? reason) + fields;
 }
 
+/** Closes the pop-up of the part being edited, after a save. */
+const CloseSetting = createContext<(() => void) | null>(null);
+
+/** One line of the event settings: its title, a summary, and "Edit" opening a pop-up with `children`; `action` sits beside it instead (or as well). */
+export function SettingRow({ title, summary, editLabel, children, action, wide, testId }: { title: string; summary: ReactNode; editLabel: string; children?: ReactNode; action?: ReactNode; wide?: boolean; testId?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex items-center gap-4 border-b border-border px-5 py-3.5 last:border-b-0" data-testid={testId}>
+      <div className="min-w-0 flex-1">
+        <p className="text-[0.8125rem] font-semibold">{title}</p>
+        <div className="mt-0.5 text-[0.8125rem] text-muted-foreground">{summary}</div>
+      </div>
+      {action}
+      {children ? (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild>
+            <Button type="button" variant="outline" size="sm">
+              {editLabel}
+            </Button>
+          </DialogTrigger>
+          <DialogContent className={cn(wide && "sm:max-w-2xl")}>
+            <DialogHeader>
+              <DialogTitle>{title}</DialogTitle>
+            </DialogHeader>
+            <CloseSetting.Provider value={() => setOpen(false)}>{children}</CloseSetting.Provider>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+    </div>
+  );
+}
+
+export type EventPart = "name" | "when" | "price" | "webinargeek" | "questions" | "networking";
+
 export type EventDetailsValues = {
   id: string;
   updatedAt: string;
@@ -38,6 +88,9 @@ export type EventDetailsValues = {
   location: string;
   /** The current public price in euro ("" when free). */
   price: string;
+  /** The members' price in euro ("" when members pay the public price). */
+  memberPrice: string;
+  isMemberOnly: boolean;
   webinarGeekUrl: string;
   webinarGeekBroadcastId: string;
   questions: Array<{ key: string; label: string; options: string[]; required: boolean }>;
@@ -64,23 +117,26 @@ export type EventDetailsLabels = WebinarGeekFieldLabels & {
   seats: string;
   location: string;
   price: string;
-  priceHint: string;
+  pricing: { free: string; paid: string; member: string; memberHint: string; membersOnly: string };
   save: string;
   saving: string;
   saved: string;
   errors: Record<string, string>;
-  questions: { title: string; hint: string; label: string; options: string; optionsHint: string; required: string; add: string; remove: string };
-  networking: { title: string; enabled: string; topics: string; topicsHint: string };
+  questions: { hint: string; label: string; options: string; optionsHint: string; required: string; add: string; remove: string };
+  networking: { enabled: string; topics: string; topicsHint: string };
 };
 
-export function EventDetailsForm({ initial, broadcasts = [], labels }: { initial: EventDetailsValues; broadcasts?: BroadcastChoice[]; labels: EventDetailsLabels }) {
+/** The form of one part of the event settings; saves only that part's fields, then closes its pop-up. */
+export function EventDetailsForm({ part, initial, broadcasts = [], labels }: { part: EventPart; initial: EventDetailsValues; broadcasts?: BroadcastChoice[]; labels: EventDetailsLabels }) {
   const router = useRouter();
+  const close = useContext(CloseSetting);
   const [title, setTitle] = useState(initial.title);
   const [description, setDescription] = useState(initial.description);
+  const [paid, setPaid] = useState(initial.price !== "");
   const [questions, setQuestions] = useState<QuestionDraft[]>(initial.questions.map((q) => ({ ...q, options: q.options.join(", ") })));
   const setQuestion = (i: number, patch: Partial<QuestionDraft>) => setQuestions((qs) => qs.map((q, j) => (j === i ? { ...q, ...patch } : q)));
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   /** The questions as stored: an existing one keeps its key, so answers already given stay with it. */
   function questionsOut() {
@@ -93,112 +149,151 @@ export function EventDetailsForm({ initial, broadcasts = [], labels }: { initial
       });
   }
 
+  /** The fields of this part, or the label of a field that does not read. */
+  function fieldsOf(f: FormData): Record<string, unknown> | { invalid: string } {
+    switch (part) {
+      case "name":
+        return { title, description: LOCALES.some((l) => (description[l] ?? "").trim()) ? description : null };
+      case "when":
+        return { startsAt: str(f.get("startsAt")), endsAt: str(f.get("endsAt")), capacitySeats: Number(str(f.get("capacity"))), ...(initial.isWebinar ? {} : { location: str(f.get("location")) || null }) };
+      case "price": {
+        const price = paid ? str(f.get("price")) : "";
+        const member = paid ? str(f.get("memberPrice")) : "";
+        const priceCents = eurosToCents(price);
+        const memberCents = member ? eurosToCents(member) : null;
+        if (Number.isNaN(priceCents)) return { invalid: labels.price };
+        if (memberCents !== null && Number.isNaN(memberCents)) return { invalid: labels.pricing.member };
+        // Only a changed price touches the product (an event may still use a product picked earlier).
+        const changed = price !== initial.price || member !== initial.memberPrice;
+        return { isMemberOnly: f.get("membersOnly") === "on", ...(changed ? { priceCents, memberPriceCents: memberCents } : {}) };
+      }
+      case "webinargeek":
+        return { webinarGeekUrl: str(f.get("webinarGeekUrl")) || null, webinarGeekBroadcastId: str(f.get("webinarGeekBroadcastId")) || null };
+      case "questions":
+        return { registrationQuestions: questionsOut() };
+      case "networking":
+        return { networkingEnabled: f.get("networkingEnabled") === "on", networkingTopics: csv(str(f.get("networkingTopics"))).slice(0, 12) };
+    }
+  }
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const f = new FormData(event.currentTarget);
-    const price = str(f.get("price"));
-    const priceCents = eurosToCents(price);
-    if (Number.isNaN(priceCents)) {
-      setMessage({ error: true, text: `${labels.errors.validation ?? "validation"} (${labels.price})` });
-      return;
-    }
+    const fields = fieldsOf(new FormData(event.currentTarget));
+    if ("invalid" in fields) return setError(`${labels.errors.validation ?? "validation"} (${String(fields.invalid)})`);
     setPending(true);
-    setMessage(null);
+    setError(null);
     try {
-      const res = await updateSession({
-        id: initial.id,
-        expectedUpdatedAt: initial.updatedAt,
-        title,
-        description: LOCALES.some((l) => (description[l] ?? "").trim()) ? description : null,
-        startsAt: str(f.get("startsAt")),
-        endsAt: str(f.get("endsAt")),
-        capacitySeats: Number(str(f.get("capacity"))),
-        location: str(f.get("location")) || null,
-        // Only a changed price touches the product (an event may still use a product picked earlier).
-        ...(price !== initial.price ? { priceCents } : {}),
-        ...(initial.isWebinar
-          ? { webinarGeekUrl: str(f.get("webinarGeekUrl")) || null, webinarGeekBroadcastId: str(f.get("webinarGeekBroadcastId")) || null }
-          : { registrationQuestions: questionsOut(), networkingEnabled: f.get("networkingEnabled") === "on", networkingTopics: csv(str(f.get("networkingTopics"))).slice(0, 12) }),
-      });
-      const failed = errorText(res, labels.errors);
-      setMessage(failed ? { error: true, text: failed } : { error: false, text: labels.saved });
-      if (!failed) router.refresh();
+      const failed = errorText(await updateSession({ id: initial.id, expectedUpdatedAt: initial.updatedAt, ...fields }), labels.errors);
+      if (failed) return setError(failed);
+      close?.();
+      router.refresh();
     } finally {
       setPending(false);
     }
   }
 
+  const choice = (on: boolean) => cn("h-10 flex-1 rounded-lg border text-sm font-semibold transition-colors", on ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted");
   return (
-    <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4" noValidate data-testid="event-details-form">
-      {message ? (
-        <Alert variant={message.error ? "destructive" : "default"} role={message.error ? "alert" : "status"}>
-          <AlertDescription>{message.text}</AlertDescription>
+    <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4" noValidate data-testid={`event-part-${part}`}>
+      {error ? (
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      <LocalizedInput name="title" value={title} onChange={setTitle} locales={LOCALES} labels={labels.title} />
-      <LocalizedInput name="description" value={description} onChange={setDescription} locales={LOCALES} labels={labels.description} multiline />
-      <div className="grid gap-4 sm:grid-cols-3">
-        <FormField label={labels.startsAt} required>
-          <Input name="startsAt" type="datetime-local" defaultValue={initial.startsLocal} required />
-        </FormField>
-        <FormField label={labels.endsAt} required>
-          <Input name="endsAt" type="datetime-local" defaultValue={initial.endsLocal} required />
-        </FormField>
-        <FormField label={labels.seats} required>
-          <Input name="capacity" type="number" min={0} defaultValue={initial.capacity} required />
-        </FormField>
-        <FormField label={labels.price} hint={labels.priceHint}>
-          <Input name="price" inputMode="decimal" placeholder="0" defaultValue={initial.price} />
-        </FormField>
-        <FormField label={labels.location}>
-          <Input name="location" maxLength={200} defaultValue={initial.location} />
-        </FormField>
-      </div>
-      {initial.isWebinar ? (
-        <WebinarGeekFields choices={broadcasts} url={initial.webinarGeekUrl} broadcastId={initial.webinarGeekBroadcastId} labels={labels} />
-      ) : (
+      {part === "name" ? (
         <>
-          <fieldset className="grid gap-3 border-t border-border pt-4">
-            <legend className="text-sm font-semibold">{labels.questions.title}</legend>
-            <p className="text-[0.8125rem] text-muted-foreground">{labels.questions.hint}</p>
-            {questions.map((q, i) => (
-              <div key={i} className="grid items-end gap-3 sm:grid-cols-[2fr_2fr_auto_auto]">
-                <FormField label={labels.questions.label}>
-                  <Input value={q.label} maxLength={200} onChange={(e) => setQuestion(i, { label: e.target.value })} />
-                </FormField>
-                <FormField label={labels.questions.options}>
-                  <Input value={q.options} maxLength={500} placeholder={labels.questions.optionsHint} title={labels.questions.optionsHint} onChange={(e) => setQuestion(i, { options: e.target.value })} />
-                </FormField>
-                <label className="flex h-9 items-center gap-2 text-sm">
+          <LocalizedInput name="title" value={title} onChange={setTitle} locales={LOCALES} labels={labels.title} />
+          <LocalizedInput name="description" value={description} onChange={setDescription} locales={LOCALES} labels={labels.description} multiline />
+        </>
+      ) : null}
+      {part === "when" ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label={labels.startsAt} required>
+            <Input name="startsAt" type="datetime-local" defaultValue={initial.startsLocal} required />
+          </FormField>
+          <FormField label={labels.endsAt} required>
+            <Input name="endsAt" type="datetime-local" defaultValue={initial.endsLocal} required />
+          </FormField>
+          <FormField label={labels.seats} required>
+            <Input name="capacity" type="number" min={0} defaultValue={initial.capacity} required />
+          </FormField>
+          {initial.isWebinar ? null : (
+            <FormField label={labels.location}>
+              <Input name="location" maxLength={200} defaultValue={initial.location} />
+            </FormField>
+          )}
+        </div>
+      ) : null}
+      {part === "price" ? (
+        <>
+          <div className="flex gap-2" role="group" aria-label={labels.price}>
+            <button type="button" className={choice(!paid)} aria-pressed={!paid} onClick={() => setPaid(false)}>
+              {labels.pricing.free}
+            </button>
+            <button type="button" className={choice(paid)} aria-pressed={paid} onClick={() => setPaid(true)}>
+              {labels.pricing.paid}
+            </button>
+          </div>
+          {paid ? (
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <FormField label={labels.price} required>
+                <Input name="price" inputMode="decimal" placeholder="0,00" defaultValue={initial.price} autoFocus />
+              </FormField>
+              <FormField label={labels.pricing.member} hint={labels.pricing.memberHint}>
+                <Input name="memberPrice" inputMode="decimal" placeholder="—" defaultValue={initial.memberPrice} />
+              </FormField>
+            </div>
+          ) : null}
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="membersOnly" defaultChecked={initial.isMemberOnly} />
+            {labels.pricing.membersOnly}
+          </label>
+        </>
+      ) : null}
+      {part === "webinargeek" ? <WebinarGeekFields choices={broadcasts} url={initial.webinarGeekUrl} broadcastId={initial.webinarGeekBroadcastId} labels={labels} /> : null}
+      {part === "questions" ? (
+        <div className="grid gap-3">
+          <p className="text-[0.8125rem] text-muted-foreground">{labels.questions.hint}</p>
+          {questions.map((q, i) => (
+            <div key={i} className="grid gap-2 rounded-lg border border-border p-3">
+              <FormField label={labels.questions.label}>
+                <Input value={q.label} maxLength={200} onChange={(e) => setQuestion(i, { label: e.target.value })} />
+              </FormField>
+              <FormField label={labels.questions.options}>
+                <Input value={q.options} maxLength={500} placeholder={labels.questions.optionsHint} onChange={(e) => setQuestion(i, { options: e.target.value })} />
+              </FormField>
+              <div className="flex items-center justify-between gap-3">
+                <label className="flex items-center gap-2 text-sm">
                   <input type="checkbox" checked={q.required} onChange={(e) => setQuestion(i, { required: e.target.checked })} />
                   {labels.questions.required}
                 </label>
-                <Button type="button" variant="ghost" size="sm" className="h-9" onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))}>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))}>
                   {labels.questions.remove}
                 </Button>
               </div>
-            ))}
-            {questions.length < MAX_QUESTIONS ? (
-              <div>
-                <Button type="button" variant="outline" size="sm" onClick={() => setQuestions((qs) => [...qs, { key: "", label: "", options: "", required: false }])}>
-                  + {labels.questions.add}
-                </Button>
-              </div>
-            ) : null}
-          </fieldset>
-          <fieldset className="grid gap-3 border-t border-border pt-4">
-            <legend className="text-sm font-semibold">{labels.networking.title}</legend>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="networkingEnabled" defaultChecked={initial.networkingEnabled} />
-              {labels.networking.enabled}
-            </label>
-            <FormField label={labels.networking.topics} hint={labels.networking.topicsHint}>
-              <Input name="networkingTopics" maxLength={600} defaultValue={initial.networkingTopics.join(", ")} />
-            </FormField>
-          </fieldset>
+            </div>
+          ))}
+          {questions.length < MAX_QUESTIONS ? (
+            <div>
+              <Button type="button" variant="outline" size="sm" onClick={() => setQuestions((qs) => [...qs, { key: "", label: "", options: "", required: false }])}>
+                + {labels.questions.add}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {part === "networking" ? (
+        <>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="networkingEnabled" defaultChecked={initial.networkingEnabled} />
+            {labels.networking.enabled}
+          </label>
+          <FormField label={labels.networking.topics} hint={labels.networking.topicsHint}>
+            <Input name="networkingTopics" maxLength={600} defaultValue={initial.networkingTopics.join(", ")} />
+          </FormField>
         </>
-      )}
-      <div>
+      ) : null}
+      <div className="flex justify-end">
         <Button type="submit" disabled={pending}>
           {pending ? labels.saving : labels.save}
         </Button>

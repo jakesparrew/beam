@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Block, BlockDocument, PromotionBlock, UpcomingBlock } from "@beam/core/email";
-import { formatDateTime } from "@beam/core/i18n";
+import { dateParts, formatDateTime } from "@beam/core/i18n";
 import { checkAccessibility } from "./a11y";
 import { compileMarketing, hasLiveContent } from "./compile";
 import { OLD_DOC, OLD_FOOTER as footer } from "./old-document.fixture";
@@ -19,7 +19,7 @@ const GONE = "66666666-6666-4666-8666-666666666666";
 const upcoming: UpcomingBlock = { id: "up00000001", type: "upcoming", kind: "events", count: 2, withinDays: 30, ctaLabel: "Reserve your place" };
 const promotion: PromotionBlock = { id: "pr00000001", type: "promotion", promotionId: PROMO, text: "Ten percent off your next {{first_name|own}} package." };
 const ROWS: UpcomingItem[] = [
-  { id: "a", title: "Sound concert & tea", startsAt: "2027-05-01T18:00:00.000Z", url: "https://beam.be/en/events/sound-concert" },
+  { id: "a", title: "Sound concert & tea", startsAt: "2027-05-01T18:00:00.000Z", url: "https://beam.be/en/events/sound-concert", location: "Gent" },
   { id: "b", title: "Breathwork evening", startsAt: "2027-05-08T17:30:00.000Z", url: "https://beam.be/en/events/breathwork" },
   { id: "c", title: "Third in line", startsAt: "2027-05-15T17:30:00.000Z", url: "https://beam.be/en/events/third" },
 ];
@@ -34,16 +34,20 @@ const cards = (over: Partial<ResolvedCards> = {}): ResolvedCards => ({
 const doc = (blocks: Block[]): BlockDocument => ({ schemaVersion: 1, locales: { en: blocks } });
 
 describe("the upcoming list", () => {
-  it("renders the first `count` rows the rule found: title, date and time, and the block's button to where the single card links", () => {
+  it("renders the first `count` rows the rule found as one agenda: a date chip, title, weekday, time and place, and the block's button text as a link", () => {
     const mjml = blocksToMjml([upcoming], { locale: "en", cards: cards() });
     expect(mjml).toContain("Sound concert &amp; tea");
     expect(mjml).toContain("Breathwork evening");
     expect(mjml).not.toContain("Third in line");
     // Brussels time, in the reader's language.
+    const p = dateParts(ROWS[0]!.startsAt, "en");
+    expect(p.time).toMatch(/8:00/);
+    expect(mjml).toContain(`>${p.month}</div>`);
+    expect(mjml).toContain(`${p.weekday} ${p.time} · Gent`);
+    expect(mjml).toContain(`${dateParts(ROWS[1]!.startsAt, "en").weekday} ${dateParts(ROWS[1]!.startsAt, "en").time}</div>`);
+    expect(mjml).not.toContain("<mj-button");
+    expect(mjml.match(/<a href="https:\/\/beam\.be\/en\/events\/(sound-concert|breathwork)"[^>]*>Reserve your place &rarr;<\/a>/g)).toHaveLength(2);
     const when = (i: number) => formatDateTime(ROWS[i]!.startsAt, "en", "long");
-    expect(when(0)).toMatch(/8:00/);
-    expect(mjml).toContain(when(0));
-    expect(mjml.match(/<mj-button href="https:\/\/beam\.be\/en\/events\/(sound-concert|breathwork)"[^>]*>Reserve your place<\/mj-button>/g)).toHaveLength(2);
     const text = blocksToText([upcoming], { locale: "en", cards: cards() });
     expect(text).toBe(
       [`Sound concert & tea\n${when(0)}\nReserve your place (https://beam.be/en/events/sound-concert)`, `Breathwork evening\n${when(1)}\nReserve your place (https://beam.be/en/events/breathwork)`].join("\n\n"),
@@ -65,13 +69,12 @@ describe("the upcoming list", () => {
     expect(result.warnings.filter((w) => w.code === "upcoming_empty")).toHaveLength(1);
   });
 
-  it("takes the block's own look: the space above on the first row, the space below on the last, the background on all", () => {
+  it("takes the block's own look on the agenda as a whole: the space above, the space below and the background", () => {
     const mjml = blocksToMjml([{ ...upcoming, spaceAbove: "l", spaceBelow: "none", background: "#fffaef" }], { locale: "en", cards: cards() });
-    expect(mjml.match(/container-background-color="#fffaef"/g)).toHaveLength(4);
+    expect(mjml.match(/<mj-text /g)).toHaveLength(1);
+    expect(mjml.match(/container-background-color="#fffaef"/g)).toHaveLength(1);
     expect(mjml.match(/padding-top="32px"/g)).toHaveLength(1);
     expect(mjml.match(/padding-bottom="0px"/g)).toHaveLength(1);
-    expect(mjml.indexOf('padding-top="32px"')).toBeLessThan(mjml.indexOf("Sound concert"));
-    expect(mjml.indexOf('padding-bottom="0px"')).toBeGreaterThan(mjml.indexOf("Breathwork evening"));
   });
 });
 
@@ -135,7 +138,7 @@ describe("both, in a document", () => {
     });
     const html = result.variants.default!.html;
     // Two rows at the top, one in the column; the code twice.
-    expect(html.match(/>\s*Reserve your place\s*</g)).toHaveLength(3);
+    expect(html.match(/>\s*Reserve your place &rarr;\s*</g)).toHaveLength(3);
     expect(html.match(/LENTE10/g)).toHaveLength(2);
     expect(asked).toMatchObject({ upcoming: [{ blockId: "up00000001", kind: "events", count: 2, withinDays: 30 }, { blockId: "up00000003", kind: "events", count: 1, withinDays: 30 }], promotionIds: [PROMO] });
     expect(result.warnings.filter((w) => w.code === "upcoming_empty" || w.code === "promotion_unavailable")).toEqual([]);

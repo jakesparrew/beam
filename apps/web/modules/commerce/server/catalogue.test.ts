@@ -154,6 +154,28 @@ describe("price versions (rule 4)", () => {
   });
 });
 
+describe("event tickets", () => {
+  it("keep a members' price only below the public one; no members' price is a member version at the public price", async () => {
+    const ticket = (input: Parameters<typeof cat.upsertEventTicketProductRecord>[1]) =>
+      h.db.transaction((tx) => cat.upsertEventTicketProductRecord(createCtx({ tx: tx, actor: staff, durableMode: "immediate" }), input));
+    const s = sku("EVT");
+    const { productId } = await ticket({ sku: s, name: full, amountCents: 4500, memberAmountCents: 3500 });
+    const price = async (audience: "public" | "member") => (await cat.getProductPrice(h.db, productId, audience))?.amountCents;
+    expect([await price("public"), await price("member")]).toEqual([4500, 3500]);
+    // Left out: the members' price stays.
+    await ticket({ sku: s, name: full, amountCents: 5000 });
+    expect([await price("public"), await price("member")]).toEqual([5000, 3500]);
+    // Cleared, or not below the public price: members pay the public price.
+    await ticket({ sku: s, name: full, amountCents: 5000, memberAmountCents: null });
+    expect(await price("member")).toBe(5000);
+    const versions = async () => (await h.db.select().from(priceVersions).where(and(eq(priceVersions.productId, productId), eq(priceVersions.audience, "member")))).length;
+    const before = await versions();
+    await ticket({ sku: s, name: full, amountCents: 5000, memberAmountCents: 6000 });
+    expect(await versions()).toBe(before);
+    expect(await price("member")).toBe(5000);
+  });
+});
+
 describe("person prices (rule 6)", () => {
   it("sets and revokes a person price, keeping the row as history", async () => {
     const person = await makePerson(h.db);

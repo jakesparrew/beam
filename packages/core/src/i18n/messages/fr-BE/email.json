@@ -414,7 +414,8 @@
       "upcoming_kind_lc_night_sessions": "séances de nuit",
       "upcoming_kind_lc_webinars": "webinaires",
       "upcoming_when_any": "sans limite de date",
-      "upcoming_when_days": "dans les {days} prochains jours"
+      "upcoming_when_days": "dans les {days} prochains jours",
+      "picker_change": "Choisir un autre"
     },
     "preview": {
       "title": "Aperçu du modèle",

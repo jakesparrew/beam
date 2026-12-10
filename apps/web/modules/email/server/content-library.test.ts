@@ -92,9 +92,9 @@ describe("BEAM content library", () => {
     for (const r of rows.filter((x) => x.startsAt)) expect(new Date(r.startsAt!).getTime()).toBeGreaterThan(Date.now());
     // Grouped in library order: events, sessions, the product groups, webinars.
     expect([...new Set(rows.map((r) => r.group))]).toEqual(["events", "sessions", "packages", "items", "webinars"]);
-    // A row is exactly these fields: nothing about people.
+    // A row is exactly these fields (the place is the session's own): nothing about people.
     const concert = rows.find((r) => r.id === id.concert)!;
-    expect(Object.keys(concert).sort()).toEqual(["group", "id", "imageUrl", "kind", "priceCents", "startsAt", "title"]);
+    expect(Object.keys(concert).sort()).toEqual(["group", "id", "imageUrl", "kind", "location", "priceCents", "startsAt", "title"]);
     expect(concert).toMatchObject({ kind: "event", group: "events", title: "Sound concert", priceCents: null });
     expect(concert.startsAt).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect(concert.imageUrl).toMatch(/^\/api\/public\/files\/[0-9a-f-]{36}$/);

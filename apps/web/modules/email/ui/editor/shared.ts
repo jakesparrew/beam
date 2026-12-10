@@ -37,7 +37,7 @@ export type ContentCards = Readonly<Record<string, ContentItem | null>>;
 export const cardKey = (kind: ContentKind, id: string) => `${kind}:${id}`;
 
 /** One row of an `upcoming` block as the canvas draws it (`previewUpcomingList`). */
-export type UpcomingPreview = { id: string; title: string; startsAt: string };
+export type UpcomingPreview = { id: string; title: string; startsAt: string; location?: string | null };
 /** What an `upcoming` block lists right now, by `upcomingKey`: the rows, null when they could not be read; absent while loading. */
 export type UpcomingLists = Readonly<Record<string, readonly UpcomingPreview[] | null>>;
 /** Blocks with the same rule in the same language show the same rows. */

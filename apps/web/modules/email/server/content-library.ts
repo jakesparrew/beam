@@ -44,6 +44,8 @@ export type ContentItem = {
   /** Public price of a product in cents; null otherwise. */
   priceCents: number | null;
   imageUrl: string | null;
+  /** An event or session only: where it takes place. */
+  location?: string | null;
   /** A promotion only: its name in the asked locale and the ISO moment it ends (null: no end). */
   note?: string | null;
   endsAt?: string | null;
@@ -77,6 +79,7 @@ const ofSession = (s: SessionOption): ContentItem => ({
   startsAt: s.startsAt.toISOString(),
   priceCents: null,
   imageUrl: imageUrl(s.imageFileId),
+  location: s.location,
 });
 const ofProduct = (p: ProductOption): ContentItem => ({ kind: "product", group: groupOfProduct(p.kind), id: p.productId, title: p.name, startsAt: null, priceCents: p.priceCents, imageUrl: imageUrl(p.imageFileId) });
 const ofWebinar = (w: WebinarOption): ContentItem => ({ kind: "webinar", group: "webinars", id: w.webinarId, title: w.title, startsAt: w.startsAt?.toISOString() ?? null, priceCents: null, imageUrl: null });
@@ -114,7 +117,7 @@ export async function resolveContent(tx: DbOrTx, input: z.infer<typeof ResolveCo
 }
 
 /** One row of an `upcoming` block: the item, when it starts and where its button leads. */
-export type UpcomingRow = { id: string; title: string; startsAt: Date; url: string };
+export type UpcomingRow = { id: string; title: string; startsAt: Date; url: string; location?: string | null };
 
 const DAY_MS = 86_400_000;
 /** How many of the soonest sessions or webinars one rule looks at before it gives up filling its rows. */
@@ -152,7 +155,7 @@ export async function resolveUpcoming(tx: DbOrTx, input: z.infer<typeof Upcoming
     } catch (error) {
       if (!(error instanceof NotImplementedError)) throw error;
     }
-    rows.push({ id: card.sessionId, title: card.title, startsAt: new Date(card.startsAt), url: url ?? `${appOrigin()}${card.bookUrl}` });
+    rows.push({ id: card.sessionId, title: card.title, startsAt: new Date(card.startsAt), url: url ?? `${appOrigin()}${card.bookUrl}`, location: card.location });
   }
   return rows;
 }

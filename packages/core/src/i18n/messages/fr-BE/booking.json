@@ -299,7 +299,8 @@
       "step_content": "Titre et description",
       "step_planning": "Date et places",
       "step_access": "Prix et accès",
-      "search_guests": "Chercher un participant"
+      "search_guests": "Chercher un participant",
+      "actions": "Actions"
     },
     "templates": {
       "title": "Planning",
@@ -1071,7 +1072,10 @@
       "staff_none": "Personne n'a encore coché la case.",
       "hide": "Masquer",
       "show": "Afficher à nouveau",
-      "hidden": "masqué"
+      "hidden": "masqué",
+      "your_card": "Ta carte",
+      "edit_card": "Modifier",
+      "wants_to_meet": "Souhaite faire ta connaissance"
     },
     "transfer": {
       "trigger": "Céder le billet",
@@ -1090,6 +1094,36 @@
       "done": "{count} brouillon(s) créé(s).",
       "draft": "brouillon",
       "none": "Pas encore d'autres dates."
+    },
+    "settings": {
+      "edit": "Modifier",
+      "name": "Nom et description",
+      "when": "Quand et où",
+      "price": "Prix et accès",
+      "webinargeek": "WebinarGeek",
+      "media": "Image et documents",
+      "questions": "Questions à l'inscription",
+      "networking": "Mettre les participants en contact",
+      "series": "Autres dates",
+      "seats": "{count} places",
+      "free": "Gratuit",
+      "paid": "Payant",
+      "members_price": "membres {price}",
+      "members_only": "membres uniquement",
+      "member_price": "Prix membres (EUR)",
+      "member_price_hint": "Vide : les membres paient le prix normal, ou moins via leur abonnement.",
+      "members_only_label": "Seuls les membres peuvent réserver",
+      "no_description": "pas encore de description",
+      "linked": "Lié",
+      "not_linked": "Pas encore lié",
+      "image": "image",
+      "no_image": "pas d'image",
+      "files": "{count, plural, one {# fichier} other {# fichiers}}",
+      "shared": "partagés",
+      "not_shared": "pas encore partagés",
+      "questions_count": "{count, plural, =0 {Aucune question} one {# question} other {# questions}}",
+      "networking_on": "Activé · {count, plural, =0 {personne pour l'instant} one {# participant} other {# participants}}",
+      "off": "Désactivé"
     }
   }
 }

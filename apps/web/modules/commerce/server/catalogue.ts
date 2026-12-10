@@ -296,7 +296,7 @@ export async function setProductActiveRecord(ctx: Ctx, input: z.output<typeof Se
  * and gets a price version when the amount changed. Free events have no product (booking clears
  * `product_id`).
  */
-export async function upsertEventTicketProductRecord(ctx: Ctx, input: { sku: string; name: LocalizedText; amountCents: number }): Promise<{ productId: string }> {
+export async function upsertEventTicketProductRecord(ctx: Ctx, input: { sku: string; name: LocalizedText; amountCents: number; memberAmountCents?: number | null }): Promise<{ productId: string }> {
   const fallback = ALL_LOCALES.map((l) => input.name[l]?.trim()).find(Boolean) ?? input.sku;
   const name = Object.fromEntries(ALL_LOCALES.map((l) => [l, input.name[l]?.trim() || fallback])) as LocalizedText;
   const [existing] = await ctx.tx.select({ id: products.id }).from(products).where(eq(products.sku, input.sku));
@@ -311,6 +311,13 @@ export async function upsertEventTicketProductRecord(ctx: Ctx, input: { sku: str
   }
   const current = await getProductPrice(ctx.tx, productId, "public", ctx.now);
   if (current?.amountCents !== input.amountCents) await addPriceVersionRecord(ctx, { productId, audience: "public", amountCents: input.amountCents });
+  if (input.memberAmountCents !== undefined) {
+    const member = priceVersionAt((await priceRowsFor(ctx.tx, [productId])).get(productId) ?? [], "member", ctx.now);
+    const lower = input.memberAmountCents !== null && input.memberAmountCents < input.amountCents ? input.memberAmountCents : null;
+    // ponytail: price versions are append-only, so "no member price" is a member version at the public price (the lowest price wins at checkout).
+    const wanted = lower ?? (member ? input.amountCents : null);
+    if (wanted !== null && member?.amountCents !== wanted) await addPriceVersionRecord(ctx, { productId, audience: "member", amountCents: wanted });
+  }
   return { productId };
 }
 

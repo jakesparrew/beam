@@ -231,7 +231,7 @@ export function getPersonOpenAccount(db: DbOrTx, personId: string): Promise<{ du
 }
 
 /** Booking: the ticket product behind an event price (create, or rename and re-price). */
-export function upsertEventTicketProduct(tx: Tx, ctx: Ctx, input: { sku: string; name: LocalizedText; amountCents: number }): Promise<{ productId: string }> {
+export function upsertEventTicketProduct(tx: Tx, ctx: Ctx, input: { sku: string; name: LocalizedText; amountCents: number; memberAmountCents?: number | null }): Promise<{ productId: string }> {
   return catalogueService().then((m) => m.upsertEventTicketProductRecord({ ...ctx, tx }, input));
 }
 

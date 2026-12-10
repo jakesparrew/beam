@@ -8,7 +8,7 @@ const text = (v: FormDataEntryValue | null): string => (typeof v === "string" ? 
 
 export type MessageGuestsLabels = { trigger: string; title: string; description: string; subject: string; body: string; send: string; close: string; sent: string; failed: string };
 
-export function MessageGuestsDialog({ sessionId, labels }: { sessionId: string; labels: MessageGuestsLabels }) {
+export function MessageGuestsDialog({ sessionId, labels, triggerClassName }: { sessionId: string; labels: MessageGuestsLabels; triggerClassName?: string }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -37,9 +37,15 @@ export function MessageGuestsDialog({ sessionId, labels }: { sessionId: string; 
       }}
     >
       <DialogTrigger asChild>
-        <Button type="button" variant="outline">
-          {labels.trigger}
-        </Button>
+        {triggerClassName ? (
+          <button type="button" className={triggerClassName}>
+            {labels.trigger}
+          </button>
+        ) : (
+          <Button type="button" variant="outline">
+            {labels.trigger}
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

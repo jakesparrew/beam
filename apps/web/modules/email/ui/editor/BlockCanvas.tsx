@@ -17,7 +17,7 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Badge, Button, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@beam/ui";
 import { BUTTON_RADIUS, EMAIL_FONTS, promotionLastMoment, resolveTheme, SPACE_SCALE, type Block, type BlockAlign, type BlockStyle, type BlockType, type DynamicCondition, type EmailTheme, type PromotionBlock, type UpcomingBlock } from "@beam/core/email";
-import { formatDate, formatDateTime, formatMoney, type Locale } from "@beam/core/i18n";
+import { dateParts, formatDate, formatDateTime, formatMoney, type Locale } from "@beam/core/i18n";
 import {
   allLists,
   allowedIn,
@@ -429,19 +429,33 @@ function UpcomingList({ block, onCta, ctx }: { block: UpcomingBlock; onCta: (v: 
     );
   }
   return (
-    <div className="grid gap-2" data-testid="upcoming-list">
-      <p className="font-sans text-xs" style={{ color: muted.color }}>
+    <div className="grid" data-testid="upcoming-list">
+      <p className="pb-1 font-sans text-xs" style={{ color: muted.color }}>
         {rule} · {lab(labels, "upcoming_live")}
       </p>
-      {rows.slice(0, block.count).map((row) => (
-        <div key={row.id} data-upcoming-id={row.id}>
-          <p className="font-bold">{row.title}</p>
-          <p className="mt-1">{formatDateTime(row.startsAt, locale, "long")}</p>
-          <div className="pt-5 pb-3">
-            <Pill value={block.ctaLabel} onChange={onCta} primary ctx={ctx} />
+      {rows.slice(0, block.count).map((row, i) => {
+        const p = dateParts(row.startsAt, locale);
+        return (
+          <div key={row.id} data-upcoming-id={row.id} className="flex gap-3 py-3.5" style={i ? { borderTop: `1px solid ${ctx.paper.border}` } : undefined}>
+            <div className="w-[52px] shrink-0 rounded-[10px] py-1.5 text-center" style={{ border: `1px solid ${ctx.paper.border}` }}>
+              <div className="text-[11px] leading-tight font-bold tracking-[0.06em] uppercase" style={{ color: ctx.paper.link }}>
+                {p.month}
+              </div>
+              <div className="text-xl leading-tight font-bold">{p.day}</div>
+            </div>
+            <div className="min-w-0">
+              <p className="font-bold">{row.title}</p>
+              <p className="mt-0.5 text-sm" style={{ color: muted.color }}>
+                {[`${p.weekday} ${p.time}`, row.location].filter(Boolean).join(" · ")}
+              </p>
+              {/* The button text is shared by every row: typed once, here on the first. */}
+              <p className="mt-1.5 font-bold" style={{ color: ctx.paper.link }}>
+                {i === 0 ? <InlineText value={block.ctaLabel} onChange={onCta} label={lab(labels, "field_cta")} placeholder={lab(labels, "button_placeholder")} disabled={ctx.disabled} className="inline-block" /> : block.ctaLabel} →
+              </p>
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -475,23 +489,26 @@ function Card({ block, ctaLabel, onCta, ctx }: { block: Extract<Block, { type: "
   if (!card) return <CardEmpty block={block} ctx={ctx} />;
   const fact = block.type === "product" ? (block.showPrice && card.priceCents !== null ? formatMoney(card.priceCents, locale) : "") : card.startsAt ? formatDateTime(card.startsAt, locale, "long") : "";
   const past = block.type === "event" && !!card.startsAt && new Date(card.startsAt).getTime() <= ctx.now;
+  // As the email: the artwork of an event or product on top, then name, date or price, and place.
+  const image = block.type === "webinar" ? null : card.imageUrl;
   return (
     <div data-testid="content-card" data-content-id={card.id}>
-      <div className="flex items-start gap-3">
-        {card.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- the artwork of the event or product, from the files route
-          <img src={card.imageUrl} alt="" draggable={false} className="size-14 shrink-0 rounded-sm object-cover" />
-        ) : null}
-        <div className="min-w-0">
-          <p className="font-bold">{card.title}</p>
-          {fact ? <p className="mt-1">{fact}</p> : null}
-          {past ? (
-            <p className="mt-1 text-sm font-sans" style={{ color: "#b4380a" }}>
-              {lab(labels, "card_past")}
-            </p>
-          ) : null}
-        </div>
-      </div>
+      {image ? (
+        // eslint-disable-next-line @next/next/no-img-element -- the artwork of the event or product, from the files route
+        <img src={image} alt="" draggable={false} className="mb-3 w-full rounded-xl object-cover" />
+      ) : null}
+      <p className="font-bold">{card.title}</p>
+      {fact ? <p className="mt-1">{fact}</p> : null}
+      {block.type === "event" && card.location ? (
+        <p className="mt-1" style={{ color: muted.color }}>
+          {card.location}
+        </p>
+      ) : null}
+      {past ? (
+        <p className="mt-1 font-sans text-sm" style={{ color: "#b4380a" }}>
+          {lab(labels, "card_past")}
+        </p>
+      ) : null}
       <div className="pt-5 pb-1">
         <Pill value={ctaLabel} onChange={onCta} primary ctx={ctx} />
       </div>

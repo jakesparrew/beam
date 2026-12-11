@@ -596,7 +596,13 @@
         "soldOut": "Uitverkocht",
         "tickets": "Tickets",
         "register": "Inschrijven",
-        "free": "Gratis"
+        "free": "Gratis",
+        "online": "Online",
+        "moreInfo": "Meer info",
+        "lessInfo": "Minder info",
+        "when": "Wanneer",
+        "where": "Waar",
+        "seats": "Plaatsen"
       },
       "gift": {
         "cta": "Geef een cadeaubon"

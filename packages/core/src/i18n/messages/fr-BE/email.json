@@ -681,7 +681,10 @@
         "tag": {
           "label": "Étiquette"
         }
-      }
+      },
+      "new_event": "Quel événement ?",
+      "new_event_later": "Le choisir plus tard dans l'éditeur",
+      "new_event_hint": "L'e-mail reprend la photo, le titre et une carte de l'événement avec un bouton d'inscription. Vous choisissez ensuite les destinataires ; l'envoi se fait par vous depuis la liste."
     },
     "report": {
       "frozen": "Chiffres figés le {date}",

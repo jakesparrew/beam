@@ -157,7 +157,7 @@ export async function createCampaignRecord(ctx: Ctx, input: CreateCampaignInput)
     await assertCampaignTemplate(tx, templateId, input.purpose);
   } else {
     const slug = await campaignTemplateSlug(tx, input.name, ctx.now);
-    ({ templateId } = await createTemplateRecord(ctx, { name: input.name, kind: "marketing", purpose: input.purpose, slug, ...(input.starter ? { starter: input.starter } : {}) }));
+    ({ templateId } = await createTemplateRecord(ctx, { name: input.name, kind: "marketing", purpose: input.purpose, slug, ...(input.starter ? { starter: input.starter } : {}), ...(input.starter === "event" && input.sessionId ? { sessionId: input.sessionId } : {}) }));
   }
   const [row] = await tx
     .insert(campaigns)

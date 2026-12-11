@@ -526,6 +526,13 @@
       "when": 1796746013459,
       "tag": "0074_webinar_conversions_view",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796944407803,
+      "tag": "0075_event_category_key",
+      "breakpoints": true
     }
   ]
 }

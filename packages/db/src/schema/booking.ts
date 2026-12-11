@@ -161,6 +161,11 @@ export const sessions = pgTable(
     productId: uuid().references((): AnyPgColumn => products.id),
     status: sessionsStatus().notNull().default("open"),
     eventCategory: sessionsEventCategory(),
+    /**
+     * A category staff added themselves (owner review, December 2026): a key in the setting
+     * `event_categories`, shown instead of the `event_category` name. The enum keeps the behaviour.
+     */
+    categoryKey: text(),
     partnerCompanyId: uuid().references((): AnyPgColumn => companies.id, { onDelete: "set null" }),
     publishedAt: tstz(),
     hasManualChanges: boolean().notNull().default(false),

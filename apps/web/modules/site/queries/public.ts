@@ -326,6 +326,12 @@ export type PublicEvent = {
   bookHref: string;
   /** Owner requirements 4 and 5: the event artwork, null or absent without one. */
   imageUrl?: string | null;
+  /** The description in this locale (the list shows two lines and the rest on "more"). */
+  description?: string | null;
+  /** `sessions.event_category` (lecture, webinar, experience, ...), for the label on the card. */
+  category?: string;
+  /** The name of a category staff added, shown instead of the built-in one. */
+  categoryLabel?: string | null;
   /**
    * R2 (rule 32, scenario 3): end of the open lead window of a Lead Magnet event (ISO), shown as
    * "Priority access for new guests until <date>"; null outside the window. Never a count or rank.
@@ -387,6 +393,9 @@ async function loadPublicEvents(locale: Locale, opts: { page: number; limit: num
       href: hrefs[r.sessionId] ?? bookSessionPath(locale, r.sessionId),
       bookHref: bookSessionPath(locale, r.sessionId),
       imageUrl: r.imageFileId ? fileUrl(r.imageFileId) : null,
+      description: pickText(r.description ?? null, locale) ?? null,
+      category: r.eventCategory,
+      categoryLabel: pickText(r.categoryLabel ?? null, locale),
       priorityUntil: leadWindowOpen({ isLeadMagnet: r.isLeadMagnet, leadWindowStartAt: starts.get(r.sessionId) ?? null, leadWindowEndAt: r.leadWindowEndAt }, now) ? iso(r.leadWindowEndAt) : null,
     }));
   return { items, page, hasMore };

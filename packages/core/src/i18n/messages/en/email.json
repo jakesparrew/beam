@@ -681,7 +681,10 @@
         "tag": {
           "label": "Tag"
         }
-      }
+      },
+      "new_event": "Which event?",
+      "new_event_later": "Choose it later in the editor",
+      "new_event_hint": "The email gets the event's photo, title and a card with a sign-up button. You then choose who gets it; you send it yourself from the list."
     },
     "report": {
       "frozen": "Numbers frozen on {date}",

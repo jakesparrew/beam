@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { notFound, redirect } from "next/navigation";
@@ -16,12 +17,23 @@ import { getEventAccess, getMyBooking } from "@/modules/booking/queries";
 import { GuestFields } from "@/modules/booking/ui/portal/guest-fields";
 import { PolicyNote } from "@/modules/booking/ui/portal/policy-note";
 import { QrCard } from "@/modules/booking/ui/portal/qr-card";
+import { KindArt, KindChip, bookingLook } from "@/modules/booking/ui/portal/booking-look";
 import { NetworkingPanel } from "@/modules/booking/ui/portal/networking-panel";
 import { getNetworking } from "@/modules/booking/server/networking";
 import { getPageUrl } from "@/modules/site/api";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DONE = { booked: "booked_ok", cancelled: "cancelled_ok", rescheduled: "rescheduled_ok", guest: "guest_added" } as const;
+
+/** One fact of the booking as a small tile (where, status, payment, guests). */
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="rounded-2xl border bg-card p-4">
+      <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{label}</dt>
+      <dd className="mt-1">{children}</dd>
+    </div>
+  );
+}
 
 const str = (fd: FormData, k: string) => {
   const v = fd.get(k);
@@ -136,15 +148,29 @@ export default async function MyBookingPage({
       : tr("booking.portalBooking.cancel_confirm_free");
   const policy = inFree ? tr("booking.portalBooking.policy_free", { date: formatDateTime(freeUntil, locale, "full") }) : tr("booking.portalBooking.policy_late");
   const title = pick(b.title, locale);
+  const look = bookingLook(b, tr, locale);
+  // A webinar has no door: no QR code, the WebinarGeek link instead (owner review, December 2026).
+  const online = b.isOnline || !!access.joinUrl;
+  const live = b.status !== "cancelled" && b.status !== "late_cancelled";
+  const hasAside = (online && live) || (!online && !!b.qrSvg) || (live && !started);
 
   return (
     <section aria-labelledby="booking-title" className="space-y-5">
       <Link href={`/${URL_SEGMENT[locale]}/account/bookings` as Route} className="text-sm underline">
         {tr("booking.portalBooking.back")}
       </Link>
-      <h1 id="booking-title" className="text-2xl font-semibold">
-        {title}
-      </h1>
+      <header className="overflow-hidden rounded-3xl border bg-card shadow-sm">
+        <KindArt look={look} imageUrl={b.imageFileId ? `/api/public/files/${b.imageFileId}` : null} className="h-36 sm:h-48" />
+        <div className="space-y-2 p-5 sm:px-6">
+          <KindChip look={look} />
+          <h1 id="booking-title" className="text-2xl font-semibold">
+            {title}
+          </h1>
+          <p className="text-muted-foreground first-letter:uppercase">
+            {formatDateTime(b.startsAt, locale, "full")} – {formatTime(b.endsAt, locale)}
+          </p>
+        </div>
+      </header>
       {doneText ? (
         <p role="status" className="rounded-md border border-success bg-success/10 p-3" data-testid="booking-done">
           {doneText}
@@ -156,31 +182,19 @@ export default async function MyBookingPage({
         </p>
       ) : null}
 
-      <div className="grid gap-5 md:grid-cols-[1fr_auto]">
-        <dl className="grid gap-3 sm:grid-cols-[auto_1fr] sm:gap-x-6">
-          <dt className="font-medium">{tr("booking.portalBooking.when")}</dt>
-          <dd>
-            {formatDateTime(b.startsAt, locale, "full")} – {formatTime(b.endsAt, locale)}
-          </dd>
-          {b.location ? (
-            <>
-              <dt className="font-medium">{tr("booking.portalBooking.where")}</dt>
-              <dd>{b.location}</dd>
-            </>
+      <div className={cn("grid items-start gap-4", hasAside && "md:grid-cols-[1fr_17rem]")}>
+        <dl className="grid content-start gap-3 sm:grid-cols-3">
+          {online || b.location ? (
+            <Fact label={tr("booking.portalBooking.where")}>{online ? tr("site.blocks.events.online") : b.location}</Fact>
           ) : null}
-          <dt className="font-medium">{tr("booking.portalBooking.status")}</dt>
-          <dd>
+          <Fact label={tr("booking.portalBooking.status")}>
             <Badge variant={confirmed || b.status === "attended" ? "success" : b.status === "reserved" ? "warning" : "outline"} data-testid="booking-status">
               {tr(`booking.status.${b.status}`)}
             </Badge>
-          </dd>
-          <dt className="font-medium">{tr("booking.portalBooking.payment")}</dt>
-          <dd>{b.isPayAtDesk ? tr("booking.portalBooking.pay_at_reception") : tr(`booking.paidWith.${b.paidWith}`)}</dd>
-          <dt className="font-medium">{tr("booking.portalBooking.guests")}</dt>
-          <dd>
-            {b.guests.length === 0 ? (
-              <span className="text-muted-foreground">{tr("booking.portalBooking.no_guests")}</span>
-            ) : (
+          </Fact>
+          <Fact label={tr("booking.portalBooking.payment")}>{b.isPayAtDesk ? tr("booking.portalBooking.pay_at_reception") : tr(`booking.paidWith.${b.paidWith}`)}</Fact>
+          {b.guests.length ? (
+            <Fact label={tr("booking.portalBooking.guests")}>
               <ul data-testid="booking-guests">
                 {b.guests.map((g) => (
                   <li key={g.id}>
@@ -188,40 +202,40 @@ export default async function MyBookingPage({
                   </li>
                 ))}
               </ul>
-            )}
-          </dd>
+            </Fact>
+          ) : null}
         </dl>
-        <QrCard
-          qrSvg={b.qrSvg}
-          event={b.status === "cancelled" || b.status === "late_cancelled" ? null : { uid: b.id, title, startsAt: b.startsAt.toISOString(), endsAt: b.endsAt.toISOString(), location: b.location }}
-          labels={{ qrLabel: tr("booking.portalBooking.qr_label"), hint: tr("booking.portalBooking.qr_hint"), addToCalendar: tr("booking.portalBooking.add_to_calendar") }}
-        />
+        <div className="grid gap-3">
+          {online && live ? (
+            <div className="space-y-3 rounded-2xl border bg-[#f6f1fa] p-4" data-testid="event-access">
+              <p className="text-sm">{access.joinUrl ? tr("booking.portalBooking.webinar_intro") : tr("booking.portalBooking.webinar_link_soon")}</p>
+              {access.joinUrl ? (
+                <a href={access.joinUrl} target="_blank" rel="noreferrer" className={cn(buttonVariants({}), "min-h-11 w-full")}>
+                  {tr("booking.portalBooking.webinar_join")}
+                </a>
+              ) : null}
+            </div>
+          ) : null}
+          <QrCard
+            qrSvg={online ? null : b.qrSvg}
+            event={live && !started ? { uid: b.id, title, startsAt: b.startsAt.toISOString(), endsAt: b.endsAt.toISOString(), location: online ? null : b.location } : null}
+            labels={{ qrLabel: tr("booking.portalBooking.qr_label"), hint: tr("booking.portalBooking.qr_hint"), addToCalendar: tr("booking.portalBooking.add_to_calendar") }}
+          />
+        </div>
       </div>
 
-      {access.joinUrl || access.materials.length ? (
-        <div className="space-y-3 rounded-md border p-4" data-testid="event-access">
-          {access.joinUrl ? (
-            <div className="space-y-2">
-              <p>{tr("booking.portalBooking.webinar_intro")}</p>
-              <a href={access.joinUrl} target="_blank" rel="noreferrer" className={cn(buttonVariants({}), "min-h-11")}>
-                {tr("booking.portalBooking.webinar_join")}
-              </a>
-            </div>
-          ) : null}
-          {access.materials.length ? (
-            <div className="space-y-2">
-              <h2 className="font-semibold">{tr("booking.portalBooking.materials")}</h2>
-              <ul className="space-y-1">
-                {access.materials.map((m) => (
-                  <li key={m.url}>
-                    <a href={m.url} className="underline underline-offset-4">
-                      {m.name}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+      {access.materials.length ? (
+        <div className="space-y-2 rounded-2xl border p-4" data-testid="event-materials">
+          <h2 className="font-semibold">{tr("booking.portalBooking.materials")}</h2>
+          <ul className="space-y-1">
+            {access.materials.map((m) => (
+              <li key={m.url}>
+                <a href={m.url} className="underline underline-offset-4">
+                  {m.name}
+                </a>
+              </li>
+            ))}
+          </ul>
         </div>
       ) : null}
 

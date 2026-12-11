@@ -3,6 +3,7 @@
  * `round_half_up(line_total * rate / (100 + rate))` and order totals are sums of lines.
  * Everything is integer arithmetic, so no float drift reaches a cent.
  */
+import type { ProductKind } from "./types";
 
 /** `round_half_up(numerator / denominator)` for integers; halves round away from zero. */
 export function divRoundHalfUp(numerator: number, denominator: number): number {
@@ -38,4 +39,15 @@ export function vatOf(lineTotalCents: number, ratePct: number | string): number 
 /** Order VAT: the sum of the line VAT, never VAT of the sum. */
 export function sumVat(lines: ReadonlyArray<{ lineTotalCents: number; vatRatePct: number | string }>): number {
   return lines.reduce((sum, l) => sum + vatOf(l.lineTotalCents, l.vatRatePct), 0);
+}
+
+/**
+ * The VAT rate a new product of `kind` starts with (owner, December 2026): sessions, nights,
+ * packages and memberships 6 %, tickets and items 21 %, vouchers 0 % (VAT is charged when the
+ * voucher's euro credit is spent). Staff may still pick 0, 6, 12 or 21 per product.
+ */
+export function defaultVatRate(kind: ProductKind): 0 | 6 | 21 {
+  if (kind === "voucher") return 0;
+  if (kind === "session" || kind === "night" || kind === "package" || kind === "membership") return 6;
+  return 21;
 }

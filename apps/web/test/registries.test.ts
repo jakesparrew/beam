@@ -64,7 +64,7 @@ const ARCHITECTURE_PERMISSIONS = [
 /** 02-data-model 5.4: every settings key and its owner. */
 const SETTINGS_REGISTER: Record<string, string> = {
   ai: "platform", last_tick_at: "platform", company: "platform", go_live_gate: "platform", security: "platform", support: "platform",
-  booking_rules: "booking", business_hours: "booking", daily_habits: "booking",
+  booking_rules: "booking", business_hours: "booking", daily_habits: "booking", event_categories: "booking",
   commerce: "commerce", payment_provider_by_channel: "commerce",
   credits: "credits", referrals: "credits",
   finance: "finance",

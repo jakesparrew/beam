@@ -952,7 +952,9 @@
       "credits_nights": "Nachten",
       "change_person": "Wijzig",
       "change_person_named": "Andere koper dan {name}",
-      "needs_buyer": "Kies eerst een klant om sessies te verkopen"
+      "needs_buyer": "Kies eerst een klant om sessies te verkopen",
+      "group_day": "Dagsessies",
+      "group_night": "Nachtsessies"
     },
     "pos_day": {
       "title": "Dag aan het onthaal",
@@ -1061,6 +1063,13 @@
     "open_account": {
       "line": "Openstaand: {amount} ({count} op rekening)",
       "short": "{count} op rekening"
+    },
+    "vat": {
+      "title": "Btw-tarieven",
+      "intro": "Elk product heeft zijn eigen btw-tarief (ook aan te passen op de productpagina). Kies hier één tarief per soort product. Bestellingen en facturen die al gemaakt zijn, houden hun tarief.",
+      "apply": "Toepassen op alle {n}",
+      "saved": "Het btw-tarief van {kind} is aangepast.",
+      "voucher_note": "Cadeaubonnen hebben altijd 0 % btw: de btw wordt aangerekend wanneer de bon gebruikt wordt."
     }
   }
 }

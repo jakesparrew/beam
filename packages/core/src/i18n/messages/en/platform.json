@@ -531,7 +531,9 @@
           "retention_defaults": "Retention lists",
           "ai": "AI budget & data",
           "assistant": "AI assistant",
-          "ads": "Ad accounts"
+          "ads": "Ad accounts",
+          "vat": "VAT rates",
+          "event_categories": "Event categories"
         },
         "desc": {
           "company": "Legal name, VAT number, address and contact details.",
@@ -574,7 +576,9 @@
           "ai": "Monthly budget, daily cap, model prices and sensitive processing.",
           "assistant": "Roles, models, spend caps and visitor limits of the assistant.",
           "ads": "The ad accounts whose figures are pulled every day.",
-          "platform_connect": "Let your own Claude prepare newsletters and more, and see who is connected."
+          "platform_connect": "Let your own Claude prepare newsletters and more, and see who is connected.",
+          "vat": "The VAT rate per type of product: sessions, packages, memberships, tickets and items.",
+          "event_categories": "Add, rename or remove your own categories"
         }
       }
     },
@@ -1170,6 +1174,13 @@
       "failed_size": "Not added: the photo is too large",
       "failed_limit": "Not added: the limit for today is reached",
       "invalid": "This link no longer works. Ask Claude for a new one."
+    },
+    "calendar": {
+      "pick_date": "Pick a date",
+      "previous_month": "Previous month",
+      "next_month": "Next month",
+      "today": "Today",
+      "time": "Time"
     }
   }
 }

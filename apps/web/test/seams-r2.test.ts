@@ -246,8 +246,9 @@ async function reachablePerson(label: string) {
   return person;
 }
 
-it("the R2 switch-over activated the webinar registration and abandoned-checkout journeys", () => {
-  expect(activated.activated).toEqual(expect.arrayContaining(["webinar-registration", "abandoned-checkout"]));
+// `webinar-registration` is seeded active from V1 (it is no R2 draft any more); seam 1 below proves it runs.
+it("the R2 switch-over activated the abandoned-checkout journey", () => {
+  expect(activated.activated).toContain("abandoned-checkout");
 });
 
 describe("seam 1: webinar.registered -> webinar-registration with late-entry skip -> webinar.reminder in the sink", () => {

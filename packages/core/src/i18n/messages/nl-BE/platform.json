@@ -531,7 +531,9 @@
           "retention_defaults": "Retentielijsten",
           "ai": "AI-budget & gegevens",
           "assistant": "AI-assistent",
-          "ads": "Advertentieaccounts"
+          "ads": "Advertentieaccounts",
+          "vat": "Btw-tarieven",
+          "event_categories": "Categorieën van evenementen"
         },
         "desc": {
           "company": "Juridische naam, btw-nummer, adres en contactgegevens.",
@@ -574,7 +576,9 @@
           "ai": "Maandbudget, daglimiet, modelprijzen en gevoelige verwerking.",
           "assistant": "Rollen, modellen, kostenplafonds en bezoekerslimieten van de assistent.",
           "ads": "De advertentieaccounts waarvan de cijfers dagelijks worden opgehaald.",
-          "platform_connect": "Laat je eigen Claude nieuwsbrieven en meer klaarzetten, en zie wie verbonden is."
+          "platform_connect": "Laat je eigen Claude nieuwsbrieven en meer klaarzetten, en zie wie verbonden is.",
+          "vat": "Het btw-tarief per soort product: sessies, pakketten, lidmaatschappen, tickets en artikelen.",
+          "event_categories": "Eigen categorieën toevoegen, hernoemen of verwijderen"
         }
       }
     },
@@ -1170,6 +1174,13 @@
       "failed_size": "Niet toegevoegd: de foto is te groot",
       "failed_limit": "Niet toegevoegd: de limiet voor vandaag is bereikt",
       "invalid": "Deze link werkt niet meer. Vraag Claude om een nieuwe."
+    },
+    "calendar": {
+      "pick_date": "Kies een datum",
+      "previous_month": "Vorige maand",
+      "next_month": "Volgende maand",
+      "today": "Vandaag",
+      "time": "Uur"
     }
   }
 }

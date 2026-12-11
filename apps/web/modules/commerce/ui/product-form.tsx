@@ -8,6 +8,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode, type SelectHTMLAttributes } from "react";
 import { Alert, AlertDescription, Button, Checkbox, FormField, Input, LocalizedInput, StepForm, Switch, type StepFormLabels } from "@beam/ui";
+import { defaultVatRate } from "@beam/core/commerce";
 import { createProduct, setProductActive, updateProduct } from "../actions";
 
 type Locale = "nl-BE" | "fr-BE" | "en";
@@ -191,7 +192,7 @@ export function ProductForm({
       <Section step={isNew} title={l("section_basics")}>
         <div className="grid gap-4 sm:grid-cols-3">
           <FormField label={l("field_kind")} required>
-            <Select value={k} onChange={(x) => set("kind", x as ProductKind)} options={options.kinds} disabled={!isNew} />
+            <Select value={k} onChange={(x) => setV((s) => ({ ...s, kind: x as ProductKind, vatRatePct: String(defaultVatRate(x as ProductKind)) }))} options={options.kinds} disabled={!isNew} />
           </FormField>
           <FormField label={l("field_sku")} required hint={l("field_sku_hint")} error={fieldError("sku")}>
             <Input value={v.sku} onChange={(e) => set("sku", e.target.value.toUpperCase())} maxLength={32} autoComplete="off" required />

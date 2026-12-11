@@ -6,8 +6,9 @@ import { type Locale, type LocalizedText } from "@beam/core/i18n";
 import { hasPermission, requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
 import { adminLocale, translator } from "@/lib/i18n";
-import { listSessionsInRange, type SessionBlock } from "@/modules/booking/queries";
-import { MoreMenu, OccupancyBar, PrimaryAction, StatusPill, Surface, td, th, type Tone } from "@/modules/platform/ui/admin-kit";
+import { customCategoryLabels, listSessionsInRange, type SessionBlock } from "@/modules/booking/queries";
+import { labelIn } from "@/modules/booking/ui/portal/booking-look";
+import { OccupancyBar, PrimaryAction, SecondaryAction, StatusPill, Surface, td, th, type Tone } from "@/modules/platform/ui/admin-kit";
 import { ListToolbar, listToolbarLabels } from "@/modules/platform/ui/admin-list-kit";
 
 const show = (text: LocalizedText | null | undefined, locale: Locale) => text?.[locale] || text?.["nl-BE"] || text?.en || text?.["fr-BE"] || "";
@@ -32,7 +33,8 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   const q = sp.q?.trim().slice(0, 100) || undefined;
   const needle = q?.toLowerCase();
   const now = new Date().getTime();
-  const upcoming = await listSessionsInRange(await getAppDb(), { from: new Date(now - 7 * DAY), to: new Date(now + 3 * 365 * DAY), kind: "event" });
+  const db = await getAppDb();
+  const [upcoming, custom] = await Promise.all([listSessionsInRange(db, { from: new Date(now - 7 * DAY), to: new Date(now + 3 * 365 * DAY), kind: "event" }), customCategoryLabels(db)]);
   const isWebinar = (s: SessionBlock) => s.eventCategory === "webinar";
   const matches = (f: (typeof FILTERS)[number]) => (s: SessionBlock) => (f === "webinars" ? isWebinar(s) : f === "events" ? !isWebinar(s) : true);
   // ponytail: the search runs on the loaded events (title in any language, place); a query filter if the list grows past a few hundred.
@@ -59,7 +61,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
         actions={
           canCreate ? (
             <>
-              <MoreMenu label={tr("platform.table.more_actions")} items={[{ key: "webinar", href: "/admin/sessions/new?category=webinar", label: `+ ${tr("booking.event.new_webinar")}` }]} />
+              <SecondaryAction href="/admin/sessions/new?category=webinar">+ {tr("booking.event.new_webinar")}</SecondaryAction>
               <PrimaryAction href="/admin/sessions/new?category=lecture">+ {tr("booking.event.new_event")}</PrimaryAction>
             </>
           ) : null
@@ -105,7 +107,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
                         <Link href={link} className="grid gap-0.5 hover:underline">
                           <span className="flex flex-wrap items-center gap-2">
                             <span className={cn("font-semibold", !past && "text-foreground")}>{show(s.title, locale)}</span>
-                            <StatusPill tone={isWebinar(s) ? "info" : "gold"}>{tr(`booking.eventCategory.${s.eventCategory ?? "special_activity"}`)}</StatusPill>
+                            <StatusPill tone={isWebinar(s) ? "info" : "gold"}>{(s.categoryKey && labelIn(custom.get(s.categoryKey), locale)) || tr(`booking.eventCategory.${s.eventCategory ?? "special_activity"}`)}</StatusPill>
                           </span>
                           <span className="text-[0.75rem] text-muted-foreground">{isWebinar(s) ? "WebinarGeek" : (s.location ?? "–")}</span>
                         </Link>

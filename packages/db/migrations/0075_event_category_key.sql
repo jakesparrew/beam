@@ -1,0 +1,1 @@
+ALTER TABLE "sessions" ADD COLUMN "category_key" text;

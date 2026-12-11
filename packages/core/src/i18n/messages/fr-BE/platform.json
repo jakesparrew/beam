@@ -531,7 +531,9 @@
           "retention_defaults": "Listes de fidélisation",
           "ai": "Budget IA & données",
           "assistant": "Assistant IA",
-          "ads": "Comptes publicitaires"
+          "ads": "Comptes publicitaires",
+          "vat": "Taux de TVA",
+          "event_categories": "Catégories d'événements"
         },
         "desc": {
           "company": "Raison sociale, numéro de TVA, adresse et coordonnées.",
@@ -574,7 +576,9 @@
           "ai": "Budget mensuel, plafond quotidien, prix des modèles et traitements sensibles.",
           "assistant": "Rôles, modèles, plafonds de dépenses et limites visiteurs de l'assistant.",
           "ads": "Les comptes publicitaires dont les chiffres sont récupérés chaque jour.",
-          "platform_connect": "Laissez votre propre Claude préparer des newsletters et plus, et voyez qui est connecté."
+          "platform_connect": "Laissez votre propre Claude préparer des newsletters et plus, et voyez qui est connecté.",
+          "vat": "Le taux de TVA par type de produit : séances, forfaits, abonnements, tickets et articles.",
+          "event_categories": "Ajouter, renommer ou supprimer vos catégories"
         }
       }
     },
@@ -1170,6 +1174,13 @@
       "failed_size": "Non ajoutée : la photo est trop lourde",
       "failed_limit": "Non ajoutée : la limite du jour est atteinte",
       "invalid": "Ce lien ne fonctionne plus. Demandez-en un nouveau à Claude."
+    },
+    "calendar": {
+      "pick_date": "Choisir une date",
+      "previous_month": "Mois précédent",
+      "next_month": "Mois suivant",
+      "today": "Aujourd'hui",
+      "time": "Heure"
     }
   }
 }

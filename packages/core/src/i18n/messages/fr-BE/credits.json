@@ -335,7 +335,8 @@
         "none_match": "Aucun forfait ne correspond à ces filtres.",
         "untitled": "Forfait",
         "subtitle": "Chaque forfait et crédit avec ce qu'il reste et sa date d'échéance.",
-        "started": "début {date}"
+        "started": "début {date}",
+        "new_package": "Nouveau forfait"
       },
       "tiles": {
         "label": "Chiffres des forfaits",

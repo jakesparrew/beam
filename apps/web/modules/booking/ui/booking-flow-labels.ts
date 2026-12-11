@@ -23,6 +23,8 @@ export function bookingFlowLabels(tr: Tr) {
     language: tr("booking.manual.language"),
     previousWeek: tr("booking.calendar.previous_week"),
     nextWeek: tr("booking.calendar.next_week"),
+    pickDate: tr("platform.calendar.pick_date"),
+    calendar: { previousMonth: tr("platform.calendar.previous_month"), nextMonth: tr("platform.calendar.next_month"), today: tr("platform.calendar.today") },
     noSessions: tr("booking.manual.no_sessions"),
     change: tr("booking.manual.change"),
     back: tr("booking.manual.back"),

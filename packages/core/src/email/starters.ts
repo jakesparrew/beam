@@ -18,6 +18,13 @@ export const PLACEHOLDER_ID = "00000000-0000-4000-8000-000000000000";
 
 type Copy = Readonly<Record<Locale, string>>;
 
+/**
+ * An event announcement about one event (owner review, December 2026: "after creating an event,
+ * invite people about it"): the event's card, its picture (none = no picture block) and its title
+ * as the subject. Without it the event and picture start on `PLACEHOLDER_ID`.
+ */
+export type StarterFill = { sessionId: string; imageFileId: string | null; subject: LocalizedText };
+
 const COPY = {
   monthly: {
     heading: { "nl-BE": "Deze maand bij BEAM", "fr-BE": "Ce mois-ci chez BEAM", en: "This month at BEAM" },
@@ -54,7 +61,7 @@ const COPY = {
 const home = (l: Locale) => `https://beam.be/${URL_SEGMENT[l]}`;
 
 /** The blocks of a starter in one language; `id(n)` is the n-th block's id, the same in every language. */
-const STARTERS: Record<Exclude<StarterKey, "blank">, (l: Locale, id: (n: number) => string) => Block[]> = {
+const STARTERS: Record<Exclude<StarterKey, "blank">, (l: Locale, id: (n: number) => string, fill?: StarterFill) => Block[]> = {
   monthly: (l, id) => [
     { id: id(0), type: "heading", level: 1, text: COPY.monthly.heading[l] },
     { id: id(1), type: "text", markdown: COPY.monthly.intro[l] },
@@ -62,10 +69,10 @@ const STARTERS: Record<Exclude<StarterKey, "blank">, (l: Locale, id: (n: number)
     { id: id(3), type: "product", productId: PLACEHOLDER_ID, showPrice: true, ctaLabel: COPY.monthly.product[l] },
     { id: id(4), type: "button", label: COPY.monthly.button[l], href: home(l), style: "primary" },
   ],
-  event: (l, id) => [
-    { id: id(0), type: "image", fileId: PLACEHOLDER_ID, alt: "", width: 600 },
+  event: (l, id, fill) => [
+    ...(fill && !fill.imageFileId ? [] : [{ id: id(0), type: "image" as const, fileId: fill?.imageFileId ?? PLACEHOLDER_ID, alt: "", width: 600 }]),
     { id: id(1), type: "heading", level: 1, text: COPY.event.heading[l] },
-    { id: id(2), type: "event", sessionId: PLACEHOLDER_ID, ctaLabel: COPY.event.cta[l] },
+    { id: id(2), type: "event", sessionId: fill?.sessionId ?? PLACEHOLDER_ID, ctaLabel: COPY.event.cta[l] },
     { id: id(3), type: "text", markdown: COPY.event.text[l] },
   ],
   offer: (l, id) => [
@@ -96,17 +103,18 @@ const INBOX: Record<Exclude<StarterKey, "blank">, { subject: Copy; preheader: Co
 };
 
 /** The subject and preview text a starter begins with, per language; empty for Blank. */
-export function starterInbox(key: StarterKey): { subject: LocalizedText; preheader: LocalizedText } {
+export function starterInbox(key: StarterKey, fill?: StarterFill): { subject: LocalizedText; preheader: LocalizedText } {
   if (key === "blank") return { subject: {}, preheader: {} };
-  return { subject: { ...INBOX[key].subject }, preheader: { ...INBOX[key].preheader } };
+  const subject = Object.fromEntries(LOCALES.map((l) => [l, (key === "event" && fill?.subject[l]) || INBOX[key].subject[l]]));
+  return { subject, preheader: { ...INBOX[key].preheader } };
 }
 
 /** A new document from a starter, with fresh block ids; Blank is the empty document. */
-export function starterDocument(key: StarterKey): BlockDocument {
+export function starterDocument(key: StarterKey, fill?: StarterFill): BlockDocument {
   if (key === "blank") return { schemaVersion: 1, locales: {} };
   const ids = new Map<number, string>();
   const id = (n: number) => ids.get(n) ?? ids.set(n, newBlockId()).get(n)!;
-  return { schemaVersion: 1, locales: Object.fromEntries(LOCALES.map((l) => [l, STARTERS[key](l, id)])) };
+  return { schemaVersion: 1, locales: Object.fromEntries(LOCALES.map((l) => [l, STARTERS[key](l, id, key === "event" ? fill : undefined)])) };
 }
 
 /** The block types of a starter, in order: its schematic thumbnail. */

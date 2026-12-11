@@ -8,6 +8,7 @@ import { requireCustomer } from "@/lib/auth";
 import { getAppDb, inArray } from "@/lib/ctx";
 import { translator } from "@/lib/i18n";
 import { listMyBookings } from "@/modules/booking/queries";
+import { KindArt, KindChip, bookingLook } from "@/modules/booking/ui/portal/booking-look";
 
 const TABS = ["upcoming", "past", "events", "guests", "as_guest"] as const;
 type Tab = (typeof TABS)[number];
@@ -106,21 +107,25 @@ export default async function MyBookingsPage({ params, searchParams }: { params:
                 : r.isGuest && r.ownerPersonId !== me && other
                   ? tr("booking.portalBookings.guest_of", { name: other })
                   : null;
+            const look = bookingLook(r, tr, locale);
             return (
-              <li key={r.id} className="flex flex-col gap-2 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between" data-testid={`my-booking-${r.id}`}>
-                <div className="space-y-1">
-                  <h2 className="font-medium">{pick(r.title, locale)}</h2>
-                  <p className="text-sm">{formatDateTime(r.startsAt, locale, "full")}</p>
-                  {relation ? <p className="text-sm text-muted-foreground">{relation}</p> : null}
-                  <p className="flex flex-wrap gap-2 text-sm">
-                    <Badge variant={r.status === "confirmed" || r.status === "attended" ? "success" : r.status === "reserved" ? "warning" : "outline"}>
-                      {tr(`booking.status.${r.status}`)}
-                    </Badge>
-                    <span className="text-muted-foreground">{tr(`booking.kind.${r.kind}`)}</span>
-                  </p>
-                </div>
-                <Link href={`${base}/${r.id}` as Route} className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}>
-                  {tr("booking.portalBookings.open")}
+              <li key={r.id} data-testid={`my-booking-${r.id}`}>
+                <Link href={`${base}/${r.id}` as Route} className="flex overflow-hidden rounded-2xl border bg-card transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                  <KindArt look={look} imageUrl={r.imageFileId ? `/api/public/files/${r.imageFileId}` : null} className="w-20 shrink-0 sm:w-28" />
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-4">
+                    <p className="flex flex-wrap items-center gap-2">
+                      <KindChip look={look} />
+                      <Badge variant={r.status === "confirmed" || r.status === "attended" ? "success" : r.status === "reserved" ? "warning" : "outline"}>
+                        {tr(`booking.status.${r.status}`)}
+                      </Badge>
+                    </p>
+                    <h2 className="font-medium">{pick(r.title, locale)}</h2>
+                    <p className="text-sm text-muted-foreground first-letter:uppercase">{formatDateTime(r.startsAt, locale, "full")}</p>
+                    {relation ? <p className="text-sm text-muted-foreground">{relation}</p> : null}
+                  </div>
+                  <span className="hidden items-center pr-5 text-sm font-medium text-[#a0621e] sm:flex">
+                    {tr("booking.portalBookings.open")} <span aria-hidden="true">&nbsp;›</span>
+                  </span>
                 </Link>
               </li>
             );

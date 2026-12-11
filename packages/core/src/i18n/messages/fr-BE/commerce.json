@@ -952,7 +952,9 @@
       "credits_nights": "Nuits",
       "change_person": "Modifier",
       "change_person_named": "Changer d’acheteur ({name})",
-      "needs_buyer": "Choisissez d’abord un client pour vendre des séances"
+      "needs_buyer": "Choisissez d’abord un client pour vendre des séances",
+      "group_day": "Séances de jour",
+      "group_night": "Séances de nuit"
     },
     "pos_day": {
       "title": "Journée à l’accueil",
@@ -1061,6 +1063,13 @@
     "open_account": {
       "line": "Ouvert : {amount} ({count} sur compte)",
       "short": "{count} sur compte"
+    },
+    "vat": {
+      "title": "Taux de TVA",
+      "intro": "Chaque produit a son propre taux de TVA (modifiable aussi sur la page du produit). Choisissez ici un taux par type de produit. Les commandes et factures déjà établies gardent leur taux.",
+      "apply": "Appliquer aux {n}",
+      "saved": "Le taux de TVA de {kind} a été modifié.",
+      "voucher_note": "Les bons cadeaux ont toujours 0 % de TVA : la TVA est comptée quand le bon est utilisé."
     }
   }
 }

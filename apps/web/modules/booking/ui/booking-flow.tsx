@@ -9,7 +9,7 @@
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Button, Checkbox, DayTile, FormField, Input, NavIcon, Skeleton, cn } from "@beam/ui";
+import { Button, Checkbox, DatePickerPopover, DayTile, FormField, Input, NavIcon, Skeleton, cn } from "@beam/ui";
 import { createManualBooking } from "../actions/bookings";
 import { addBookingClient, findBookingClients, loadBookingWeek } from "../actions/manual";
 import type { BookingFlowLabels } from "./booking-flow-labels";
@@ -143,6 +143,7 @@ export function BookingFlow({
 
   // The week is fetched while staff look up the client, so the calendar is there when they get to it.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- `load` sets state only after its server round trip
     void load({ ...(personId ? { personId } : {}), ...(sessionId ? { sessionId } : {}) });
   }, [load, personId, sessionId]);
 
@@ -165,7 +166,11 @@ export function BookingFlow({
 
   function turnWeek(days: number) {
     if (!week) return;
-    const to = shift(week.from, days);
+    jumpTo(shift(week.from, days));
+  }
+
+  /** The week of `to`, with that day picked when it has sessions (the calendar pop-over, far ahead). */
+  function jumpTo(to: string) {
     setWeek(null);
     setError(null);
     void load({ date: to, ...(client ? { personId: client.id } : {}) });
@@ -280,7 +285,18 @@ export function BookingFlow({
               <Button type="button" variant="outline" size="sm" aria-label={labels.previousWeek} disabled={!week} onClick={() => turnWeek(-7)}>
                 <span aria-hidden>‹</span>
               </Button>
-              <span className="text-[0.8125rem] font-semibold tabular-nums">{week?.label}</span>
+              <DatePickerPopover
+                value={week?.days.find((d) => d.date === date)?.date ?? week?.from ?? null}
+                onChange={jumpTo}
+                locale={locale}
+                min={week?.today}
+                labels={labels.calendar}
+                triggerLabel={labels.pickDate}
+                triggerClassName="inline-flex items-center gap-2 rounded-full border border-transparent px-3 py-1.5 text-[0.8125rem] font-semibold tabular-nums hover:border-border hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <NavIcon icon="calendar-days" className="size-4 text-[#a0621e]" />
+                {week?.label ?? labels.pickDate}
+              </DatePickerPopover>
               <Button type="button" variant="outline" size="sm" aria-label={labels.nextWeek} disabled={!week} onClick={() => turnWeek(7)}>
                 <span aria-hidden>›</span>
               </Button>

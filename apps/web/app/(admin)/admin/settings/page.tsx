@@ -22,8 +22,8 @@ type Def = { nav: string } | { key: string; href?: string } | { id: string; href
 /** The topics of the settings (owner review, November 2026), in the order the team looks for them. */
 const GROUPS: { key: string; rows: Def[] }[] = [
   { key: "center", rows: [{ key: "company" }, { key: "support" }, { key: "business_hours", href: "/admin/sessions/rules?tab=hours" }, { key: "site" }] },
-  { key: "booking", rows: [{ nav: "booking.rules" }, { nav: "booking.templates" }, { nav: "booking.exceptions" }, { key: "credits" }, { key: "referrals" }] },
-  { key: "billing", rows: [{ nav: "finance.settings" }, { key: "finance" }, { key: "commerce" }, { key: "payment_provider_by_channel" }] },
+  { key: "booking", rows: [{ nav: "booking.rules" }, { nav: "booking.templates" }, { nav: "booking.exceptions" }, { id: "event_categories", href: "/admin/settings/event-categories", permission: "bookings.override" }, { key: "credits" }, { key: "referrals" }] },
+  { key: "billing", rows: [{ nav: "finance.settings" }, { id: "vat", href: "/admin/settings/vat", permission: "pricing.write" }, { key: "finance" }, { key: "commerce" }, { key: "payment_provider_by_channel" }] },
   { key: "email", rows: [{ key: "email_brand" }, { key: "email_footer" }, { key: "email_config" }, { key: "warmup_schedule" }, { key: "automation_rules" }, { key: "inbox" }] },
   { key: "team", rows: [{ nav: "platform.users" }, { nav: "platform.roles" }, { nav: "platform.connect" }] },
   { key: "privacy", rows: [{ nav: "ops.privacy" }, { nav: "ops.retention_policies" }, { nav: "ops.dpia" }, { key: "retention_defaults" }, { nav: "ops.imports" }, { nav: "ops.exports" }] },

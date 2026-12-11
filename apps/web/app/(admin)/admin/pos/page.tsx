@@ -338,7 +338,7 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
           locale={locale}
           active={tab}
           tabHref={(next) => href(sp, { tab: next })}
-          products={posTabProducts(products, tab).map((p) => ({ id: p.id, name: name(p.name, p.sku), sku: p.sku, priceCents: p.current.public, href: withItem({ productId: p.id, quantity: 1 }), quantity: inBasket(p.id), tag: tab === "food" && p.itemCategory ? tr(`commerce.item_category.${p.itemCategory}`) : null }))}
+          products={posTabProducts(products, tab).map((p) => ({ id: p.id, name: name(p.name, p.sku), sku: p.sku, priceCents: p.current.public, href: withItem({ productId: p.id, quantity: 1 }), quantity: inBasket(p.id), tag: tab === "food" && p.itemCategory ? tr(`commerce.item_category.${p.itemCategory}`) : null, group: tab === "package" ? tr(p.creditKind === "night" ? "commerce.pos.group_night" : "commerce.pos.group_day") : null }))}
           sessions={sessions
             .filter((s) => s.free > 0)
             .map((s) => ({ sessionId: s.sessionId, title: name(s.title, ""), startsAt: s.startsAt, free: s.free, priceCents: s.productId ? (byId.get(s.productId)?.current.public ?? null) : null, href: s.productId && byId.has(s.productId) ? withItem({ productId: s.productId, quantity: 1, sessionId: s.sessionId }) : null }))}

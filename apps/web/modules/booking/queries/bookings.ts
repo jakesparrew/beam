@@ -14,6 +14,7 @@ import type { LocalizedText } from "@beam/core/i18n";
 import { requirePermission } from "@/lib/auth";
 import { NotFoundError, and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, or, sql, type SQL } from "@/lib/ctx";
 import { getSetting } from "@/lib/settings";
+import { customCategoryLabels } from "./categories";
 import { checkCredits, listGrantsSharedWith } from "@/modules/credits/api";
 import { hasValidSubmission } from "@/modules/forms/api";
 import { listBookableSessions as listBookableSessionsApi } from "../api/bookings";
@@ -250,6 +251,11 @@ const myColumns = {
   endsAt: vPersonBookings.endsAt,
   location: vPersonBookings.location,
   sessionStatus: vPersonBookings.sessionStatus,
+  // Owner review (December 2026): the label, picture and "online" of each row (left join on sessions).
+  eventCategory: sessions.eventCategory,
+  categoryKey: sessions.categoryKey,
+  imageFileId: sessions.imageFileId,
+  isOnline: sql<boolean>`${sessions.webinarId} is not null`,
 };
 
 const mine = (personId: string) => or(eq(vPersonBookings.personId, personId), eq(vPersonBookings.ownerPersonId, personId));
@@ -263,12 +269,17 @@ export async function listMyBookings(db: DbOrTx, personId: string, input: { scop
       : input.scope === "past"
         ? lte(v.startsAt, sql`now()`)
         : eq(v.kind, "event");
-  return db
-    .select(myColumns)
-    .from(v)
-    .where(and(mine(personId), scope))
-    .orderBy(input.scope === "past" ? desc(v.startsAt) : asc(v.startsAt), asc(v.id))
-    .limit(200);
+  const [rows, custom] = await Promise.all([
+    db
+      .select(myColumns)
+      .from(v)
+      .leftJoin(sessions, eq(sessions.id, v.sessionId))
+      .where(and(mine(personId), scope))
+      .orderBy(input.scope === "past" ? desc(v.startsAt) : asc(v.startsAt), asc(v.id))
+      .limit(200),
+    customCategoryLabels(db),
+  ]);
+  return rows.map((r) => ({ ...r, categoryLabel: r.categoryKey ? (custom.get(r.categoryKey) ?? null) : null }));
 }
 
 /** `/account/bookings/[id]`: the row (attendee or owner) with the QR as inline SVG for the attendee. */
@@ -276,6 +287,7 @@ export async function getMyBooking(db: DbOrTx, personId: string, id: string) {
   const [row] = await db
     .select({ ...myColumns, checkinCode: vPersonBookings.checkinCode })
     .from(vPersonBookings)
+    .leftJoin(sessions, eq(sessions.id, vPersonBookings.sessionId))
     .where(and(eq(vPersonBookings.id, id), mine(personId)));
   if (!row) throw new NotFoundError("booking_not_found");
   const { checkinCode, ...rest } = row;
@@ -287,7 +299,8 @@ export async function getMyBooking(db: DbOrTx, personId: string, id: string) {
     .innerJoin(persons, eq(persons.id, bookings.personId))
     .where(eq(bookings.guestOfBookingId, id))
     .orderBy(asc(bookings.createdAt));
-  return { ...rest, guests, qrSvg: attends && live ? await checkinQrSvg(checkinCode) : null };
+  const categoryLabel = rest.categoryKey ? ((await customCategoryLabels(db)).get(rest.categoryKey) ?? null) : null;
+  return { ...rest, categoryLabel, guests, qrSvg: attends && live ? await checkinQrSvg(checkinCode) : null };
 }
 
 /** R31: sessions a customer may move this booking to (same kind, credit kind and, for orders, product). */

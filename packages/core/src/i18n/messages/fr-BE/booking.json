@@ -300,7 +300,32 @@
       "step_planning": "Date et places",
       "step_access": "Prix et accès",
       "search_guests": "Chercher un participant",
-      "actions": "Actions"
+      "actions": "Actions",
+      "form": {
+        "hint_kind": "Choisissez ce que vous organisez. Un événement ou un webinaire a sa propre page sur le site, avec des billets.",
+        "hint_content": "Écrivez le titre et un court texte. Les autres langues peuvent suivre ; d'ici là, ces visiteurs voient votre texte.",
+        "hint_planning": "Choisissez le jour et l'heure dans le calendrier. Le nombre de places fixe le nombre de billets vendus ; la salle peut rester vide.",
+        "hint_access": "Gratuit ou payant ? Pour un billet payant, indiquez le prix par billet, TVA comprise.",
+        "optional": "facultatif",
+        "ticket": "Billet",
+        "free": "Gratuit",
+        "paid": "Payant",
+        "image": "Image",
+        "image_hint": "Une image en paysage convient le mieux (16:9), 10 Mo maximum.",
+        "image_pick": "Choisir une image",
+        "image_change": "Choisir une autre image",
+        "preview": "Aperçu sur le site",
+        "preview_title": "Titre de votre événement",
+        "preview_text": "Une courte description apparaît ici.",
+        "seats_count": "{n} places",
+        "fallback_locales": "Pas encore traduit en {locales} : ces visiteurs voient le texte ci-dessus pour l'instant.",
+        "price_hint_paid": "Prix par billet, TVA comprise.",
+        "add_category": "Nouvelle catégorie",
+        "add_category_placeholder": "Tapez un nom et appuyez sur Entrée",
+        "add": "Ajouter",
+        "cancel": "Annuler",
+        "manage_categories": "Gérer les catégories"
+      }
     },
     "templates": {
       "title": "Planning",
@@ -666,7 +691,8 @@
       "guest_note": "Un invité réservé via votre réservation.",
       "webinar_intro": "Ce webinaire a lieu sur WebinarGeek. Utilisez ce bouton le moment venu.",
       "webinar_join": "Accéder au webinaire",
-      "materials": "Présentations et supports"
+      "materials": "Présentations et supports",
+      "webinar_link_soon": "C'est un webinaire en ligne, inutile de venir chez BEAM. Le lien apparaîtra ici dès qu'il sera prêt."
     },
     "portalReschedule": {
       "title": "Déplacer ma réservation",
@@ -905,7 +931,8 @@
       "message_subject": "Objet",
       "message_body": "Message",
       "message_send": "Envoyer",
-      "message_sent": "Envoyé à {count} participants."
+      "message_sent": "Envoyé à {count} participants.",
+      "mail_about": "E-mail sur cet événement"
     },
     "list": {
       "subtitle": "Toutes les séances par jour. Ouvrez une séance pour les participants, l'enregistrement et la liste d'attente.",
@@ -1124,6 +1151,23 @@
       "questions_count": "{count, plural, =0 {Aucune question} one {# question} other {# questions}}",
       "networking_on": "Activé · {count, plural, =0 {personne pour l'instant} one {# participant} other {# participants}}",
       "off": "Désactivé"
+    },
+    "categories": {
+      "title": "Catégories d'événements",
+      "intro": "Les catégories fixes déterminent le fonctionnement d'un événement. Vos propres catégories sont des noms pour le site : modifiez-les ou supprimez-les ici.",
+      "built_in": "Catégories fixes",
+      "built_in_hint": "Un webinaire passe par WebinarGeek, un événement membres est réservé aux membres, un événement partenaire est lié à une entreprise.",
+      "custom": "Vos catégories",
+      "empty": "Pas encore de catégories à vous. Ajoutez-en une dans le formulaire d'un nouvel événement, ou ci-dessous.",
+      "in_use": "{n, plural, =0 {pas encore utilisée} one {1 événement} other {# événements}}",
+      "save": "Enregistrer",
+      "remove": "Supprimer",
+      "remove_hint": "Les événements de cette catégorie affichent alors leur catégorie fixe.",
+      "add": "Ajouter une catégorie",
+      "add_placeholder": "Par exemple : Yoga",
+      "saved": "La catégorie est enregistrée.",
+      "removed": "La catégorie est supprimée.",
+      "added": "La catégorie est ajoutée."
     }
   }
 }

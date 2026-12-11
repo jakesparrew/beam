@@ -30,6 +30,7 @@ import {
   emptyDocument,
   starterDocument,
   starterInbox,
+  type StarterFill,
   fromDomainOf,
   MARKETING_SLUG_PATTERN,
   nextVersionNumber,
@@ -50,6 +51,7 @@ import { CompileError, compileMarketing, type Warning } from "@beam/email/blocks
 import { actorHasPermission, and, ConflictError, desc, eq, inArray, NotFoundError, sql, ValidationError, type Ctx } from "@/lib/ctx";
 import { getSetting } from "@/lib/settings";
 import { isTemplateInUse } from "@/modules/automation/api";
+import { getSessionCards } from "@/modules/booking/api";
 import { loadSendSettings } from "./context";
 import { mergeFieldNames, mergeFieldProblems } from "./merge-fields";
 import { buildPreview, resolveCardsFor, samplePersona, templateFooter, webinarCardsFor, type PreviewWarning } from "./preview";
@@ -201,6 +203,14 @@ function issuesToFields(items: readonly string[], value: string): Record<string,
 // createTemplate, saveTemplateDraft
 // ---------------------------------------------------------------------------
 
+/** The event an announcement starts from: its card's picture and its title in every language as the subject. */
+async function eventFill(tx: DbOrTx, sessionId: string): Promise<StarterFill> {
+  const cards = await Promise.all(LOCALES.map(async (l) => [l, (await getSessionCards(tx, [sessionId], l))[0]] as const));
+  const first = cards.find(([, c]) => c)?.[1];
+  if (!first) throw new ValidationError("session_not_found", { sessionId: "not_found" });
+  return { sessionId, imageFileId: first.imageFileId ?? null, subject: Object.fromEntries(cards.map(([l, c]) => [l, c?.title ?? ""])) };
+}
+
 /** A marketing template with an empty draft version 1 (status `draft` until the first publish). */
 export async function createTemplateRecord(ctx: Ctx, input: CreateTemplateInput): Promise<{ templateId: string; draftVersionId: string }> {
   const tx = ctx.tx;
@@ -210,13 +220,14 @@ export async function createTemplateRecord(ctx: Ctx, input: CreateTemplateInput)
     if (taken) throw new ValidationError("slug_taken", { slug: "slug_taken" });
   }
   const createdByUserId = staffUserId(ctx);
+  const fill = input.starter === "event" && input.sessionId ? await eventFill(tx, input.sessionId) : undefined;
   const [template] = await tx
     .insert(emailTemplates)
     .values({ slug, name: input.name, kind: "marketing", purpose: input.purpose, status: "draft", isSystem: false, createdByUserId })
     .returning({ id: emailTemplates.id });
   const [draft] = await tx
     .insert(emailTemplateVersions)
-    .values({ templateId: template!.id, version: 1, ...(input.starter ? starterInbox(input.starter) : { subject: {}, preheader: {} }), document: input.starter ? starterDocument(input.starter) : emptyDocument(), copy: null, reactComponent: null, locales: [], createdByUserId })
+    .values({ templateId: template!.id, version: 1, ...(input.starter ? starterInbox(input.starter, fill) : { subject: {}, preheader: {} }), document: input.starter ? starterDocument(input.starter, fill) : emptyDocument(), copy: null, reactComponent: null, locales: [], createdByUserId })
     .returning({ id: emailTemplateVersions.id });
   await ctx.audit({ action: "email.template_create", entityType: "email_template", entityId: template!.id, newValue: { slug, name: input.name, kind: "marketing", purpose: input.purpose } });
   return { templateId: template!.id, draftVersionId: draft!.id };

@@ -1,6 +1,6 @@
 import type { Route } from "next";
 import { notFound } from "next/navigation";
-import { Badge, cn } from "@beam/ui";
+import { Badge, NavIcon, cn } from "@beam/ui";
 import { brusselsDate, brusselsTime } from "@beam/core/booking";
 import { formatDate, formatDateTime, formatMoney, type Locale, type LocalizedText } from "@beam/core/i18n";
 import { hasPermission, requireStaff } from "@/lib/auth";
@@ -19,7 +19,9 @@ import {
   listProductOptions,
   listSessionsInRange,
   type SessionBlock,
+  customCategoryLabels,
 } from "@/modules/booking/queries";
+import { labelIn } from "@/modules/booking/ui/portal/booking-look";
 import { AttendeeList } from "@/modules/booking/ui/attendee-list";
 import { CancelSessionDialog } from "@/modules/booking/ui/cancel-dialog";
 import { DeleteHoldButton, HoldForm } from "@/modules/booking/ui/hold-form";
@@ -121,6 +123,7 @@ export default async function SessionDetailPage({ params, searchParams }: { para
     flag("ff_booking_ticket_types", actor),
     isEvent ? listTicketTypesWithSold(db, id, now) : Promise.resolve([]),
   ]);
+  const customLabel = session.categoryKey ? labelIn((await customCategoryLabels(db)).get(session.categoryKey), locale) : null;
   const ticketProducts = isEvent && ticketsOn && canOverride ? (await listProductOptions(db)).filter((p) => p.kind === "ticket") : [];
   // Owner requirements 4 and 5: price, artwork and materials of an event or WebinarGeek webinar.
   const price = isEvent && session.productId ? await getProductPrice(db, session.productId, "public").catch(() => null) : null;
@@ -182,7 +185,7 @@ export default async function SessionDetailPage({ params, searchParams }: { para
               {formatDate(session.startsAt, locale, "full")} · {brusselsTime(session.startsAt)}–{brusselsTime(session.endsAt)}
               {session.location ? ` · ${session.location}` : ""}
             </span>
-            <span>· {session.eventCategory ? tr(`booking.eventCategory.${session.eventCategory}`) : tr(`booking.kind.${session.kind}`)}</span>
+            <span>· {customLabel ?? (session.eventCategory ? tr(`booking.eventCategory.${session.eventCategory}`) : tr(`booking.kind.${session.kind}`))}</span>
             <StatusPill tone={state.tone}>{state.label}</StatusPill>
             {session.isMemberOnly ? <StatusPill tone="info">{tr("booking.session.member_only")}</StatusPill> : null}
           </span>
@@ -222,6 +225,12 @@ export default async function SessionDetailPage({ params, searchParams }: { para
                   <FillSessionButton sessionId={id} triggerClassName={menuItem} labels={fillSessionLabels(tr, Object.fromEntries(["unauthorized", "forbidden", "validation", "not_found", "conflict", "rate_limited"].map((c) => [c, tr(`platform.errors.${c}`)])))} />
                 ) : null}
               </ActionMenu>
+            ) : null}
+            {isEvent && !cancelled && session.startsAt > now && hasPermission(actor, "email.write") ? (
+              <a href={`/admin/campaigns/new?session=${id}`} className={secondary} data-testid="event-mail">
+                <NavIcon icon="mail" className="size-4" />
+                {tr("booking.event.mail_about")}
+              </a>
             ) : null}
             {canWrite && !cancelled ? <PrimaryAction href={`/admin/bookings/new?sessionId=${id}` as Route}>+ {tr("booking.session.manual_booking")}</PrimaryAction> : null}
           </>

@@ -74,6 +74,7 @@ export default async function CreditsPage({ searchParams }: { searchParams: Prom
         description={g("subtitle")}
         actions={
           <>
+            {hasPermission(actor, "pricing.write") ? <SecondaryAction href="/admin/products/new">+ {g("new_package")}</SecondaryAction> : null}
             <SecondaryAction href="/admin/credits/reconciliation">{g("reconciliation")}</SecondaryAction>
             {canAdjust ? <SecondaryAction href="/admin/credits/bulk-extend">{g("bulk")}</SecondaryAction> : null}
             {canAdjust ? <PrimaryAction href="/admin/credits/new">+ {g("new")}</PrimaryAction> : null}

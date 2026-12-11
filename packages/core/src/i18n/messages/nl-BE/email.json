@@ -681,7 +681,10 @@
         "tag": {
           "label": "Label"
         }
-      }
+      },
+      "new_event": "Over welk event?",
+      "new_event_later": "Kies het later in de editor",
+      "new_event_hint": "De mail krijgt de foto, de titel en een kaart van het event met een knop om in te schrijven. Je kiest daarna wie hem krijgt; versturen doe je zelf vanuit de lijst."
     },
     "report": {
       "frozen": "Cijfers vastgelegd op {date}",

@@ -22,7 +22,7 @@ export default async function NewProductPage() {
           sku: "",
           name: {},
           description: {},
-          vatRatePct: "21",
+          vatRatePct: "6",
           creditKind: "day",
           creditUnits: "",
           validityDays: "",

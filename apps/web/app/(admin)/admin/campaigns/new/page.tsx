@@ -5,7 +5,7 @@ import type { Locale } from "@beam/core/i18n";
 import { hasPermission, requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
 import { adminLocale, softTranslator, translator } from "@/lib/i18n";
-import { listPublicEvents } from "@/modules/booking/api";
+import { getSessionCards, listPublicEvents } from "@/modules/booking/api";
 import { getSegmentSummaries } from "@/modules/crm/api";
 import { createCampaign } from "@/modules/email/actions";
 import { PageHeader } from "@/modules/platform/ui/admin-kit";
@@ -25,7 +25,13 @@ async function create(form: FormData) {
   const templateId = field(form, "templateId");
   // A starting point only shapes a new template: with an existing template it is not used.
   const starter = field(form, "starter", "blank") as StarterKey;
-  const result = await createCampaign({ name: field(form, "name"), purpose, ...(templateId ? { templateId } : STARTER_KEYS.includes(starter) && starter !== "blank" ? { starter } : {}) });
+  // An event announcement about a chosen event starts with that event's card, picture and title.
+  const sessionId = starter === "event" ? field(form, "sessionId") : "";
+  const result = await createCampaign({
+    name: field(form, "name"),
+    purpose,
+    ...(templateId ? { templateId } : STARTER_KEYS.includes(starter) && starter !== "blank" ? { starter, ...(sessionId ? { sessionId } : {}) } : {}),
+  });
   if (!result.ok) redirect(`/admin/campaigns/new?error=${encodeURIComponent(result.error.message)}` as never);
   redirect(`/admin/campaigns/${result.data.campaignId}?step=content` as never);
 }
@@ -45,7 +51,7 @@ function sessionLabel(s: { title: Partial<Record<Locale, string>>; startsAt: Dat
  * well) with the brief, up to three upcoming events, a segment hint and the staff member's newest
  * AI drafts (`AiDraftPanel`); `?tab=ai` opens it.
  */
-export default async function NewCampaignPage({ searchParams }: { searchParams: Promise<{ error?: string; tab?: string }> }) {
+export default async function NewCampaignPage({ searchParams }: { searchParams: Promise<{ error?: string; tab?: string; session?: string }> }) {
   const actor = await requireStaff({ permission: "email.write" });
   const sp = await searchParams;
   const locale = await adminLocale();
@@ -58,14 +64,19 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
   const errorKey = sp.error ? `email.campaigns.errors.${sp.error.replace(/[^a-z_]/g, "")}` : null;
   const errorText = errorKey ? (soft(errorKey) === errorKey ? t("errors.generic") : soft(errorKey)) : null;
 
+  // `?session=` (the "Email about this event" button of an event): an announcement about that event, filled in.
+  const sessionParam = /^[0-9a-f-]{36}$/.test(sp.session ?? "") ? sp.session! : null;
+  const [upcoming, [chosen]] = await Promise.all([listPublicEvents(db, { from: new Date(), limit: 30, offset: 0 }), sessionParam ? getSessionCards(db, [sessionParam], locale) : Promise.resolve([])]);
+  const eventOptions = [
+    ...(chosen && !upcoming.some((e) => e.sessionId === chosen.sessionId) ? [{ id: chosen.sessionId, label: sessionLabel({ title: { [locale]: chosen.title }, startsAt: chosen.startsAt }, locale) }] : []),
+    ...upcoming.map((e) => ({ id: e.sessionId, label: sessionLabel(e, locale) })),
+  ];
+
   const canUseAi = hasPermission(actor, "ai.use");
   let ai: { drafts: AiDraftPanelDraft[]; sessions: { id: string; label: string }[]; segments: { id: string; name: string }[]; labels: Record<string, string> } | null = null;
   if (canUseAi) {
-    const [drafts, events, segments] = await Promise.all([
-      listAiDrafts(db, { createdByUserId: actor.userId, limit: 20 }),
-      listPublicEvents(db, { from: new Date(), limit: 30, offset: 0 }),
-      getSegmentSummaries(db),
-    ]);
+    const [drafts, segments] = await Promise.all([listAiDrafts(db, { createdByUserId: actor.userId, limit: 20 }), getSegmentSummaries(db)]);
+    const events = upcoming;
     const labels: Record<string, string> = {};
     for (const [k, v] of Object.entries(catalogueSection(locale, "email.ai"))) labels[`ai.${k}`] = v;
     for (const p of MARKETING_PURPOSES) labels[`campaigns.purpose_${p}`] = t(`purpose_${p}`);
@@ -81,11 +92,11 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
     <form action={create} className="grid w-full max-w-none min-w-0 gap-5 rounded-xl border border-border bg-card p-6" data-testid="campaign-new-form">
       <div className="grid gap-1">
         <Label htmlFor="campaign-name">{t("new_name")}</Label>
-        <Input id="campaign-name" name="name" required maxLength={160} />
+        <Input id="campaign-name" name="name" required maxLength={160} defaultValue={chosen?.title ?? ""} />
       </div>
       <div className="grid gap-1">
         <Label htmlFor="campaign-purpose">{t("new_purpose")}</Label>
-        <select id="campaign-purpose" name="purpose" defaultValue="newsletter" className="h-9 w-full rounded-md border bg-background px-2 text-sm">
+        <select id="campaign-purpose" name="purpose" defaultValue={chosen ? "events" : "newsletter"} className="h-9 w-full rounded-md border bg-background px-2 text-sm">
           {MARKETING_PURPOSES.map((p) => (
             <option key={p} value={p}>
               {t(`purpose_${p}`)}
@@ -106,7 +117,20 @@ export default async function NewCampaignPage({ searchParams }: { searchParams: 
         {templates.length === 0 ? <p className="text-sm text-muted-foreground">{t("new_template_none")}</p> : null}
       </div>
       {/* Only a new template starts from a starter: hidden while an existing template is chosen. */}
-      <StarterGallery name="starter" labels={editorLabels} className="[form:has(#campaign-template_option[value='']:not(:checked))_&]:hidden" />
+      <StarterGallery name="starter" labels={editorLabels} defaultValue={chosen ? "event" : undefined} className="[form:has(#campaign-template_option[value='']:not(:checked))_&]:hidden" />
+      {/* Shown while "Event announcement" is chosen: the event it is about (its card, picture and title fill the email). */}
+      <div className="hidden gap-1 [form:has(#campaign-template_option[value='']:checked):has(input[name=starter][value=event]:checked)_&]:grid" data-testid="campaign-event-pick">
+        <Label htmlFor="campaign-event">{t("new_event")}</Label>
+        <select id="campaign-event" name="sessionId" defaultValue={chosen?.sessionId ?? ""} className="h-9 w-full rounded-md border bg-background px-2 text-sm">
+          <option value="">{t("new_event_later")}</option>
+          {eventOptions.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.label}
+            </option>
+          ))}
+        </select>
+        <p className="text-[0.8125rem] text-muted-foreground">{t("new_event_hint")}</p>
+      </div>
       <div>
         <Button type="submit" data-testid="campaign-create">
           {t("create")}

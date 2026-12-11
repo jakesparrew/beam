@@ -28,6 +28,7 @@ import {
   SetPersonPriceInput,
   SetProductActiveInput,
   UpdateProductInput,
+  setVatRateByKindRecord,
   addPriceVersionRecord,
   createProductRecord,
   revokePersonPriceRecord,
@@ -78,6 +79,17 @@ export const createProduct = action(
 export const updateProduct = action(
   { name: "commerce.update_product", audience: "staff", permission: "pricing.write", input: UpdateProductInput, audit: false },
   (ctx, input) => updateProductRecord(ctx, input),
+);
+
+export const setVatRateByKind = action(
+  {
+    name: "commerce.set_vat_rate_by_kind",
+    audience: "staff",
+    permission: "pricing.write",
+    input: z.object({ kind: z.enum(["session", "night", "package", "membership", "ticket", "item"]), vatRatePct: z.union([z.literal(0), z.literal(6), z.literal(12), z.literal(21)]) }),
+    audit: false,
+  },
+  (ctx, input) => setVatRateByKindRecord(ctx, input),
 );
 
 export const setProductActive = action(

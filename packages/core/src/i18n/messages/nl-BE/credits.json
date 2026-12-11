@@ -335,7 +335,8 @@
         "none_match": "Geen pakketten voor deze filters.",
         "untitled": "Pakket",
         "subtitle": "Elk pakket en tegoed met wat er nog over is en wanneer het vervalt.",
-        "started": "start {date}"
+        "started": "start {date}",
+        "new_package": "Nieuw pakket"
       },
       "tiles": {
         "label": "Cijfers pakketten",

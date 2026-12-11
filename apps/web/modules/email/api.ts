@@ -75,9 +75,21 @@ export const emailSendJobKey = send.emailSendJobKey;
  */
 export async function createCampaignDraft(
   ctx: Ctx,
-  input: { name: string; purpose: MarketingPurpose; segmentId?: string | undefined; templateId?: string | undefined; excludeSegmentIds?: string[] | undefined },
+  input: {
+    name: string;
+    purpose: MarketingPurpose;
+    segmentId?: string | undefined;
+    templateId?: string | undefined;
+    excludeSegmentIds?: string[] | undefined;
+    /** Without `templateId`: an announcement of this session (its card, picture and title), not a blank email. */
+    aboutSessionId?: string | undefined;
+  },
 ): Promise<{ campaignId: string }> {
-  const { campaignId } = await campaigns.createCampaignRecord(ctx, { name: input.name, purpose: input.purpose, ...(input.templateId ? { templateId: input.templateId } : {}) });
+  const { campaignId } = await campaigns.createCampaignRecord(ctx, {
+    name: input.name,
+    purpose: input.purpose,
+    ...(input.templateId ? { templateId: input.templateId } : input.aboutSessionId ? { starter: "event" as const, sessionId: input.aboutSessionId } : {}),
+  });
   if (input.segmentId || input.excludeSegmentIds?.length) {
     await campaigns.updateCampaignRecord(ctx, {
       campaignId,

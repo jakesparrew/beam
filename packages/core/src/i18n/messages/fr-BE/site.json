@@ -596,7 +596,13 @@
         "soldOut": "Épuisé",
         "tickets": "Billets",
         "register": "S'inscrire",
-        "free": "Gratuit"
+        "free": "Gratuit",
+        "online": "En ligne",
+        "moreInfo": "Plus d'infos",
+        "lessInfo": "Moins d'infos",
+        "when": "Quand",
+        "where": "Où",
+        "seats": "Places"
       },
       "gift": {
         "cta": "Offrir un bon cadeau"

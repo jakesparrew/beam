@@ -24,6 +24,8 @@ export const CreateTemplateInput = z.object({
   slug: z.string().regex(MARKETING_SLUG_PATTERN).optional(),
   /** The document the first draft starts from (`./starters`); Blank when absent. */
   starter: z.enum(STARTER_KEYS).optional(),
+  /** With the `event` starter: the event the announcement is about (`StarterFill`). */
+  sessionId: z.string().uuid().optional(),
 });
 
 export const SaveTemplateDraftInput = z.object({
@@ -82,6 +84,8 @@ export const CreateCampaignInput = z.object({
   templateId: uuid.optional(),
   /** Without `templateId`: the document the campaign's new template starts from; Blank when absent. */
   starter: z.enum(STARTER_KEYS).optional(),
+  /** With the `event` starter: the event the announcement is about. */
+  sessionId: uuid.optional(),
 });
 
 export const UpdateCampaignInput = z.object({

@@ -13,7 +13,7 @@ import { formatDateTime, formatMoney, type Locale } from "@beam/core/i18n";
 export const POS_TABS = ["sessions", "food", "package", "membership", "ticket", "voucher", "item"] as const;
 export type PosTab = (typeof POS_TABS)[number];
 
-export type PosGridProduct = { id: string; name: string; sku: string; priceCents: number | null; href: string; /** In the basket now. */ quantity?: number; /** A small tag (food or drink). */ tag?: string | null };
+export type PosGridProduct = { id: string; name: string; sku: string; priceCents: number | null; href: string; /** In the basket now. */ quantity?: number; /** A small tag (food or drink). */ tag?: string | null; /** A heading to list it under (packages: day or night), so day and night are not mixed up. */ group?: string | null };
 export type PosGridSession = { sessionId: string; title: string; startsAt: Date; free: number; priceCents: number | null; href: string | null };
 
 export function PosGrid(props: {
@@ -82,8 +82,11 @@ export function PosGrid(props: {
           <p className="text-sm text-muted-foreground">{text.noSessions}</p>
         )
       ) : props.products.length ? (
+        [...new Set(props.products.map((p) => p.group ?? ""))].map((group) => (
+        <div key={group} className="grid gap-2" data-testid={group ? "pos-group" : undefined}>
+        {group ? <h3 className="pt-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{group}</h3> : null}
         <ul className={active === "food" ? "grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4" : "grid grid-cols-2 gap-2 lg:grid-cols-3"}>
-          {props.products.map((p) => (
+          {props.products.filter((p) => (p.group ?? "") === group).map((p) => (
             <li key={p.id}>
               <Link href={p.href as never} scroll={false} className={`${tile} ${p.quantity ? "border-[#c9973a] bg-[#fbf6ec]" : ""}`} aria-label={p.quantity ? `${text.add(p.name)} (${text.inBasket(p.quantity)})` : text.add(p.name)}>
                 <span className="pr-7 font-semibold">{p.name}</span>
@@ -100,6 +103,8 @@ export function PosGrid(props: {
             </li>
           ))}
         </ul>
+        </div>
+        ))
       ) : (
         <p className="text-sm text-muted-foreground">{text.noProducts}</p>
       )}

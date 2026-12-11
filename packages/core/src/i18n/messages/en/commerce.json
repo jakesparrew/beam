@@ -952,7 +952,9 @@
       "credits_nights": "Nights",
       "change_person": "Change",
       "change_person_named": "Change buyer ({name})",
-      "needs_buyer": "Choose a client first to sell sessions"
+      "needs_buyer": "Choose a client first to sell sessions",
+      "group_day": "Day sessions",
+      "group_night": "Night sessions"
     },
     "pos_day": {
       "title": "Front-desk day",
@@ -1061,6 +1063,13 @@
     "open_account": {
       "line": "Open: {amount} ({count} on account)",
       "short": "{count} on account"
+    },
+    "vat": {
+      "title": "VAT rates",
+      "intro": "Every product has its own VAT rate (also on the product page). Choose one rate per type of product here. Orders and invoices already made keep their rate.",
+      "apply": "Apply to all {n}",
+      "saved": "The VAT rate of {kind} has been changed.",
+      "voucher_note": "Gift vouchers always have 0 % VAT: VAT is charged when the voucher is used."
     }
   }
 }

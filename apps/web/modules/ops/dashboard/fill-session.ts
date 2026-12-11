@@ -99,6 +99,6 @@ export async function createFillDraft(tx: Tx, ctx: Ctx, input: { sessionId: stri
   const when = new Intl.DateTimeFormat(input.locale, { timeZone: "Europe/Brussels", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(s.starts_at));
   const name = t(input.locale, "ops.dashboard.daily.campaign_name", { title: titles[input.locale] ?? titles["nl-BE"] ?? "", when }).slice(0, 160);
   const { segmentId, count } = await createStaticSegment(tx, ctx, { name, description: t(input.locale, "ops.dashboard.daily.segment_description"), personIds });
-  const { campaignId } = await createCampaignDraft(ctx, { name, purpose: fillPurpose(s.kind), segmentId });
+  const { campaignId } = await createCampaignDraft(ctx, { name, purpose: fillPurpose(s.kind), segmentId, aboutSessionId: input.sessionId });
   return { campaignId, segmentId, recipients: count };
 }

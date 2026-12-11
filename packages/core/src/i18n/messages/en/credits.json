@@ -335,7 +335,8 @@
         "none_match": "No packages match these filters.",
         "untitled": "Package",
         "subtitle": "Every package and credit with what is left and when it expires.",
-        "started": "started {date}"
+        "started": "started {date}",
+        "new_package": "New package"
       },
       "tiles": {
         "label": "Package figures",

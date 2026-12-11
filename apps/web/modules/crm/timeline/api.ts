@@ -30,6 +30,7 @@ export const TIMELINE_PREFIX_CATEGORY: Readonly<Record<string, TimelineCategory>
   site: "profile",
   booking: "bookings",
   waitlist: "bookings",
+  connection: "bookings",
   checkout: "purchases",
   order: "purchases",
   payment: "purchases",

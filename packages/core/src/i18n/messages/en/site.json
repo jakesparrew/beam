@@ -596,7 +596,13 @@
         "soldOut": "Sold out",
         "tickets": "Tickets",
         "register": "Register",
-        "free": "Free"
+        "free": "Free",
+        "online": "Online",
+        "moreInfo": "More info",
+        "lessInfo": "Less info",
+        "when": "When",
+        "where": "Where",
+        "seats": "Places"
       },
       "gift": {
         "cta": "Give a gift voucher"

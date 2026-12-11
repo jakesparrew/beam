@@ -300,7 +300,32 @@
       "step_planning": "Datum en plaatsen",
       "step_access": "Prijs en toegang",
       "search_guests": "Zoek een deelnemer",
-      "actions": "Acties"
+      "actions": "Acties",
+      "form": {
+        "hint_kind": "Kies wat je organiseert. Een evenement of webinar krijgt een eigen pagina op de website, met tickets.",
+        "hint_content": "Schrijf de titel en een korte tekst. De andere talen mogen later; tot dan zien die bezoekers jouw tekst.",
+        "hint_planning": "Kies dag en uur in de kalender. Het aantal plaatsen bepaalt hoeveel tickets we verkopen; de ruimte mag leeg blijven.",
+        "hint_access": "Gratis of betalend? Bij betalend vul je de prijs per ticket in, btw inbegrepen.",
+        "optional": "optioneel",
+        "ticket": "Ticket",
+        "free": "Gratis",
+        "paid": "Betalend",
+        "image": "Afbeelding",
+        "image_hint": "Liggend beeld werkt het best (16:9), maximaal 10 MB.",
+        "image_pick": "Kies een afbeelding",
+        "image_change": "Andere afbeelding kiezen",
+        "preview": "Voorbeeld op de website",
+        "preview_title": "Titel van je evenement",
+        "preview_text": "Hier komt een korte beschrijving.",
+        "seats_count": "{n} plaatsen",
+        "fallback_locales": "Nog niet vertaald naar {locales}: die bezoekers zien voorlopig de tekst hierboven.",
+        "price_hint_paid": "Prijs per ticket, btw inbegrepen.",
+        "add_category": "Nieuwe categorie",
+        "add_category_placeholder": "Typ een naam en druk op Enter",
+        "add": "Toevoegen",
+        "cancel": "Annuleren",
+        "manage_categories": "Categorieën beheren"
+      }
     },
     "templates": {
       "title": "Planning",
@@ -666,7 +691,8 @@
       "guest_note": "Een gast die via jouw boeking geboekt is.",
       "webinar_intro": "Deze webinar loopt via WebinarGeek. Gebruik deze knop op het moment zelf.",
       "webinar_join": "Naar de webinar",
-      "materials": "Presentaties en materialen"
+      "materials": "Presentaties en materialen",
+      "webinar_link_soon": "Dit is een online webinar, je hoeft niet naar BEAM te komen. De link verschijnt hier zodra hij klaarstaat."
     },
     "portalReschedule": {
       "title": "Mijn boeking verplaatsen",
@@ -905,7 +931,8 @@
       "message_subject": "Onderwerp",
       "message_body": "Bericht",
       "message_send": "Versturen",
-      "message_sent": "Verstuurd naar {count} deelnemers."
+      "message_sent": "Verstuurd naar {count} deelnemers.",
+      "mail_about": "Mail over dit event"
     },
     "list": {
       "subtitle": "Alle sessies per dag. Open een sessie voor deelnemers, inchecken en de wachtlijst.",
@@ -1124,6 +1151,23 @@
       "questions_count": "{count, plural, =0 {Geen vragen} one {# vraag} other {# vragen}}",
       "networking_on": "Aan · {count, plural, =0 {nog niemand doet mee} one {# deelnemer doet mee} other {# deelnemers doen mee}}",
       "off": "Uit"
+    },
+    "categories": {
+      "title": "Categorieën van evenementen",
+      "intro": "De vaste categorieën bepalen hoe een evenement werkt. Je eigen categorieën zijn namen voor op de website: pas ze hier aan of verwijder ze.",
+      "built_in": "Vaste categorieën",
+      "built_in_hint": "Een webinar loopt via WebinarGeek, een ledenevenement is voor leden, een partnerevenement hoort bij een bedrijf.",
+      "custom": "Eigen categorieën",
+      "empty": "Nog geen eigen categorieën. Voeg er een toe in het formulier van een nieuw evenement, of hieronder.",
+      "in_use": "{n, plural, =0 {nog niet gebruikt} one {1 evenement} other {# evenementen}}",
+      "save": "Opslaan",
+      "remove": "Verwijderen",
+      "remove_hint": "Evenementen met deze categorie tonen dan hun vaste categorie.",
+      "add": "Categorie toevoegen",
+      "add_placeholder": "Bijvoorbeeld: Yoga",
+      "saved": "De categorie is opgeslagen.",
+      "removed": "De categorie is verwijderd.",
+      "added": "De categorie is toegevoegd."
     }
   }
 }

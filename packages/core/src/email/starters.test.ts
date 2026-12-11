@@ -3,7 +3,7 @@ import { LOCALES } from "../i18n/locales";
 import { validateDocument } from "./blocks";
 import { completenessIssues, templateCompleteness } from "./completeness";
 import { CreateCampaignInput, CreateTemplateInput } from "./inputs";
-import { PLACEHOLDER_ID, STARTER_KEYS, starterDocument, starterOutline } from "./starters";
+import { PLACEHOLDER_ID, STARTER_KEYS, starterDocument, starterInbox, starterOutline } from "./starters";
 
 const full = { "nl-BE": "Onderwerp", "fr-BE": "Sujet", en: "Subject" };
 
@@ -39,6 +39,19 @@ describe("starters", () => {
     expect(ids("en")).toEqual(ids("nl-BE"));
     expect(new Set(ids("en")).size).toBe(5);
     expect(starterDocument("monthly").locales.en!.map((b) => b.id)).not.toEqual(ids("en"));
+  });
+
+  it("announce one event when it is given: its card, its picture or none, and its title as the subject", () => {
+    const sessionId = "11111111-1111-4111-8111-111111111111";
+    const subject = { "nl-BE": "Lezing", "fr-BE": "Conférence", en: "" };
+    const withPicture = starterDocument("event", { sessionId, imageFileId: "22222222-2222-4222-8222-222222222222", subject }).locales["nl-BE"]!;
+    expect(withPicture.map((b) => b.type)).toEqual(["image", "heading", "event", "text"]);
+    expect(withPicture[0]).toMatchObject({ fileId: "22222222-2222-4222-8222-222222222222" });
+    expect(withPicture[2]).toMatchObject({ type: "event", sessionId });
+    expect(starterDocument("event", { sessionId, imageFileId: null, subject }).locales.en!.map((b) => b.type)).toEqual(["heading", "event", "text"]);
+    // An empty title in one language keeps the starter's own subject there.
+    expect(starterInbox("event", { sessionId, imageFileId: null, subject }).subject).toEqual({ "nl-BE": "Lezing", "fr-BE": "Conférence", en: "An invitation from BEAM" });
+    expect(starterDocument("monthly", { sessionId, imageFileId: null, subject }).locales.en!.some((b) => b.type === "event")).toBe(false);
   });
 
   it("are asked for by name when a template or campaign is created", () => {

@@ -74,6 +74,22 @@ describe("StepForm", () => {
     expect(screen.queryByTestId("step-form-next")).toBeNull();
   });
 
+  it("opens the review on the last Next without saving (the click is not passed on to Save)", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<Example onSubmit={onSubmit} />);
+    await user.type(screen.getByLabelText(/Title/), "Breathwork");
+    await user.click(screen.getByTestId("step-form-next"));
+    const lastNext = screen.getByTestId("step-form-next");
+    await user.click(lastNext);
+    expect(screen.getByRole("heading", { name: "Review" })).toBeInTheDocument();
+    // A reused element would turn into the Save button mid-click and the browser would submit.
+    expect(lastNext.isConnected).toBe(false);
+    expect(onSubmit).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
   it("shows one step at a time and checks the step's required fields before moving on", async () => {
     const user = userEvent.setup();
     render(<Example />);

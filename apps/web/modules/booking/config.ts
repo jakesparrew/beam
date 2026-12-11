@@ -5,7 +5,12 @@
  * `updateSetting` action at `/admin/sessions/rules`.
  */
 import { BookingRules, BusinessHours, DailyHabits, DEFAULT_BOOKING_RULES, DEFAULT_BUSINESS_HOURS, DEFAULT_DAILY_HABITS } from "@beam/core/booking";
+import { z } from "zod";
+import { LocalizedTextSchema } from "@beam/core/i18n";
 import { defineSetting } from "@/lib/settings";
+
+/** Event categories staff added by typing (owner review, December 2026), shown as chips. */
+export const EventCategories = z.array(z.object({ key: z.string().regex(/^[a-z0-9-]{1,40}$/), label: LocalizedTextSchema })).max(40);
 
 export const settings = [
   defineSetting({
@@ -26,6 +31,12 @@ export const settings = [
     default: DEFAULT_DAILY_HABITS,
     description:
       "The daily routine on the portal's Today card: per habit a key, an icon (drop, breath, leaf, bath, moon, sun), a title and a second line in nl-BE, fr-BE and en, and when it shows (daily, or around_session: the day of a session and the day after)",
+  }),
+  defineSetting({
+    key: "event_categories",
+    schema: EventCategories,
+    default: [],
+    description: "Event categories staff added themselves: a key and a name in nl-BE, fr-BE and en. The built-in categories (lecture, webinar, ...) stay in the event_category enum",
   }),
 ] as const;
 

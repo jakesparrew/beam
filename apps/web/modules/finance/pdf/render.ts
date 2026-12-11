@@ -9,9 +9,12 @@
  */
 import "server-only";
 import { createElement, type ReactElement } from "react";
-import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
+import { Font, renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
 import type { InvoiceDocumentModel } from "@beam/core/finance";
 import { InvoiceDocument } from "./invoice-document";
+
+// Whole words only: no "heff-ing" in narrow columns.
+Font.registerHyphenationCallback((word) => [word]);
 
 export {
   assertRenderableSeller,

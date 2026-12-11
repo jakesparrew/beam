@@ -97,6 +97,8 @@ export type SessionBlock = {
   endsAt: Date;
   status: "open" | "closed" | "cancelled";
   eventCategory: string | null;
+  /** A category staff added (`event_categories` setting), null for a built-in one. */
+  categoryKey: string | null;
   isLeadMagnet: boolean;
   publishedAt: Date | null;
   location: string | null;
@@ -119,6 +121,7 @@ function sessionBlocks(db: DbOrTx, where: ReturnType<typeof and>) {
       endsAt: sessions.endsAt,
       status: sessions.status,
       eventCategory: sessions.eventCategory,
+      categoryKey: sessions.categoryKey,
       isLeadMagnet: sessions.isLeadMagnet,
       publishedAt: sessions.publishedAt,
       location: sessions.location,
@@ -305,6 +308,18 @@ export async function listHoldableSessions(db: DbOrTx, input: { now?: Date; days
     .orderBy(asc(sessions.startsAt))
     .limit(500);
   return rows.map((r) => ({ ...r, title: r.title }));
+}
+
+/** The rooms sessions used before, most used first: one-click choices in the new-session form. */
+export async function listRoomOptions(db: DbOrTx): Promise<string[]> {
+  const rows = await db
+    .select({ location: sessions.location })
+    .from(sessions)
+    .where(sql`coalesce(${sessions.location}, '') <> ''`)
+    .groupBy(sessions.location)
+    .orderBy(sql`count(*) desc`)
+    .limit(6);
+  return rows.flatMap((r) => (r.location ? [r.location] : []));
 }
 
 /** Company names for the partner hold picker (crm `companies`, names only). */

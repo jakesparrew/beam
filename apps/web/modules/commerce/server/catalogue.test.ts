@@ -200,7 +200,7 @@ describe("listPublicPrices and getProductCards", () => {
     const noPrice = await newProduct();
     const list = await cat.listPublicPrices(h.db, { productIds: [plain, withMember, noPrice], at: new Date() });
     expect(list.map((p) => p.productId).sort()).toEqual([plain, withMember].sort());
-    expect(list.find((p) => p.productId === plain)).toMatchObject({ publicAmountCents: 4500, memberAmountCents: null, isActive: false, vatRatePct: 21 });
+    expect(list.find((p) => p.productId === plain)).toMatchObject({ publicAmountCents: 4500, memberAmountCents: null, isActive: false, vatRatePct: 6 });
     expect(list.find((p) => p.productId === withMember)).toMatchObject({ publicAmountCents: 20000, memberAmountCents: 18000, creditUnits: 5, creditKind: "day", validityDays: 180 });
     expect(await cat.listPublicPrices(h.db, { productIds: [], at: new Date() })).toEqual([]);
   });

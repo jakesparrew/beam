@@ -300,7 +300,32 @@
       "step_planning": "Date and places",
       "step_access": "Price and access",
       "search_guests": "Find a guest",
-      "actions": "Actions"
+      "actions": "Actions",
+      "form": {
+        "hint_kind": "Choose what you are organising. An event or webinar gets its own page on the website, with tickets.",
+        "hint_content": "Write the title and a short text. The other languages can follow later; until then those visitors see your text.",
+        "hint_planning": "Pick the day and time in the calendar. The number of places sets how many tickets are sold; the room may stay empty.",
+        "hint_access": "Free or paid? For a paid ticket, enter the price per ticket, VAT included.",
+        "optional": "optional",
+        "ticket": "Ticket",
+        "free": "Free",
+        "paid": "Paid",
+        "image": "Picture",
+        "image_hint": "A landscape picture works best (16:9), up to 10 MB.",
+        "image_pick": "Choose a picture",
+        "image_change": "Choose another picture",
+        "preview": "Preview on the website",
+        "preview_title": "Your event's title",
+        "preview_text": "A short description appears here.",
+        "seats_count": "{n} places",
+        "fallback_locales": "Not translated into {locales} yet: those visitors see the text above for now.",
+        "price_hint_paid": "Price per ticket, VAT included.",
+        "add_category": "New category",
+        "add_category_placeholder": "Type a name and press Enter",
+        "add": "Add",
+        "cancel": "Cancel",
+        "manage_categories": "Manage categories"
+      }
     },
     "templates": {
       "title": "Planning",
@@ -666,7 +691,8 @@
       "guest_note": "A guest booked through your booking.",
       "webinar_intro": "This webinar runs on WebinarGeek. Use this button when it starts.",
       "webinar_join": "Go to the webinar",
-      "materials": "Presentations and materials"
+      "materials": "Presentations and materials",
+      "webinar_link_soon": "This is an online webinar, no need to come to BEAM. The link appears here as soon as it is ready."
     },
     "portalReschedule": {
       "title": "Move my booking",
@@ -905,7 +931,8 @@
       "message_subject": "Subject",
       "message_body": "Message",
       "message_send": "Send",
-      "message_sent": "Sent to {count} guests."
+      "message_sent": "Sent to {count} guests.",
+      "mail_about": "Email about this event"
     },
     "list": {
       "subtitle": "All sessions per day. Open a session for its participants, check-in and waiting list.",
@@ -1124,6 +1151,23 @@
       "questions_count": "{count, plural, =0 {No questions} one {# question} other {# questions}}",
       "networking_on": "On · {count, plural, =0 {nobody yet} one {# participant} other {# participants}}",
       "off": "Off"
+    },
+    "categories": {
+      "title": "Event categories",
+      "intro": "The fixed categories decide how an event works. Your own categories are names for the website: rename or remove them here.",
+      "built_in": "Fixed categories",
+      "built_in_hint": "A webinar runs on WebinarGeek, a members' event is for members, a partner event belongs to a company.",
+      "custom": "Your categories",
+      "empty": "No categories of your own yet. Add one in the new event form, or below.",
+      "in_use": "{n, plural, =0 {not used yet} one {1 event} other {# events}}",
+      "save": "Save",
+      "remove": "Remove",
+      "remove_hint": "Events in this category then show their fixed category.",
+      "add": "Add a category",
+      "add_placeholder": "For example: Yoga",
+      "saved": "The category is saved.",
+      "removed": "The category is removed.",
+      "added": "The category is added."
     }
   }
 }

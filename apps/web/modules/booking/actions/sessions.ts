@@ -13,6 +13,7 @@ import { bookings, capacityHolds, sessions } from "@beam/db/schema";
 import { BookingConflictError, InvalidTransitionError, RegistrationQuestionsSchema, SessionFullError, localDateTimeToUtc, sessionTransition } from "@beam/core/booking";
 import { LocalizedTextSchema, missingLocales, type LocalizedText } from "@beam/core/i18n";
 import { action } from "@/lib/action";
+import { getSetting } from "@/lib/settings";
 import { NotFoundError, ValidationError, actorHasPermission, and, eq, gt, inArray, or, sql, type Ctx } from "@/lib/ctx";
 import { upsertEventTicketProduct } from "@/modules/commerce/api";
 import { locationOverlaps } from "../queries/schedule";
@@ -24,10 +25,21 @@ const EventCategory = z.enum(["lecture", "concert", "member_event", "experience"
 const PriceCents = z.number().int().min(0).max(10_000_000);
 const WebinarGeekUrl = z.url({ protocol: /^https$/ }).max(2000);
 const WebinarGeekBroadcastId = z.string().trim().regex(/^[0-9]{1,20}$/);
+/** A category staff added (setting `event_categories`); events only, null clears it. */
+const CategoryKey = z.string().regex(/^[a-z0-9-]{1,40}$/);
+
+/** The category key of an event, checked against the setting (`validation` when it is unknown). */
+async function categoryKeyOf(ctx: Ctx, key: string | null | undefined, isEvent: boolean): Promise<string | null> {
+  if (!key || !isEvent) return null;
+  const known = await getSetting(ctx.tx, "event_categories");
+  if (!known.some((c) => c.key === key)) throw new ValidationError("validation", { categoryKey: "unknown" });
+  return key;
+}
 
 const CreateSessionInput = z.object({
   kind: z.enum(["day", "night", "event"]),
   eventCategory: EventCategory.optional(),
+  categoryKey: CategoryKey.optional(),
   partnerCompanyId: z.uuid().optional(),
   title: LocalizedTextSchema,
   description: LocalizedTextSchema.optional(),
@@ -55,6 +67,7 @@ const UpdateSessionInput = z.object({
   id: z.uuid(),
   expectedUpdatedAt: z.iso.datetime({ offset: true }),
   eventCategory: EventCategory.optional(),
+  categoryKey: CategoryKey.nullish(),
   partnerCompanyId: z.uuid().nullish(),
   title: LocalizedTextSchema.optional(),
   description: LocalizedTextSchema.nullish(),
@@ -178,6 +191,7 @@ export const createSession = action(
       .insert(sessions)
       .values({
         ...values,
+        categoryKey: await categoryKeyOf(ctx, input.categoryKey, input.kind === "event"),
         title: input.title,
         description,
         startsAt,
@@ -276,6 +290,7 @@ export const updateSession = action(
     const title = (input.title ?? current.title) as LocalizedText;
     const next = {
       eventCategory: input.eventCategory ?? current.eventCategory,
+      categoryKey: input.categoryKey === undefined ? current.categoryKey : await categoryKeyOf(ctx, input.categoryKey, isEvent),
       partnerCompanyId: input.partnerCompanyId === undefined ? current.partnerCompanyId : input.partnerCompanyId,
       title,
       description: input.description === undefined ? (current.description) : isFilled(input.description) ? input.description : null,

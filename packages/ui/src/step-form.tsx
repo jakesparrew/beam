@@ -295,8 +295,10 @@ export function StepForm({ labels, footer, children, className, onKeyDown, onSub
           ))}
         </div>
       ) : null}
+      {/* Own keys: React must not reuse the "Next" button as the review's first (submit) button
+          while the click that opened the review is still being handled, or that click submits. */}
       {ui && !onReview ? (
-        <div data-slot="form-actions" className="flex flex-wrap items-center gap-3">
+        <div key="steps" data-slot="form-actions" className="flex flex-wrap items-center gap-3">
           <Button type="button" onClick={next} data-testid="step-form-next">
             {ui.next}
           </Button>
@@ -304,7 +306,7 @@ export function StepForm({ labels, footer, children, className, onKeyDown, onSub
           {back}
         </div>
       ) : (
-        <div data-slot="form-actions" className="flex flex-wrap items-center gap-2">
+        <div key="review" data-slot="form-actions" className="flex flex-wrap items-center gap-2">
           {footer}
           {back}
         </div>

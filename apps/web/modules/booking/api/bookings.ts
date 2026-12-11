@@ -26,6 +26,7 @@ import { URL_SEGMENT } from "@beam/core/i18n";
 import { NotFoundError, and, asc, desc, eq, gt, gte, inArray, isNull, lte, ne, or, sql, type Ctx } from "@/lib/ctx";
 import { getSetting } from "@/lib/settings";
 import { LIVE_STATUSES, lockSession, readAvailabilityRow, viewerFor, type SessionRow } from "../server/book";
+import { customCategoryLabels } from "../queries/categories";
 import { recordBookingFact } from "../server/facts";
 import { cancelRowsForOrderLine } from "../server/cancel";
 import { computeBookingHealth } from "../server/health";
@@ -163,8 +164,13 @@ export async function listPublicEvents(
     availabilityBand: AvailabilityBand;
     /** Owner requirements 4 and 5: the artwork (public image file), null without one. */
     imageFileId?: string | null;
+    /** The event's description, for the short text and the "more" fold of the site list. */
+    description?: LocalizedText | null;
+    /** The name of a category staff added (`category_key`), null for a built-in one. */
+    categoryLabel?: LocalizedText | null;
   }>
 > {
+  const custom = await customCategoryLabels(db);
   const rows = await db
     .select({
       s: sessions,
@@ -192,6 +198,8 @@ export async function listPublicEvents(
     productId: s.productId,
     availabilityBand: s.webinarId ? "available" : publicBand(s.status, general),
     imageFileId: s.imageFileId,
+    description: s.description,
+    categoryLabel: s.categoryKey ? (custom.get(s.categoryKey) ?? null) : null,
   }));
 }
 

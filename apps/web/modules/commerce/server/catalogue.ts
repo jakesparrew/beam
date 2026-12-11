@@ -12,6 +12,7 @@ import { products, personPrices, priceVersions } from "@beam/db/schema";
 import {
   ITEM_CATEGORIES,
   PRODUCT_KINDS,
+  defaultVatRate,
   quote,
   type Audience,
   type CartItem,
@@ -115,11 +116,19 @@ export const RevokePersonPriceInput = z.object({ personPriceId: z.uuid() });
 // ---------------------------------------------------------------------------
 
 /** Default VAT per kind (rule 2): night products and night packages 6 %, vouchers 0 %, else 21 %. */
-export function defaultVatRate(kind: ProductKind, creditKind?: CreditKind | null): 0 | 6 | 21 {
-  if (kind === "voucher") return 0;
-  if (kind === "night") return 6;
-  if (kind === "package" && creditKind === "night") return 6;
-  return 21;
+/**
+ * Settings → Invoicing → VAT rates: one rate for every product of `kind` (vouchers stay 0 %).
+ * Past order lines and invoices keep the rate they were sold at.
+ */
+export async function setVatRateByKindRecord(ctx: Ctx, input: { kind: Exclude<ProductKind, "voucher">; vatRatePct: 0 | 6 | 12 | 21 }): Promise<{ changed: number }> {
+  const rows = await ctx.tx.select({ id: products.id, vatRatePct: products.vatRatePct }).from(products).where(eq(products.kind, input.kind)).for("update");
+  const vat = input.vatRatePct.toFixed(2);
+  const changed = rows.filter((r) => Number(r.vatRatePct) !== input.vatRatePct);
+  for (const r of changed) {
+    await ctx.tx.update(products).set({ vatRatePct: vat, updatedAt: sql`now()` }).where(eq(products.id, r.id));
+    await ctx.audit({ action: "product.updated", entityType: "product", entityId: r.id, oldValue: { vatRatePct: r.vatRatePct }, newValue: { vatRatePct: vat } });
+  }
+  return { changed: changed.length };
 }
 
 type ProductColumns = Omit<typeof products.$inferInsert, "id" | "createdAt" | "updatedAt" | "isActive" | "imageFileId">;
@@ -131,7 +140,7 @@ export function productColumns(kind: ProductKind, v: ProductFieldsValue): Produc
   const isVoucher = kind === "voucher";
   const isMembership = kind === "membership";
   const creditKind: CreditKind | null = isVoucher ? "euro" : isPackage ? (v.creditKind ?? null) : null;
-  const vat = v.vatRatePct ?? defaultVatRate(kind, creditKind);
+  const vat = v.vatRatePct ?? defaultVatRate(kind);
 
   if (isPackage) {
     if (creditKind !== "day" && creditKind !== "night") fields.creditKind = "required";

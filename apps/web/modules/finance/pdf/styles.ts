@@ -14,7 +14,8 @@ export const styles = StyleSheet.create({
   header: { flexDirection: "row", justifyContent: "space-between", marginBottom: 18 },
   sellerName: { fontFamily: "Helvetica-Bold", fontSize: 13, color: COLORS.accent, marginBottom: 3 },
   small: { fontSize: 8, color: COLORS.muted },
-  heading: { fontFamily: "Helvetica-Bold", fontSize: 20, textAlign: "right" },
+  // Own line height: the page one (1.25 of 9 pt) made the 20 pt heading run into the number below.
+  heading: { fontFamily: "Helvetica-Bold", fontSize: 20, lineHeight: 1.2, textAlign: "right", marginBottom: 2 },
   reference: { fontSize: 9, textAlign: "right", marginTop: 3 },
   parties: { flexDirection: "row", justifyContent: "space-between", marginBottom: 16 },
   block: { width: "48%" },

@@ -486,7 +486,6 @@
       "your_price": "Jouw prijs",
       "list_price": "Normale prijs {amount}",
       "credits": "{units} beurten ({kind})",
-      "validity": "{days} dagen geldig",
       "sharing": "Je kan dit delen met een gast.",
       "add_to_basket": "In winkelmandje",
       "buy_now": "Nu kopen",
@@ -929,7 +928,7 @@
       "col_product": "Product",
       "col_amount": "Bedrag",
       "choose_other": "Andere methode kiezen",
-      "method_card_terminal": "Kaart (terminal)",
+      "method_card_terminal": "Kaart (los toestel)",
       "terminal_reference": "Terminalreferentie (laatste 4 cijfers of bonnummer, optioneel)",
       "on_account": "Op rekening",
       "on_account_needs_person": "Kies eerst een klant om op rekening te zetten.",
@@ -993,7 +992,7 @@
       "today": "Vandaag",
       "previous_day": "Vorige dag",
       "next_day": "Volgende dag",
-      "card_terminal": "Kaart (terminal)"
+      "card_terminal": "Kaart (los toestel)"
     },
     "resume": {
       "title": "Ga verder met je bestelling",

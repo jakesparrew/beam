@@ -6,7 +6,7 @@
  */
 import { z } from "zod";
 import { addDays, brusselsDate, brusselsTime, weekStart, zonedTimeToUtc } from "@beam/core/booking";
-import { LOCALES, formatDate, type Locale, type LocalizedText } from "@beam/core/i18n";
+import { LOCALES, formatDate, formatDateRange, type Locale, type LocalizedText } from "@beam/core/i18n";
 import { action } from "@/lib/action";
 import { NotFoundError, type DbOrTx } from "@/lib/ctx";
 import { adminLocale, translator } from "@/lib/i18n";
@@ -117,6 +117,6 @@ export const loadBookingWeek = action(
       from = addDays(from, 7);
       days = await load(from);
     }
-    return { from, today, label: tr("booking.list.week_range", { from: formatDate(from, locale), to: formatDate(addDays(from, 6), locale) }), person, days };
+    return { from, today, label: formatDateRange(from, addDays(from, 6), locale), person, days };
   },
 );

@@ -128,9 +128,9 @@ export default async function FinanceInvoicesPage({ searchParams }: { searchPara
         <KpiStrip
           data-testid="invoices-kpis"
           items={[
-            { key: "month", label: l("invoices.kpi_month"), value: money(o.month.netCents), sub: l("invoices.kpi_month_sub", { count: o.month.count }), href: href({ from: presets.this_month.from, to: presets.this_month.to, status: undefined, kind: undefined }) },
-            { key: "open", label: l("invoices.kpi_open"), value: money(o.open.amountCents), sub: l("invoices.kpi_count", { count: o.open.count }), href: href({ status: "open", kind: undefined }), ...(o.open.count ? { tone: "warn" as const } : {}) },
-            { key: "overdue", label: l("overview.overdue"), value: money(o.overdue.amountCents), sub: l("invoices.kpi_count", { count: o.overdue.count }), href: href({ status: "overdue", kind: undefined }), ...(o.overdue.count ? { tone: "bad" as const } : {}) },
+            { key: "month", label: l("invoices.kpi_month"), value: money(o.month.netCents), sub: tr("finance.admin.invoices.kpi_month_sub", { count: o.month.count }), href: href({ from: presets.this_month.from, to: presets.this_month.to, status: undefined, kind: undefined }) },
+            { key: "open", label: l("invoices.kpi_open"), value: money(o.open.amountCents), sub: tr("finance.admin.invoices.kpi_count", { count: o.open.count }), href: href({ status: "open", kind: undefined }), ...(o.open.count ? { tone: "warn" as const } : {}) },
+            { key: "overdue", label: l("overview.overdue"), value: money(o.overdue.amountCents), sub: tr("finance.admin.invoices.kpi_count", { count: o.overdue.count }), href: href({ status: "overdue", kind: undefined }), ...(o.overdue.count ? { tone: "bad" as const } : {}) },
           ]}
         />
       ) : null}

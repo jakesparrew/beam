@@ -177,11 +177,11 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                 <tr className="border-b border-border">
                   <th scope="col" className={th}>{tr("booking.bookings.person")}</th>
                   <th scope="col" className={th}>{tr("booking.bookings.session")}</th>
-                  <th scope="col" className={cn(th, "w-36")}>{tr("booking.bookings.starts_at")}</th>
-                  <th scope="col" className={cn(th, "w-36")}>{tr("booking.bookings.booked_on")}</th>
-                  <th scope="col" className={cn(th, "w-40")}>{tr("booking.bookings.filter_paid_with")}</th>
-                  <th scope="col" className={cn(th, "w-32")}>{tr("booking.bookings.filter_source")}</th>
-                  <th scope="col" className={cn(th, "w-40")}>{tr("booking.bookings.filter_status")}</th>
+                  <th scope="col" className={cn(th, "w-32")}>{tr("booking.bookings.starts_at")}</th>
+                  <th scope="col" className={cn(th, "w-32")}>{tr("booking.bookings.booked_on")}</th>
+                  <th scope="col" className={cn(th, "w-36")}>{tr("booking.bookings.filter_paid_with")}</th>
+                  <th scope="col" className={cn(th, "w-28")}>{tr("booking.bookings.filter_source")}</th>
+                  <th scope="col" className={cn(th, "w-36")}>{tr("booking.bookings.filter_status")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -194,7 +194,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                         <Link href={link} className="flex items-center gap-2.5">
                           <Initials id={r.personId} name={r.personName} />
                           <span className="grid leading-tight">
-                            <span className={cn("font-semibold hover:underline", !gone && "text-foreground")}>{r.personName || "—"}</span>
+                            <span className={cn("font-semibold whitespace-nowrap hover:underline", !gone && "text-foreground")}>{r.personName || "—"}</span>
                             {r.isGuest ? <span className="text-[0.75rem] text-muted-foreground">{tr("booking.checkin.cue_guest")}</span> : null}
                           </span>
                         </Link>
@@ -219,8 +219,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                       </td>
                       <td className={td}>
                         <span className="grid leading-tight">
-                          <span>{r.isUnpaid ? "–" : tr(`booking.paidWith.${r.paidWith}`)}</span>
-                          {r.isPayAtDesk ? <span className="text-[0.75rem] text-[var(--status-warn)]">{tr("booking.bookings.pay_at_desk_short")}</span> : null}
+                          {r.isPayAtDesk ? <span className="text-[var(--status-warn)]">{tr("booking.bookings.pay_at_desk_short")}</span> : <span>{r.isUnpaid ? "–" : tr(`booking.paidWith.${r.paidWith}`)}</span>}
                         </span>
                       </td>
                       <td className={cn(td, "text-muted-foreground")}>{tr(`booking.source.${r.source}`)}</td>

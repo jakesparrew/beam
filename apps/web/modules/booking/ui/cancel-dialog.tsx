@@ -38,6 +38,7 @@ export function CancelDialog({
   policy,
   canOverride,
   labels,
+  quiet = false,
 }: {
   bookingId: string;
   expectedVersion: number;
@@ -46,6 +47,8 @@ export function CancelDialog({
   policy: string;
   canOverride: boolean;
   labels: CancelDialogLabels;
+  /** A small grey trigger, for a row among many (the guest list). */
+  quiet?: boolean;
 }) {
   const refresh = useBookingRefresh();
   const [open, setOpen] = useState(false);
@@ -76,7 +79,7 @@ export function CancelDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-8">
+        <Button type="button" variant={quiet ? "ghost" : "outline"} size="sm" className={quiet ? "h-8 text-[0.8125rem] text-muted-foreground hover:text-destructive" : "min-h-11 sm:min-h-8"}>
           {labels.trigger}
         </Button>
       </DialogTrigger>

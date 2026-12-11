@@ -544,9 +544,7 @@
         "upcoming": "Upcoming",
         "on_demand": "Watch any time",
         "empty": "No webinars planned right now.",
-        "open": "View and register",
-        "register": "Register",
-        "full": "Full: join the waiting list"
+        "open": "View and register"
       },
       "card": {
         "on_demand": "On demand",
@@ -778,6 +776,10 @@
       "did_answered": "answered a poll",
       "did_provider": "registered through WebinarGeek",
       "people_empty": "Nobody in this list."
+    },
+    "tasks": {
+      "never_live_title": "Webinar did not go live",
+      "never_live_notes": "The webinar \"{title}\" never went live. Reschedule or cancel it (cancelling emails the registrants)."
     }
   }
 }

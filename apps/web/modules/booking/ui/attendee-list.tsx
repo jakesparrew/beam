@@ -197,7 +197,7 @@ export function AttendeeList({ rows, labels, canWrite, canOverride }: { rows: At
                             </Button>
                           ) : null}
                           {r.canCancel ? (
-                            <CancelDialog bookingId={r.bookingId} expectedVersion={r.version} hasGuests={r.hasGuests} policy={r.policy} canOverride={canOverride} labels={labels.cancelDialog} />
+                            <CancelDialog bookingId={r.bookingId} expectedVersion={r.version} hasGuests={r.hasGuests} policy={r.policy} canOverride={canOverride} labels={{ ...labels.cancelDialog, trigger: labels.cancel }} quiet />
                           ) : null}
                           {r.canRevertNoShow ? (
                             <Button type="button" variant="outline" size="sm" className="h-8" disabled={busy === r.bookingId} onClick={() => void run(r.bookingId, () => revertNoShow({ bookingId: r.bookingId }))}>

@@ -5,6 +5,7 @@ import { getAppDb } from "@/lib/ctx";
 import { translator } from "@/lib/i18n";
 import { getShopProduct } from "@/modules/commerce/queries";
 import { addToPortalBasket, basketErrorFrom, ErrorSummary } from "@/modules/commerce/ui/basket";
+import { validityLabel } from "@/modules/site/ui/public/blocks/pricing-table";
 
 type Search = { error?: string; field?: string; product?: string };
 
@@ -66,7 +67,7 @@ export default async function AccountShopProductPage({ params, searchParams }: {
       ) : null}
       <ul className="grid gap-1 text-sm">
         {product.creditUnits && product.creditKind ? <li>{tr("commerce.shop.credits", { units: product.creditUnits, kind: tr(`commerce.credit_kind.${product.creditKind}`) })}</li> : null}
-        {product.validityDays ? <li>{tr("commerce.shop.validity", { days: product.validityDays })}</li> : null}
+        {product.validityDays ? <li>{validityLabel(tr, product.validityDays)}</li> : null}
         {product.isSharingAllowed ? <li>{tr("commerce.shop.sharing")}</li> : null}
         <li>{tr("commerce.shop.withdrawal_notice")}</li>
       </ul>

@@ -68,7 +68,7 @@ export async function InboxScreen({ threadId, search: sp }: { threadId?: string;
     return `/admin/inbox${id ? `/${id}` : ""}${query ? `?${query}` : ""}` as Route;
   };
   const today = formatDate(now, locale, "short");
-  const when = (d: Date) => (formatDate(d, locale, "short") === today ? formatTime(d, locale) : formatDate(d, locale, "short"));
+  const when = (d: Date) => (formatDate(d, locale, "short") === today ? formatTime(d, locale) : formatDate(d, locale));
   const sentItems = sent?.items.map(
     (m): ThreadListItem => ({
       id: m.id,
@@ -116,7 +116,7 @@ export async function InboxScreen({ threadId, search: sp }: { threadId?: string;
       canEdit={canSettings}
       ready={!!process.env.RESEND_WEBHOOK_SECRET}
       primary={primary}
-      lastReceived={lastMail ? p("connect.last_received", { time: formatDateTime(lastMail, locale, "short") }) : p("connect.never_received")}
+      lastReceived={lastMail ? p("connect.last_received", { time: formatDateTime(lastMail, locale) }) : p("connect.never_received")}
       labels={{
         ...(Object.fromEntries(
           (["button", "title", "intro", "close", "step_address", "address_hint", "address_missing", "save", "saved", "error", "copy", "copied", "change", "step_forward", "step_test", "test", "not_ready"] as const).map((k) => [k, p(`connect.${k}`)]),
@@ -234,7 +234,7 @@ export async function InboxScreen({ threadId, search: sp }: { threadId?: string;
                       facts: [
                         { label: p("person.status"), value: tr(`crm.enums.person_status.${person.status}`) },
                         { label: p("person.credits"), value: person.credits.length ? person.credits.map((c) => `${c.kind === "euro" ? formatMoney(c.remainingUnits, locale) : c.remainingUnits} ${tr(`credits.enum.kind.${c.kind}`).toLowerCase()}`).join(", ") : p("person.no_credits") },
-                        { label: p("person.next_booking"), value: person.nextBookingAt ? formatDateTime(person.nextBookingAt, locale, "short") : p("person.no_booking") },
+                        { label: p("person.next_booking"), value: person.nextBookingAt ? formatDateTime(person.nextBookingAt, locale) : p("person.no_booking") },
                       ],
                     }
                   }
@@ -262,7 +262,7 @@ export async function InboxScreen({ threadId, search: sp }: { threadId?: string;
                   direction: m.direction,
                   author: m.direction === "in" ? (person?.name ?? thread.fromName ?? thread.fromAddress ?? "–") : m.direction === "note" ? [p("reply.note"), m.sentByName].filter(Boolean).join(" · ") : (m.sentByName ?? "BEAM"),
                   body: m.body.trim() || p("thread.no_text"),
-                  occurredAt: formatDateTime(m.occurredAt, locale, "short"),
+                  occurredAt: formatDateTime(m.occurredAt, locale),
                   meta: [
                     ...(m.attachmentCount > 0 ? [p("thread.attachments", { count: m.attachmentCount })] : []),
                     ...(m.emailStatus ? [tr(`email.messages.status_${m.emailStatus}`)] : []),
@@ -293,7 +293,7 @@ export async function InboxScreen({ threadId, search: sp }: { threadId?: string;
                   blockedReason={
                     thread.replyBlockedReason === "meta_window_closed" ? p("reply.window_closed") : thread.replyBlockedReason === "no_recipient" ? p("reply.no_recipient") : meta && !inbox.meta_enabled ? p("reply.meta_disabled") : null
                   }
-                  hint={meta && thread.metaWindowClosesAt ? p("reply.window_closes", { time: formatDateTime(thread.metaWindowClosesAt, locale, "short") }) : null}
+                  hint={meta && thread.metaWindowClosesAt ? p("reply.window_closes", { time: formatDateTime(thread.metaWindowClosesAt, locale) }) : null}
                   labels={{
                     reply: p("reply.reply"),
                     note: p("reply.note"),

@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { formatDate, formatMoney, localeFromSegment, t, URL_SEGMENT } from "@beam/core/i18n";
+import { Badge } from "@beam/ui";
 import { requireCustomer } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
 import { translator } from "@/lib/i18n";
@@ -12,6 +13,9 @@ import { listMyOrders } from "@/modules/commerce/queries";
  * "Scheduled for <date>" for a dated delivery, rule 45a). commerce-P6: the "Redeem a gift voucher"
  * field (`#redeem`, rule 45), whose euro credit lands on the customer's balance.
  */
+/** The order status as a badge, as the invoices page shows its statuses (text, never colour alone). */
+const ORDER_BADGE: Record<string, "success" | "warning" | "outline" | "secondary"> = { paid: "success", pending_payment: "warning", refunded: "secondary", partially_refunded: "secondary" };
+
 export default async function AccountOrdersPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ redeemed?: string; until?: string; error?: string }> }) {
   const { locale: segment } = await params;
   const locale = localeFromSegment(segment);
@@ -77,7 +81,11 @@ export default async function AccountOrdersPage({ params, searchParams }: { para
                   </td>
                   <td className="py-2 pr-3">{formatDate(o.createdAt, locale)}</td>
                   <td className="py-2 pr-3 text-right tabular-nums">{formatMoney(o.totalCents, locale)}</td>
-                  <td className="py-2 pr-3">{tr(`commerce.order_status.${o.status}`)}</td>
+                  <td className="py-2 pr-3">
+                    <Badge variant={ORDER_BADGE[o.status] ?? "outline"} data-status={o.status}>
+                      {tr(`commerce.order_status.${o.status}`)}
+                    </Badge>
+                  </td>
                 </tr>
               ))}
             </tbody>

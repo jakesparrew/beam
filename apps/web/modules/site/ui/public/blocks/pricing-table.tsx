@@ -9,10 +9,16 @@
  */
 import { formatMoney } from "@beam/core/i18n";
 import { buyPath } from "../../../server/urls";
-import { goldButtonClass, sectionHeadingClass, type BlockContext, type BlockOf } from "../block-renderer";
+import { goldButtonClass, sectionHeadingClass, type BlockContext, type BlockOf, type Tr } from "../block-renderer";
 
 /** Validity in months when it is a whole-ish number of months (548 days = 18 months). */
 const monthsOf = (days: number) => (days >= 60 ? Math.round(days / 30.44) : null);
+
+/** "18 maanden geldig", or "30 dagen geldig" below two months; the portal shop says it the same way. */
+export function validityLabel(tr: Tr, days: number): string {
+  const months = monthsOf(days);
+  return months ? tr("site.blocks.pricing.validityMonths", { months }) : tr("site.blocks.pricing.validity", { days });
+}
 
 export function PricingTableBlockView({ block, ctx }: { block: BlockOf<"pricing_table">; ctx: BlockContext }) {
   const rows = ctx.data.pricing[block.id] ?? [];
@@ -26,7 +32,6 @@ export function PricingTableBlockView({ block, ctx }: { block: BlockOf<"pricing_
         {rows.map((row) => {
           const isCredit = row.creditUnits && (row.creditKind === "day" || row.creditKind === "night");
           const night = row.creditKind === "night";
-          const months = row.validityDays ? monthsOf(row.validityDays) : null;
           const perUnit = isCredit && row.creditUnits! > 1 ? Math.round(row.publicCents / row.creditUnits!) : null;
           return (
             <li key={row.productId} data-product={row.sku} className="flex flex-col rounded-[1.75rem] border border-border bg-card p-6 transition hover:border-[#d1a64a] hover:shadow-md">
@@ -53,7 +58,7 @@ export function PricingTableBlockView({ block, ctx }: { block: BlockOf<"pricing_
               ) : null}
               <ul className="mt-5 mb-6 space-y-1.5 border-t border-border pt-4 text-sm text-muted-foreground">
                 {row.validityDays && !row.description ? (
-                  <li>{months ? tr("site.blocks.pricing.validityMonths", { months }) : tr("site.blocks.pricing.validity", { days: row.validityDays })}</li>
+                  <li>{validityLabel(tr, row.validityDays)}</li>
                 ) : null}
                 <li>{tr("site.blocks.pricing.vatIncluded")}</li>
               </ul>

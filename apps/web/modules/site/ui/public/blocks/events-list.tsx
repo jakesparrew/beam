@@ -38,7 +38,8 @@ function Icon({ name, className }: { name: keyof typeof ICON; className?: string
   );
 }
 
-function EventCard({ e, ctx }: { e: PublicEvent; ctx: BlockContext }) {
+/** One event as a card; the public webinars page shows its webinars with it too. */
+export function EventCard({ e, ctx }: { e: PublicEvent; ctx: Pick<BlockContext, "tr" | "locale"> }) {
   const { tr, locale } = ctx;
   const full = e.band === "full";
   const online = e.category === "webinar";

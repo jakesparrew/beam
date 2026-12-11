@@ -136,7 +136,7 @@ export function AccountHome({
             <HabitsToday habits={wellbeing.journey.habits} toggle={wellbeing.toggleHabit} locale={locale} tr={tr} />
             <CheckinCard prompt={wellbeing.journey.prompt} action={wellbeing.action} saved={wellbeing.saved} locale={locale} tr={tr} />
           </div>
-          <JourneyCard journey={wellbeing.journey} tr={tr} />
+          <JourneyCard journey={wellbeing.journey} locale={locale} tr={tr} />
         </div>
       ) : null}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-3">

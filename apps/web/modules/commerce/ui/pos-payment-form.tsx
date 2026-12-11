@@ -66,11 +66,12 @@ export function PosPaymentForm(props: {
   text: PosPaymentText;
 }) {
   const { text } = props;
-  const [method, setMethod] = useState<Method>("card_terminal");
+  // A linked terminal is the usual way to pay, so it comes first.
+  const [method, setMethod] = useState<Method>(props.terminals.length ? "terminal" : "card_terminal");
   const off = !!props.blocked || !!props.disabled;
   const methods: { value: Method; label: string }[] = [
-    { value: "card_terminal", label: text.cardTerminal },
     ...(props.terminals.length ? [{ value: "terminal" as const, label: text.terminal }] : []),
+    { value: "card_terminal", label: text.cardTerminal },
     ...(props.allowCash ? [{ value: "cash" as const, label: text.cash }] : []),
     ...(props.allowBankTransfer ? [{ value: "bank_transfer" as const, label: text.bankTransfer }] : []),
   ];
@@ -126,8 +127,13 @@ export function PosPaymentForm(props: {
           </span>
         </label>
       ) : null}
-      <details className="grid gap-2 text-sm">
-        <summary className="flex min-h-11 cursor-pointer items-center text-muted-foreground">{text.companyToggle}</summary>
+      <details className="group grid gap-2 text-sm">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-4 transition-transform group-open:rotate-90">
+            <path d="m9 6 6 6-6 6" />
+          </svg>
+          {text.companyToggle}
+        </summary>
         {/* The details are sent when the company name is filled in. */}
         <div className="grid gap-2 pt-2">
           {(

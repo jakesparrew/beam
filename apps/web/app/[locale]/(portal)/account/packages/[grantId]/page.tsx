@@ -52,7 +52,7 @@ export default async function AccountPackagePage({ params }: { params: Promise<{
           <PackageStatusBadge status={p.status} locale={locale} />
         </h1>
         {detail.ownerName ? <p className="text-sm">{tr("credits.portal.packages.shared_by", { name: detail.ownerName })}</p> : null}
-        <p className="text-lg font-semibold">{unitsText(p.kind, p.remainingUnits, locale, tr)}</p>
+        <p className="text-lg font-semibold">{open ? unitsOfText(p.kind, p.remainingUnits, p.baseUnits, locale, tr) : unitsText(p.kind, p.remainingUnits, locale, tr)}</p>
         <p className="text-sm text-muted-foreground">
           {detail.upcoming
             ? tr("credits.units.starts_on", { date: formatDate(p.startsAt, locale) })

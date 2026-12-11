@@ -5,7 +5,7 @@
  * Data comes from `booking.getWellbeingJourney`; the form posts the page's server action. The
  * "Today" card (daily habits) gets its labels here and ticks through `booking.toggle_habit`.
  */
-import type { Locale } from "@beam/core/i18n";
+import { formatDate, type Locale } from "@beam/core/i18n";
 import type { CheckinPrompt, HabitDay, WellbeingJourney } from "@/modules/booking/api";
 import type { Tr } from "./cards/bookings-card";
 import { CheckinFlow, type CheckinQuestion } from "./checkin-flow";
@@ -100,7 +100,7 @@ function Trend({ points, labels }: { points: { onDate: string; energy: number; c
 
 const MILESTONES = [1, 5, 10, 25, 50, 100];
 
-export function JourneyCard({ journey, tr }: { journey: WellbeingJourney; tr: Tr }) {
+export function JourneyCard({ journey, locale, tr }: { journey: WellbeingJourney; locale: Locale; tr: Tr }) {
   const next = MILESTONES.find((m) => m > journey.visits) ?? null;
   const prev = [...MILESTONES].reverse().find((m) => m <= journey.visits) ?? 0;
   const pct = next ? Math.round(((journey.visits - prev) / (next - prev)) * 100) : 100;
@@ -112,7 +112,7 @@ export function JourneyCard({ journey, tr }: { journey: WellbeingJourney; tr: Tr
         <h2 id="journey-title" className="font-display text-2xl">
           {tr("site.portal.wellbeing.journey")}
         </h2>
-        {journey.firstVisitOn ? <p className="text-xs text-[#fffaef]/60">{tr("site.portal.wellbeing.since", { date: journey.firstVisitOn.split("-").reverse().join("/") })}</p> : null}
+        {journey.firstVisitOn ? <p className="text-xs text-[#fffaef]/60">{tr("site.portal.wellbeing.since", { date: formatDate(journey.firstVisitOn, locale) })}</p> : null}
       </div>
       <dl className="grid grid-cols-3 gap-3">
         {(

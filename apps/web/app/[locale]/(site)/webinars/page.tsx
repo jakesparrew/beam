@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { URL_SEGMENT, formatDate, formatTime, localeFromSegment, pick, type Locale } from "@beam/core/i18n";
+import { URL_SEGMENT, localeFromSegment, type Locale } from "@beam/core/i18n";
 import { EmptyState } from "@beam/ui";
 import { spokenLanguageName, titleIn, webinarDate } from "@beam/email/templates/webinar";
 import { getAppDb } from "@/lib/ctx";
 import { flag } from "@/lib/flags";
 import { translator } from "@/lib/i18n";
 import { listPublicWebinarRows } from "@/modules/webinar/queries";
-import { listPublicEvents } from "@/modules/booking/api";
+import { loadPublicEvents } from "@/modules/site/queries";
+import { EventCard } from "@/modules/site/ui/public/blocks/events-list";
 import { WebinarCard } from "@/modules/webinar/ui/webinar-card";
 
 export const dynamic = "force-dynamic";
@@ -25,8 +26,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
  */
 async function WebinarGeekWebinars({ locale }: { locale: Locale }) {
   const tr = translator(locale);
-  const seg = URL_SEGMENT[locale];
-  const rows = (await listPublicEvents(await getAppDb(), { from: new Date(), limit: 100, offset: 0 })).filter((r) => r.eventCategory === "webinar");
+  const rows = (await loadPublicEvents(locale, { page: 1, limit: 100, showFull: true })).items.filter((e) => e.category === "webinar");
   return (
     <div className="mx-auto max-w-4xl space-y-8 px-4 py-10">
       <header className="space-y-2">
@@ -36,23 +36,9 @@ async function WebinarGeekWebinars({ locale }: { locale: Locale }) {
       {rows.length === 0 ? (
         <EmptyState title={tr("webinar.public.list.empty")} />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2" data-testid="webinargeek-webinars">
-          {rows.map((w) => (
-            <li key={w.sessionId} className="overflow-hidden rounded-[1.75rem] border border-border bg-card">
-              {w.imageFileId ? (
-                // eslint-disable-next-line @next/next/no-img-element -- webinar artwork from /api/public/files
-                <img src={`/api/public/files/${w.imageFileId}`} alt="" className="aspect-[16/9] w-full object-cover" />
-              ) : null}
-              <div className="space-y-2 p-5">
-                <h2 className="text-lg font-semibold">{pick(w.title, locale)}</h2>
-                <p className="text-sm text-muted-foreground">
-                  {formatDate(w.startsAt, locale, "full")}, {formatTime(w.startsAt, locale)}-{formatTime(w.endsAt, locale)}
-                </p>
-                <a href={`/${seg}/book/${w.sessionId}`} className="inline-block font-semibold underline underline-offset-4">
-                  {w.availabilityBand === "full" ? tr("webinar.public.list.full") : tr("webinar.public.list.register")}
-                </a>
-              </div>
-            </li>
+        <ul className="grid gap-6" data-testid="webinargeek-webinars">
+          {rows.map((e) => (
+            <EventCard key={e.sessionId} e={e} ctx={{ tr, locale }} />
           ))}
         </ul>
       )}

@@ -486,7 +486,6 @@
       "your_price": "Votre prix",
       "list_price": "Prix normal {amount}",
       "credits": "{units} séances ({kind})",
-      "validity": "Valable {days} jours",
       "sharing": "Vous pouvez le partager avec un invité.",
       "add_to_basket": "Ajouter au panier",
       "buy_now": "Acheter maintenant",
@@ -929,7 +928,7 @@
       "col_product": "Produit",
       "col_amount": "Montant",
       "choose_other": "Choisir un autre mode",
-      "method_card_terminal": "Carte (terminal)",
+      "method_card_terminal": "Carte (terminal autonome)",
       "terminal_reference": "Référence du terminal (4 derniers chiffres ou n° de ticket, facultatif)",
       "on_account": "Sur compte",
       "on_account_needs_person": "Choisissez d'abord un client pour mettre sur compte.",
@@ -993,7 +992,7 @@
       "today": "Aujourd'hui",
       "previous_day": "Jour précédent",
       "next_day": "Jour suivant",
-      "card_terminal": "Carte (terminal)"
+      "card_terminal": "Carte (terminal autonome)"
     },
     "resume": {
       "title": "Reprendre votre commande",

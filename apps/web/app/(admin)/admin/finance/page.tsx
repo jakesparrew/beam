@@ -90,10 +90,10 @@ export default async function FinanceOverviewPage() {
       <KpiStrip
         data-testid="finance-overview-kpis"
         items={[
-          { key: "today", label: l("overview.today"), value: money(o.today.netCents), sub: l("invoices.kpi_month_sub", { count: o.today.count }) },
-          { key: "month", label: l("overview.month"), value: money(o.month.netCents), sub: l("invoices.kpi_month_sub", { count: o.month.count }) },
-          { key: "open", label: l("overview.open"), value: money(o.open.amountCents), sub: l("invoices.kpi_count", { count: o.open.count }) },
-          { key: "overdue", label: l("overview.overdue"), value: money(o.overdue.amountCents), sub: l("invoices.kpi_count", { count: o.overdue.count }), ...(o.overdue.count ? { tone: "bad" as const } : {}) },
+          { key: "today", label: l("overview.today"), value: money(o.today.netCents), sub: tr("finance.admin.invoices.kpi_month_sub", { count: o.today.count }) },
+          { key: "month", label: l("overview.month"), value: money(o.month.netCents), sub: tr("finance.admin.invoices.kpi_month_sub", { count: o.month.count }) },
+          { key: "open", label: l("overview.open"), value: money(o.open.amountCents), sub: tr("finance.admin.invoices.kpi_count", { count: o.open.count }) },
+          { key: "overdue", label: l("overview.overdue"), value: money(o.overdue.amountCents), sub: tr("finance.admin.invoices.kpi_count", { count: o.overdue.count }), ...(o.overdue.count ? { tone: "bad" as const } : {}) },
         ]}
       />
       <Surface flush>

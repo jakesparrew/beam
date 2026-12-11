@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { cn } from "@beam/ui";
 import { hasPermission, requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
-import { adminLocale } from "@/lib/i18n";
+import { adminLocale, translator } from "@/lib/i18n";
 import { getInvoicingIdentity } from "@/modules/finance/queries";
 import { financeLabels } from "@/modules/finance/ui/labels";
 import { fillLabel } from "@/modules/finance/ui/text";
@@ -114,7 +114,7 @@ export default async function FinanceSettingsPage() {
                 <tbody>
                   {id.vatNotes.map((n) => (
                     <tr key={n.category} className="border-b border-border last:border-b-0">
-                      <td className={cn(td, "font-medium")}>{n.category}</td>
+                      <td className={cn(td, "font-medium")}>{translator(locale)(`commerce.product_kind.${n.category}`)}</td>
                       <td className={td}>
                         <StatusPill tone={n.complete ? "ok" : "bad"}>{n.complete ? l("settings.note_complete") : l("settings.note_incomplete", { locales: n.missingLocales.join(", ") })}</StatusPill>
                       </td>

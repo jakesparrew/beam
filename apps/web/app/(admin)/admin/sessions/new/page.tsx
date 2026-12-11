@@ -100,7 +100,7 @@ export default async function NewSessionPage({ searchParams }: { searchParams: P
 
   return (
     <div className="grid gap-6">
-      <PageHeader title={tr("booking.calendar.new_session")} />
+      <PageHeader title={tr(wanted === "webinar" ? "booking.event.new_webinar" : wanted === initialCategory ? "booking.event.new_event" : "booking.calendar.new_session")} />
       <SessionForm
         products={products.map((p) => ({ id: p.id, label: `${show(p.name, locale)} (${p.sku})` }))}
         companies={companies.map((c) => ({ id: c.id, label: c.name }))}

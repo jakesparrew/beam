@@ -24,6 +24,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * first, the status as a segmented switch, plan and "renewing in 30 days" behind "Filters") and
  * the table whose rows open the membership.
  */
+/** `2026-12` as "december 2026" in the staff language. */
+const monthName = (key: string, locale: string) => new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${key}-01T12:00:00Z`));
+
 export default async function MembershipsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const actor = await requireStaff();
   if (!hasPermission(actor, "credits.read") && !hasPermission(actor, "memberships.write")) notFound();
@@ -71,7 +74,8 @@ export default async function MembershipsPage({ searchParams }: { searchParams: 
 
       <MonthlyDrawCard
         month={brusselsDateKey(new Date()).slice(0, 7)}
-        draws={draws.map(({ month, personId, personName }) => ({ month, personId, personName }))}
+        monthLabel={monthName(brusselsDateKey(new Date()).slice(0, 7), locale)}
+        draws={draws.map(({ month, personId, personName }) => ({ month, label: monthName(month, locale), personId, personName }))}
         canDraw={canWrite}
         labels={creditsLabels(locale, ["admin.draw", "errors"])}
       />

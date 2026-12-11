@@ -220,7 +220,7 @@
       "held": "{count} bloquées",
       "waiting": "{count} en attente",
       "lead_badge": "Lead Magnet",
-      "new_session": "Nouvelle séance ou nouvel événement",
+      "new_session": "Nouvelle séance",
       "go_templates": "Planning",
       "empty": "Aucune séance cette semaine : ajoutez un planning."
     },
@@ -957,7 +957,6 @@
       "day_booked": "{booked} sur {capacity} réservées",
       "day_empty": "Aucune séance",
       "today_badge": "Aujourd'hui",
-      "week_range": "{from} – {to}",
       "col_date": "Date",
       "search_placeholder": "Rechercher une séance par nom…",
       "book": "Réserver"

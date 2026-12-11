@@ -8,7 +8,7 @@
  * A server component: it receives its texts already translated.
  */
 import Link from "next/link";
-import { formatDateTime, formatMoney, type Locale } from "@beam/core/i18n";
+import { formatDate, formatDateTime, formatMoney, formatTime, type Locale } from "@beam/core/i18n";
 
 export const POS_TABS = ["sessions", "food", "package", "membership", "ticket", "voucher", "item"] as const;
 export type PosTab = (typeof POS_TABS)[number];
@@ -35,6 +35,9 @@ export function PosGrid(props: {
 }) {
   const { locale, active, text } = props;
   const money = (c: number | null) => (c === null ? text.noPrice : formatMoney(c, locale));
+  // Today's sessions need only their time; another day keeps its date.
+  const today = formatDate(new Date(), locale);
+  const when = (d: Date) => (formatDate(d, locale) === today ? formatTime(d, locale) : formatDateTime(d, locale, "short"));
   const tile = "relative flex min-h-20 flex-col justify-between gap-1 rounded-xl border border-border bg-card p-3 text-left text-[0.8125rem] hover:border-foreground/30 hover:bg-[#faf9f6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   return (
     <section aria-labelledby="pos-grid-title" className="grid gap-3">
@@ -62,7 +65,7 @@ export function PosGrid(props: {
                 {s.href ? (
                   <Link href={s.href as never} scroll={false} className={tile} aria-label={text.add(`${s.title} ${formatDateTime(s.startsAt, locale, "short")}`)}>
                     <span className="font-semibold">{s.title}</span>
-                    <span className="text-muted-foreground">{formatDateTime(s.startsAt, locale, "short")}</span>
+                    <span className="text-muted-foreground">{when(s.startsAt)}</span>
                     <span className="flex justify-between gap-2">
                       <span className="text-[var(--status-ok)]">{text.seatsFree(s.free)}</span>
                       <span className="font-semibold tabular-nums">{money(s.priceCents)}</span>
@@ -71,7 +74,7 @@ export function PosGrid(props: {
                 ) : (
                   <div className={`${tile} opacity-70`}>
                     <span className="font-medium">{s.title}</span>
-                    <span>{formatDateTime(s.startsAt, locale, "short")}</span>
+                    <span>{when(s.startsAt)}</span>
                     <span className="text-muted-foreground">{text.noPrice}</span>
                   </div>
                 )}

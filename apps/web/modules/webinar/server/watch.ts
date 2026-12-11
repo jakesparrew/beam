@@ -22,7 +22,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { activityEvents, watchSegments, webinarCtas, webinarInteractions, webinarPolls, webinarRegistrations, webinars } from "@beam/db/schema";
-import type { Locale } from "@beam/core/i18n";
+import { t, type Locale } from "@beam/core/i18n";
 import {
   WEBINAR_LIMITS,
   clampSegment,
@@ -461,14 +461,15 @@ export async function finaliseWebinar(tx: Tx, ctx: Ctx, webinarId: string, now: 
     if (w.mode !== "live" || !w.startsAt || now.getTime() < w.startsAt.getTime() + NEVER_LIVE_AFTER_MS) return { deferred: "not_ended" };
     await tx.update(webinars).set({ broadcastError: "never_live", finalisedAt: now, updatedAt: now }).where(eq(webinars.id, w.id));
     await createTask(tx, ctx, {
-      title: "Webinar did not go live",
+      // Staff tasks are written in the centre's language, like commerce's.
+      title: t("nl-BE", "webinar.tasks.never_live_title"),
       kind: "follow_up",
       source: "system",
       ownerUserId: w.ownerUserId,
       dueAt: new Date(now.getTime() + 24 * 3600_000),
       priority: "high",
       ref: { type: "webinar", id: w.id },
-      notes: `The webinar ${w.slug} never went live. Reschedule or cancel it (cancelling emails the registrants).`,
+      notes: t("nl-BE", "webinar.tasks.never_live_notes", { title: titleIn(w.title, "nl-BE") }),
       dedupeKey: `webinar_never_live:${w.id}:v${w.version}`,
     });
     return none;

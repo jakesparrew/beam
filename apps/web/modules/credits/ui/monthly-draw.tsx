@@ -12,11 +12,11 @@ import { Alert, AlertDescription, Button } from "@beam/ui";
 import { drawMonthlyWinner } from "../actions";
 import { errorMessage, type Labels } from "./adjust-dialog";
 
-export type DrawRow = { month: string; personId: string; personName: string };
+export type DrawRow = { month: string; label: string; personId: string; personName: string };
 
 const fill = (s: string | undefined, params: Record<string, string>) => Object.entries(params).reduce((t, [k, v]) => t.replace(`{${k}}`, v), s ?? "");
 
-export function MonthlyDrawCard({ month, draws, canDraw, labels: l }: { month: string; draws: DrawRow[]; canDraw: boolean; labels: Labels }) {
+export function MonthlyDrawCard({ month, monthLabel, draws, canDraw, labels: l }: { month: string; monthLabel: string; draws: DrawRow[]; canDraw: boolean; labels: Labels }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export function MonthlyDrawCard({ month, draws, canDraw, labels: l }: { month: s
         <h2 className="text-[0.875rem] font-semibold" title={d("description")}>
           {d("title")}
         </h2>
-        <span className="text-muted-foreground">{fill(d("this_month"), { month })}</span>
+        <span className="text-muted-foreground">{fill(d("this_month"), { month: monthLabel })}</span>
         {current ? (
           <p role="status" className="font-medium">
             {fill(d("winner"), { name: "" })}
@@ -70,7 +70,7 @@ export function MonthlyDrawCard({ month, draws, canDraw, labels: l }: { month: s
             <ul className="mt-2 grid gap-1">
               {earlier.map((r) => (
                 <li key={r.month} className="flex gap-3">
-                  <span className="w-16 text-muted-foreground tabular-nums">{r.month}</span>
+                  <span className="w-28 text-muted-foreground">{r.label}</span>
                   <Link href={`/admin/persons/${r.personId}`} className="hover:underline">
                     {r.personName}
                   </Link>

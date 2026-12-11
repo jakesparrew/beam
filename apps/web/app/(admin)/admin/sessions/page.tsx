@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { buttonVariants, cn, DayTile, NavIcon } from "@beam/ui";
 import { addDays, brusselsDate, brusselsTime, isoWeekday, zonedTimeToUtc, type SessionKind } from "@beam/core/booking";
-import { formatDate, formatTime, type Locale, type LocalizedText } from "@beam/core/i18n";
+import { formatDate, formatDateRange, formatTime, type Locale, type LocalizedText } from "@beam/core/i18n";
 import { hasPermission, requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
 import { adminLocale, translator } from "@/lib/i18n";
@@ -121,7 +121,7 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
         aside={
           <>
             <PeriodSwitch
-              label={tr(`${L}.week_range`, { from: formatDate(week, locale), to: formatDate(addDays(week, 6), locale) })}
+              label={formatDateRange(week, addDays(week, 6), locale)}
               previous={href({ week: addDays(week, -7), kind, view })}
               next={href({ week: addDays(week, 7), kind, view })}
               today={href({ kind, view })}

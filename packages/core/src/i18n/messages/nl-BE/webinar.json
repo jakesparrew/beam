@@ -544,9 +544,7 @@
         "upcoming": "Binnenkort",
         "on_demand": "Altijd te bekijken",
         "empty": "Er zijn op dit moment geen webinars gepland.",
-        "open": "Bekijk en schrijf je in",
-        "register": "Inschrijven",
-        "full": "Volzet: op de wachtlijst"
+        "open": "Bekijk en schrijf je in"
       },
       "card": {
         "on_demand": "Op aanvraag",
@@ -778,6 +776,10 @@
       "did_answered": "antwoordde op een poll",
       "did_provider": "ingeschreven via WebinarGeek",
       "people_empty": "Niemand in deze lijst."
+    },
+    "tasks": {
+      "never_live_title": "Webinar ging niet live",
+      "never_live_notes": "De webinar \"{title}\" ging nooit live. Verplaats of annuleer hem (bij annuleren krijgen de ingeschrevenen een mail)."
     }
   }
 }

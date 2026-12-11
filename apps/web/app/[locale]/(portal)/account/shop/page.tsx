@@ -5,6 +5,7 @@ import { getAppDb } from "@/lib/ctx";
 import { translator } from "@/lib/i18n";
 import { getShopCatalogue, getShopProduct, type ShopProduct } from "@/modules/commerce/queries";
 import { addToPortalBasket, basketErrorFrom, ErrorSummary } from "@/modules/commerce/ui/basket";
+import { validityLabel } from "@/modules/site/ui/public/blocks/pricing-table";
 
 type Search = { product?: string; error?: string; field?: string };
 
@@ -23,6 +24,14 @@ function ProductTile({ locale, product, buy }: { locale: Locale; product: ShopPr
   const tr = translator(locale);
   const seg = URL_SEGMENT[locale];
   const headingId = `product-${product.productId}`;
+  // A day or night package shows its price per session (its name already says how many), as the public price cards do.
+  const night = product.creditKind === "night";
+  const perUnit = product.unitCents !== null && product.creditUnits && product.creditUnits > 1 && (night || product.creditKind === "day") ? Math.round(product.unitCents / product.creditUnits) : null;
+  const facts = [
+    perUnit !== null ? tr(night ? "site.blocks.pricing.perNight" : "site.blocks.pricing.perSession", { amount: formatMoney(perUnit, locale) }) : null,
+    perUnit === null && product.creditUnits && product.creditKind ? tr("commerce.shop.credits", { units: product.creditUnits, kind: tr(`commerce.credit_kind.${product.creditKind}`) }) : null,
+    product.validityDays ? validityLabel(tr, product.validityDays) : null,
+  ].filter(Boolean);
   return (
     <li className="grid gap-2 rounded-lg border p-4" aria-labelledby={headingId}>
       <h3 id={headingId} className="text-lg font-semibold">
@@ -40,10 +49,7 @@ function ProductTile({ locale, product, buy }: { locale: Locale; product: ShopPr
           ) : null}
         </p>
       ) : null}
-      {product.creditUnits && product.creditKind ? (
-        <p className="text-sm">{tr("commerce.shop.credits", { units: product.creditUnits, kind: tr(`commerce.credit_kind.${product.creditKind}`) })}</p>
-      ) : null}
-      {product.validityDays ? <p className="text-sm">{tr("commerce.shop.validity", { days: product.validityDays })}</p> : null}
+      {facts.length ? <p className="text-sm text-muted-foreground">{facts.join(" · ")}</p> : null}
       {product.warning ? <p className="text-sm">{tr(`commerce.errors.${product.warning}`)}</p> : null}
       {product.isCustomAmount ? (
         <a href={`/${seg}/gift`} className="inline-flex min-h-11 items-center underline">

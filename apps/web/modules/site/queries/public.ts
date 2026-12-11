@@ -366,7 +366,7 @@ export async function eventPageHrefs(db: DbOrTx, sessionIds: readonly string[], 
   return Object.fromEntries(rows.filter((r) => r.sessionId).map((r) => [r.sessionId!, localePath(locale, r.path)]));
 }
 
-async function loadPublicEvents(locale: Locale, opts: { page: number; limit: number; showFull: boolean }) {
+export async function loadPublicEvents(locale: Locale, opts: { page: number; limit: number; showFull: boolean }) {
   const db = await getAppDb();
   const page = Math.max(1, Math.floor(opts.page));
   const now = new Date();

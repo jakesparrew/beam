@@ -7,7 +7,7 @@
 import type { Locale } from "@beam/core/i18n";
 import { translator } from "@/lib/i18n";
 import type { MyMembership } from "../queries";
-import { UnitsProgress, unitsOfText, unitsText } from "./package-card";
+import { UnitsProgress, unitsOfText } from "./package-card";
 
 type Tr = ReturnType<typeof translator>;
 type Included = MyMembership["included"][number];
@@ -39,7 +39,7 @@ function FreeSessions({ m, locale, tr }: { m: MyMembership; locale: Locale; tr: 
       ) : (
         bars.map((g) => (
           <div key={g.grantId} className="grid gap-1">
-            <p className="text-sm font-medium">{unitsText(g.kind, g.remainingUnits, locale, tr)}</p>
+            <p className="text-sm font-medium">{unitsOfText(g.kind, g.remainingUnits, g.baseUnits, locale, tr)}</p>
             <UnitsProgress
               label={tr("credits.portal.packages.progress", { name: tr(`credits.labels.${g.kind}`) })}
               remaining={g.remainingUnits}

@@ -544,9 +544,7 @@
         "upcoming": "Prochainement",
         "on_demand": "À regarder quand vous voulez",
         "empty": "Aucun webinaire n’est prévu pour le moment.",
-        "open": "Voir et s’inscrire",
-        "register": "S'inscrire",
-        "full": "Complet : liste d'attente"
+        "open": "Voir et s’inscrire"
       },
       "card": {
         "on_demand": "À la demande",
@@ -778,6 +776,10 @@
       "did_answered": "a répondu à un sondage",
       "did_provider": "inscrit via WebinarGeek",
       "people_empty": "Personne dans cette liste."
+    },
+    "tasks": {
+      "never_live_title": "Le webinaire n'a pas démarré",
+      "never_live_notes": "Le webinaire « {title} » n'a jamais démarré. Reprogrammez-le ou annulez-le (l'annulation envoie un e-mail aux inscrits)."
     }
   }
 }

@@ -41,7 +41,7 @@ export function unitsOfText(kind: CreditKind, remaining: number, total: number, 
   return tr(`credits.units.${kind}_of`, { remaining, total });
 }
 
-/** A progress bar of the remaining units with the words as its value text. */
+/** A progress bar of the remaining units; the words are its value text for screen readers (the line above shows them). */
 export function UnitsProgress({ label, remaining, total, valueText }: { label: string; remaining: number; total: number; valueText: string }) {
   const max = Math.max(total, 1);
   const pct = Math.max(0, Math.min(100, Math.round((remaining / max) * 100)));
@@ -58,7 +58,6 @@ export function UnitsProgress({ label, remaining, total, valueText }: { label: s
       >
         <div className="bar-fill h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
       </div>
-      <p className="text-sm text-muted-foreground">{valueText}</p>
     </div>
   );
 }
@@ -110,7 +109,7 @@ export function PackageCard({ pkg, locale, href, sharedBy, unitsForMe, upcoming,
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
-        <p className="text-lg font-semibold">{unitsText(pkg.kind, pkg.remainingUnits, locale, tr)}</p>
+        <p className="text-lg font-semibold">{closed || upcoming ? unitsText(pkg.kind, pkg.remainingUnits, locale, tr) : words}</p>
         {!upcoming && !closed ? <UnitsProgress label={tr("credits.portal.packages.progress", { name: title })} remaining={pkg.remainingUnits} total={pkg.baseUnits} valueText={words} /> : null}
         {sharedBy ? <p className="text-sm">{tr("credits.portal.packages.shared_by", { name: sharedBy })}</p> : null}
         {unitsForMe != null ? <p className="text-sm">{tr("credits.portal.packages.for_you", { count: unitsForMe })}</p> : null}

@@ -486,7 +486,6 @@
       "your_price": "Your price",
       "list_price": "Normal price {amount}",
       "credits": "{units} sessions ({kind})",
-      "validity": "Valid {days} days",
       "sharing": "You can share it with a guest.",
       "add_to_basket": "Add to basket",
       "buy_now": "Buy now",
@@ -929,7 +928,7 @@
       "col_product": "Product",
       "col_amount": "Amount",
       "choose_other": "Choose another method",
-      "method_card_terminal": "Card (terminal)",
+      "method_card_terminal": "Card (standalone reader)",
       "terminal_reference": "Terminal reference (last 4 digits or receipt number, optional)",
       "on_account": "On account",
       "on_account_needs_person": "Choose a client first to put the order on account.",
@@ -993,7 +992,7 @@
       "today": "Today",
       "previous_day": "Previous day",
       "next_day": "Next day",
-      "card_terminal": "Card (terminal)"
+      "card_terminal": "Card (standalone reader)"
     },
     "resume": {
       "title": "Continue your order",

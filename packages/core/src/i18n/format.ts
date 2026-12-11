@@ -63,6 +63,11 @@ export function formatDate(date: Date | string, locale: Locale, style: DateStyle
   return dateFormat(locale, { dateStyle: style }).format(toDate(date));
 }
 
+/** A span of days in Brussels, the shared month and year written once (`7–13 dec. 2026`). */
+export function formatDateRange(from: Date | string, to: Date | string, locale: Locale): string {
+  return dateFormat(locale, { dateStyle: "medium" }).formatRange(toDate(from), toDate(to));
+}
+
 export function formatTime(date: Date | string, locale: Locale): string {
   return dateFormat(locale, { timeStyle: "short" }).format(toDate(date));
 }

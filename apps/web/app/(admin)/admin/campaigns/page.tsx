@@ -136,7 +136,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                           <Link href={`/admin/campaigns/${c.id}`} className={cn(rowLink, "font-semibold hover:underline")}>
                             {c.name}
                           </Link>
-                          <span className="text-[0.75rem] text-muted-foreground">
+                          <span className="line-clamp-2 max-w-[28rem] text-[0.75rem] text-muted-foreground" title={c.segmentName ?? undefined}>
                             {t(`purpose_${c.purpose}`)}
                             {c.segmentName ? ` · ${c.segmentName}` : ""}
                           </span>

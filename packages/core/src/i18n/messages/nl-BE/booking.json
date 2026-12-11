@@ -220,7 +220,7 @@
       "held": "{count} geblokkeerd",
       "waiting": "{count} wachtend",
       "lead_badge": "Lead Magnet",
-      "new_session": "Nieuwe sessie of nieuw evenement",
+      "new_session": "Nieuwe sessie",
       "go_templates": "Planning",
       "empty": "Geen sessies deze week: voeg een planning toe."
     },
@@ -957,7 +957,6 @@
       "day_booked": "{booked} van {capacity} geboekt",
       "day_empty": "Geen sessies",
       "today_badge": "Vandaag",
-      "week_range": "{from} – {to}",
       "col_date": "Datum",
       "search_placeholder": "Zoek een sessie op naam…",
       "book": "Boek"

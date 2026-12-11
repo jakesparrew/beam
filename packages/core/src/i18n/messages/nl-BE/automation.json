@@ -352,7 +352,7 @@
       "field_priority_help": "0 tot 1000. In een gedeeld domein wint het laagste getal en vervangt het het andere traject.",
       "save": "Groep opslaan",
       "saved": "De groep werd opgeslagen.",
-      "read_only": "U kunt de groepen bekijken. Bewerken vraagt de toestemming om automatiseringen te publiceren.",
+      "read_only": "Je kunt de groepen bekijken. Bewerken vraagt de toestemming om automatiseringen te publiceren.",
       "rules_link": "Frequentieregels",
       "conflicts_link": "Conflictrapport"
     },

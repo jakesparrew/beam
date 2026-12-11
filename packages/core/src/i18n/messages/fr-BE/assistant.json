@@ -41,7 +41,6 @@
       "helpful": "Utile",
       "notHelpful": "Pas utile",
       "book": "Réserver",
-      "free": "{count, plural, one {# place libre} other {# places libres}}",
       "contact": {
         "title": "Laissez vos coordonnées",
         "body": "Un collègue de BEAM vous recontactera personnellement.",

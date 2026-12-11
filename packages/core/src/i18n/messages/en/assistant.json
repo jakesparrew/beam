@@ -41,7 +41,6 @@
       "helpful": "Helpful",
       "notHelpful": "Not helpful",
       "book": "Book",
-      "free": "{count, plural, one {# place left} other {# places left}}",
       "contact": {
         "title": "Leave your details",
         "body": "A BEAM colleague will get back to you personally.",

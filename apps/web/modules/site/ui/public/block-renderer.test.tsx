@@ -182,7 +182,7 @@ describe("availability and events", () => {
     const bands = [...html.matchAll(/data-band="(\w+)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]);
     expect(bands).toEqual([
       ["available", "Available"],
-      ["few", "Few places left"],
+      ["few", "Almost full"],
       ["full", "Full"],
     ]);
     expect(html).toContain('href="/en/account/book?kind=night"');

@@ -164,7 +164,8 @@
       "cancelled": "Cancelled",
       "past": "This session has started",
       "webinar": "Online webinar: register on the webinar page",
-      "queuePosition": "You are number {position} in the queue"
+      "queuePosition": "You are number {position} in the queue",
+      "almostFull": "Almost full"
     },
     "errors": {
       "session_full": "This session is full. You can join the waiting list.",
@@ -441,7 +442,7 @@
       "edit_notes": "Edit notes",
       "policy_free": "Free cancellation until {date}",
       "policy_late": "Cancelling now keeps the session used",
-      "force_release_credit": "Cancel and give the credit back",
+      "force_release_credit": "Cancel and put the session back on the package",
       "force_refund": "Cancel and refund",
       "force_reason": "Reason (required)",
       "empty": "No bookings match these filters.",
@@ -460,7 +461,10 @@
       "pay_at_desk_short": "Pay at the desk",
       "over_capacity_short": "Over capacity",
       "search_placeholder": "Search by name, email, phone or customer number…",
-      "booked_on": "Booked on"
+      "booked_on": "Booked on",
+      "new_client": "New client",
+      "with_guests": "+{count, plural, one {# guest} other {# guests}}: {names}",
+      "force_recredit": "Cancel and give the session back as a credit (no refund)"
     },
     "manual": {
       "title": "New booking",
@@ -766,7 +770,8 @@
         "heading": "Booking cancelled",
         "intro": "Your booking for {title} on {date} is cancelled.",
         "payment_expired": "The payment was not completed in time, so the seat was released.",
-        "cta": "Book another session"
+        "cta": "Book another session",
+        "credit_given": "The session is back on your account as a credit: you can book it again."
       },
       "booking_late_cancelled": {
         "subject": "Your booking for {title} is cancelled",

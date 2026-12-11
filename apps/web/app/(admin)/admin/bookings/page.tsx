@@ -7,6 +7,7 @@ import { hasPermission, requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
 import { adminLocale, softTranslator, translator } from "@/lib/i18n";
 import { listBookings } from "@/modules/booking/queries";
+import { getUnitsLeft } from "@/modules/credits/queries";
 import { Initials } from "@/modules/booking/ui/kit";
 import { searchPersons } from "@/modules/crm/api";
 import { PrimaryAction, SecondaryAction, StatusPill, Surface, td, th, type Tone } from "@/modules/platform/ui/admin-kit";
@@ -66,6 +67,10 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
     }),
     q && !personId ? searchPersons(db, { q, limit: 10 }) : Promise.resolve([]),
   ]);
+
+  const unitsLeft = await getUnitsLeft(db, page.rows.map((r) => r.personId));
+  // "New client" shows on bookings from 12 hours ago onwards (tonight's night session included).
+  const labelsFrom = new Date().getTime() - 12 * 3_600_000;
 
   const keep = (extra: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
@@ -188,14 +193,33 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                 {page.rows.map((r) => {
                   const link = `/admin/bookings/${r.id}` as Route;
                   const gone = r.status === "cancelled" || r.status === "late_cancelled";
+                  const upcoming = !gone && r.startsAt.getTime() > labelsFrom;
+                  const left = r.kind === "day" || r.kind === "night" ? (unitsLeft.get(r.personId)?.[r.kind] ?? (r.paidWith === "credit" ? 0 : undefined)) : undefined;
                   return (
                     <tr key={r.id} data-booking-id={r.id} className={cn("border-b border-border last:border-b-0 hover:bg-[#faf9f6]", gone && "text-muted-foreground")}>
                       <td className={td}>
                         <Link href={link} className="flex items-center gap-2.5">
                           <Initials id={r.personId} name={r.personName} />
-                          <span className="grid leading-tight">
-                            <span className={cn("font-semibold whitespace-nowrap hover:underline", !gone && "text-foreground")}>{r.personName || "—"}</span>
+                          <span className="grid gap-0.5 leading-tight">
+                            <span className="flex items-center gap-1.5">
+                              <span className={cn("font-semibold whitespace-nowrap hover:underline", !gone && "text-foreground")}>{r.personName || "—"}</span>
+                              {r.isNewClient && upcoming ? (
+                                <StatusPill tone="warn" className="whitespace-nowrap">
+                                  {tr("booking.bookings.new_client")}
+                                </StatusPill>
+                              ) : null}
+                            </span>
                             {r.isGuest ? <span className="text-[0.75rem] text-muted-foreground">{tr("booking.checkin.cue_guest")}</span> : null}
+                            {r.guestNames.length ? (
+                              <span className="text-[0.75rem] text-muted-foreground" data-testid="booking-guests">
+                                {tr("booking.bookings.with_guests", { count: r.guestNames.length, names: r.guestNames.join(", ") })}
+                              </span>
+                            ) : null}
+                            {left !== undefined && upcoming ? (
+                              <span className={cn("text-[0.75rem]", left <= 1 ? "font-medium text-[var(--status-warn)]" : "text-muted-foreground")} data-testid="units-left">
+                                {tr(`credits.units.${r.kind}`, { count: left })}
+                              </span>
+                            ) : null}
                           </span>
                         </Link>
                       </td>

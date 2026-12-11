@@ -52,6 +52,10 @@ export type StaffBookingRow = {
   /** Bought with an order that was never paid (still open, at the desk, or lapsed). */
   isUnpaid: boolean;
   isOverCapacity: boolean;
+  /** No attended visit before this session: staff pay extra attention. */
+  isNewClient: boolean;
+  /** The guests this booking brought (live rows), by name. */
+  guestNames: string[];
   createdAt: Date;
 };
 
@@ -102,6 +106,8 @@ export async function listBookings(
       isPayAtDesk: bookings.isPayAtDesk,
       paidAt: orders.paidAt,
       isOverCapacity: bookings.isOverCapacity,
+      isNewClient: sql<boolean>`not exists (select 1 from bookings b2 join sessions s2 on s2.id = b2.session_id where b2.person_id = ${bookings.personId} and b2.status = 'attended' and s2.starts_at < ${sessions.startsAt})`,
+      guestNames: sql<string[] | null>`(select array_agg(trim(coalesce(gp.first_name, '') || ' ' || coalesce(gp.last_name, '')) order by g.created_at) from bookings g join persons gp on gp.id = g.person_id where g.guest_of_booking_id = ${bookings.id} and g.status not in ('cancelled', 'late_cancelled'))`,
       createdAt: bookings.createdAt,
     })
     .from(bookings)
@@ -127,6 +133,8 @@ export async function listBookings(
     isPayAtDesk: r.isPayAtDesk,
     isUnpaid: r.paidWith === "order" && r.paidAt === null,
     isOverCapacity: r.isOverCapacity,
+    isNewClient: r.isNewClient === true,
+    guestNames: (r.guestNames ?? []).filter(Boolean),
     createdAt: r.createdAt,
   }));
   const last = page[page.length - 1];

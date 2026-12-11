@@ -248,7 +248,7 @@ const CancelInput = z.object({
   expectedVersion: z.number().int().min(1),
   includeGuests: z.boolean().default(true),
   reason: z.string().trim().min(1).max(500),
-  force: z.enum(["release_credit", "refund"]).optional(),
+  force: z.enum(["release_credit", "refund", "recredit"]).optional(),
 });
 
 /** Staff (`bookings.write`): the policy result; `force` needs `bookings.override` (R32). */

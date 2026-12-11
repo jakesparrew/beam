@@ -89,6 +89,10 @@ export type CheckinRow = {
   notes: string | null;
   healthDeclaration: HealthDeclarationState;
   termsAccepted: boolean;
+  /** The row's optimistic version (the cancel dialog sends it). */
+  version: number;
+  /** No attended visit before this session: the desk welcomes and explains. */
+  isNewClient: boolean;
 };
 
 type RawRow = {
@@ -113,6 +117,8 @@ type RawRow = {
   lineQuantity: number | null;
   attendedAt: Date | null;
   notes: string | null;
+  version: number;
+  isNewClient: boolean;
 };
 
 function rowSelect(db: DbOrTx) {
@@ -139,6 +145,8 @@ function rowSelect(db: DbOrTx) {
       lineQuantity: orderLines.quantity,
       attendedAt: bookings.attendedAt,
       notes: bookings.notes,
+      version: bookings.version,
+      isNewClient: sql<boolean>`not exists (select 1 from bookings b2 join sessions s2 on s2.id = b2.session_id where b2.person_id = ${bookings.personId} and b2.status = 'attended' and s2.starts_at < ${sessions.startsAt})`,
     })
     .from(bookings)
     .innerJoin(sessions, eq(sessions.id, bookings.sessionId))
@@ -188,6 +196,8 @@ async function enrich(db: DbOrTx, rows: RawRow[]): Promise<CheckinRow[]> {
       notes: r.notes,
       healthDeclaration: health.get(r.personId)!,
       termsAccepted: terms.get(r.personId) ?? false,
+      version: r.version,
+      isNewClient: r.isNewClient === true,
     };
   });
 }
@@ -573,12 +583,21 @@ export function attendeeListLabels(tr: Tr, soft: Tr): AttendeeListLabels {
       forceNone: tr("booking.session.cancel_booking"),
       forceReleaseCredit: tr("booking.bookings.force_release_credit"),
       forceRefund: tr("booking.bookings.force_refund"),
+      forceRecredit: tr("booking.bookings.force_recredit"),
       confirm: tr("booking.common.confirm"),
       close: tr("booking.common.close"),
       reload: tr("booking.common.reload"),
       errors: { ...errors, stale_version: tr("booking.common.stale_version") },
     },
   };
+}
+
+/** The cancel dialog's policy line: "Free cancellation until ..." or "Cancelling now keeps the session used". */
+export function cancelPolicyText(status: BookingStatus, session: { kind: "day" | "night" | "event"; startsAt: Date }, rules: BookingRules, ctx: { now: Date; locale: Locale; tr: Tr }): string {
+  const freeUntil = freeCancelUntil(session.kind, session.startsAt, rules);
+  return status === "reserved" || (freeUntil && ctx.now.getTime() <= freeUntil.getTime())
+    ? ctx.tr("booking.bookings.policy_free", { date: formatDateTime(freeUntil ?? session.startsAt, ctx.locale, "full") })
+    : ctx.tr("booking.bookings.policy_late");
 }
 
 /** One attendee row's view: labels, flags and the cancel policy preview. */
@@ -589,11 +608,7 @@ export function attendeeRow(
   ctx: { now: Date; locale: Locale; tr: Tr; canOverride: boolean },
 ): AttendeeRowView {
   const f = attendanceFlags({ status: a.status, startsAt: session.startsAt, endsAt: session.endsAt }, rules, ctx.now);
-  const freeUntil = freeCancelUntil(session.kind, session.startsAt, rules);
-  const policy =
-    a.status === "reserved" || (freeUntil && ctx.now.getTime() <= freeUntil.getTime())
-      ? ctx.tr("booking.bookings.policy_free", { date: formatDateTime(freeUntil ?? session.startsAt, ctx.locale, "full") })
-      : ctx.tr("booking.bookings.policy_late");
+  const policy = cancelPolicyText(a.status, session, rules, ctx);
   return {
     bookingId: a.bookingId,
     version: a.version,

@@ -6,6 +6,7 @@
  */
 import "server-only";
 import type { ChatTool } from "@beam/integrations/anthropic";
+import { FEW_PLACES_THRESHOLD } from "@beam/core/booking";
 import { URL_SEGMENT, type Locale } from "@beam/core/i18n";
 import type { AssistantCard } from "@beam/db/schema";
 import type { DbOrTx } from "@/lib/ctx";
@@ -54,7 +55,7 @@ const LINK_LABEL: Record<Locale, { session: string; kind: string }> = {
 export const TOOLS: readonly ToolDef[] = [
   {
     name: "get_availability",
-    description: "Bookable sessions with free places, from a date (default today) for a number of days (default 7). Optionally only day, night or event sessions. Returns at most 6, earliest first, with price. Narrow with kind or a later from date to show other moments.",
+    description: "Bookable sessions with free places, from a date (default today) for a number of days (default 7). Optionally only day, night or event sessions. Returns at most 6, earliest first, with price. Narrow with kind or a later from date to show other moments. Never tell how many places are left; say a moment is almost full only when almost_full is true.",
     inputSchema: {
       type: "object",
       properties: {
@@ -80,13 +81,13 @@ export const TOOLS: readonly ToolDef[] = [
         title: text(s.title, ctx.locale),
         kind: s.kind,
         startsAt: s.startsAt.toISOString(),
-        free: s.free,
+        almostFull: s.free <= FEW_PLACES_THRESHOLD,
         priceCents: s.productId ? (priceOf.get(s.productId) ?? null) : null,
         href: `/${seg}/book/${s.sessionId}`,
       }));
       return {
         result: sessions.length
-          ? { from: fromOn, to: toOn, sessions: sessions.map((s, i) => ({ session_id: s.id, title: s.title, kind: s.kind, when: when(open[i]!.startsAt, ctx.locale), free_places: s.free, price_eur: euros(s.priceCents) })) }
+          ? { from: fromOn, to: toOn, sessions: sessions.map((s, i) => ({ session_id: s.id, title: s.title, kind: s.kind, when: when(open[i]!.startsAt, ctx.locale), almost_full: s.almostFull, price_eur: euros(s.priceCents) })) }
           : { from: fromOn, to: toOn, sessions: [], note: "No free places in this period. Offer another period or the waitlist via the contact form." },
         ...(sessions.length ? { card: { type: "sessions", sessions } as AssistantCard } : {}),
       };

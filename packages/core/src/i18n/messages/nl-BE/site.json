@@ -64,7 +64,8 @@
           "heading": "Titel",
           "mediaId": "Afbeelding",
           "name": "Hero",
-          "subheading": "Ondertitel"
+          "subheading": "Ondertitel",
+          "eyebrow": "Klein gouden label boven de titel (leeg: BEAM Vitality Center)"
         },
         "image": {
           "caption": "Bijschrift",
@@ -582,7 +583,7 @@
         "cancelled": "Dit evenement werd geannuleerd",
         "checkAccess": "Controleer je toegang",
         "empty": "Er zijn momenteel geen komende evenementen.",
-        "fewLeft": "Nog enkele plaatsen",
+        "fewLeft": "Bijna volzet",
         "full": "Volzet",
         "getTickets": "Tickets",
         "joinWaitlist": "Op de wachtlijst",

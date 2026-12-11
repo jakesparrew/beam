@@ -77,13 +77,13 @@ export async function historyOf(db: DbOrTx, conversationId: string, limit = 12):
   return out;
 }
 
-type SessionFact = { when?: string; kind?: string; free_places?: number; price_eur?: number | null };
+type SessionFact = { when?: string; kind?: string; almost_full?: boolean; price_eur?: number | null };
 
 /** One tool result in a line: sessions compactly (every one of them), anything else as short JSON. */
 export function toolFact(t: { name: string; output: unknown }): string {
   const out = t.output as { sessions?: SessionFact[] } | null;
   if (t.name === "get_availability" && Array.isArray(out?.sessions)) {
-    return `get_availability: ${out.sessions.length ? out.sessions.map((s) => `${s.when} ${s.kind} ${s.free_places} free${s.price_eur != null ? ` €${s.price_eur}` : ""}`).join("; ") : "no free places"}`;
+    return `get_availability: ${out.sessions.length ? out.sessions.map((s) => `${s.when} ${s.kind}${s.almost_full ? " almost full" : ""}${s.price_eur != null ? ` €${s.price_eur}` : ""}`).join("; ") : "no free places"}`;
   }
   return `${t.name} ${JSON.stringify(t.output).slice(0, 400)}`;
 }

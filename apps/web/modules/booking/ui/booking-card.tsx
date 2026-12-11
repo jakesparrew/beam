@@ -68,7 +68,7 @@ export type BookingCardLabels = {
 const STATUS_TONE: Record<string, Tone> = { attended: "ok", confirmed: "info", reserved: "warn", no_show: "bad", cancelled: "muted", late_cancelled: "muted" };
 const chip = "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[0.75rem] font-medium";
 
-export function BookingCard({ card, labels, canWrite, credits }: { card: BookingCardView; labels: BookingCardLabels; canWrite: boolean; credits?: ReactNode }) {
+export function BookingCard({ card, labels, canWrite, credits, more }: { card: BookingCardView; labels: BookingCardLabels; canWrite: boolean; credits?: ReactNode; /** Quiet extra actions (cancel, open the booking or the profile), rendered by the page. */ more?: ReactNode }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -114,6 +114,7 @@ export function BookingCard({ card, labels, canWrite, credits }: { card: Booking
         </div>
         {canWrite ? (
           <div className="flex flex-wrap items-center gap-2">
+            {more}
             {card.canMarkNoShow ? (
               <Button type="button" variant="ghost" size="sm" disabled={busy} data-action="no-show" onClick={() => void run(() => markNoShow({ bookingId: card.bookingId }))}>
                 <NavIcon icon="user-x" />

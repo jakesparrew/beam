@@ -64,7 +64,8 @@
           "heading": "Heading",
           "mediaId": "Image",
           "name": "Hero",
-          "subheading": "Subheading"
+          "subheading": "Subheading",
+          "eyebrow": "Small gold label above the heading (empty: BEAM Vitality Center)"
         },
         "image": {
           "caption": "Caption",
@@ -582,7 +583,7 @@
         "cancelled": "This event was cancelled",
         "checkAccess": "Check your access",
         "empty": "No upcoming events at the moment.",
-        "fewLeft": "Few places left",
+        "fewLeft": "Almost full",
         "full": "Full",
         "getTickets": "Get tickets",
         "joinWaitlist": "Join the waitlist",

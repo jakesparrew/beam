@@ -196,7 +196,7 @@ export async function BookingDetail({ db, actor, bookingId, now }: { db: DbOrTx;
               }}
             />
           ) : null}
-          {row.canCancel ? <CancelDialog bookingId={booking.id} expectedVersion={booking.version} hasGuests={row.hasGuests} policy={row.policy} canOverride={canOverride} labels={labels.cancelDialog} /> : null}
+          {row.canCancel ? <CancelDialog bookingId={booking.id} expectedVersion={booking.version} hasGuests={row.hasGuests} policy={row.policy} canOverride={canOverride} labels={labels.cancelDialog} paidWith={booking.paidWith} /> : null}
         </div>
       ) : null}
 

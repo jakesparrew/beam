@@ -89,7 +89,7 @@ export const templates = [
     name: "booking_cancelled",
     component: BookingCancelled,
     props: BookingCancelledProps,
-    sample: { title: "Yin yoga", date: "do 12 nov. 2026, 18:30", url: "https://beam.example.com/nl/account/book", reason: "cancelled" },
+    sample: { title: "Yin yoga", date: "do 12 nov. 2026, 18:30", url: "https://beam.example.com/nl/account/book", reason: "cancelled", creditGiven: false },
     slots: {
       subject: "booking.email.booking_cancelled.subject",
       heading: "booking.email.booking_cancelled.heading",

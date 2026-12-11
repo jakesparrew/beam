@@ -64,7 +64,8 @@
           "heading": "Titre",
           "mediaId": "Image",
           "name": "Bannière",
-          "subheading": "Sous-titre"
+          "subheading": "Sous-titre",
+          "eyebrow": "Petit libellé doré au-dessus du titre (vide : BEAM Vitality Center)"
         },
         "image": {
           "caption": "Légende",
@@ -582,7 +583,7 @@
         "cancelled": "Cet événement a été annulé",
         "checkAccess": "Vérifier votre accès",
         "empty": "Aucun événement à venir pour le moment.",
-        "fewLeft": "Plus que quelques places",
+        "fewLeft": "Presque complet",
         "full": "Complet",
         "getTickets": "Réserver",
         "joinWaitlist": "Rejoindre la liste d'attente",

@@ -9,10 +9,12 @@
  * Also the one-click buttons of the day table: `CheckInButton` per row and `CheckInAllButton`
  * per session (one `checkIn` per booking, in order). Every text comes from the page.
  */
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Button, Input, Label, NavIcon } from "@beam/ui";
-import { checkIn } from "../actions/attendance";
+import { useEffect, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Input, Label, NavIcon } from "@beam/ui";
+import { checkIn, markNoShow } from "../actions/attendance";
+import { CancelDialog } from "./cancel-dialog";
 
 export type CheckinDeskLabels = { scan: string; submit: string; hint: string };
 
@@ -134,5 +136,65 @@ export function CheckInAllButton({ bookingIds, label, errors }: { bookingIds: st
         <span className="tabular-nums opacity-60">{bookingIds.length}</span>
       </Button>
     </span>
+  );
+}
+
+/** A row's "⋯": open the booking or the profile, mark as not come, cancel (the staff cancel pop-up). */
+export function RowActions({
+  label,
+  links,
+  noShow,
+  cancel,
+  errors,
+}: {
+  label: string;
+  links: Array<{ key: string; href: string; label: string }>;
+  noShow?: { bookingId: string; label: string };
+  cancel?: Omit<ComponentProps<typeof CancelDialog>, "open" | "onOpenChange" | "quiet">;
+  errors: Record<string, string>;
+}) {
+  const router = useRouter();
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function absent(bookingId: string) {
+    setError(null);
+    const res: Result = await markNoShow({ bookingId });
+    if (res.ok) router.refresh();
+    else setError(errors[res.error!.message] ?? errors[res.error!.code] ?? errors.internal ?? res.error!.code);
+  }
+  return (
+    <>
+      <ErrorText text={error} />
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger aria-label={label} title={label} data-testid="row-actions" className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="size-4">
+            <circle cx="5" cy="12" r="1.75" />
+            <circle cx="12" cy="12" r="1.75" />
+            <circle cx="19" cy="12" r="1.75" />
+          </svg>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-48">
+          {links.map((l) => (
+            <DropdownMenuItem key={l.key} asChild>
+              <Link href={l.href as never} className="text-[0.8125rem]">
+                {l.label}
+              </Link>
+            </DropdownMenuItem>
+          ))}
+          {noShow || cancel ? <DropdownMenuSeparator /> : null}
+          {noShow ? (
+            <DropdownMenuItem className="text-[0.8125rem]" data-action="row-no-show" onSelect={() => void absent(noShow.bookingId)}>
+              {noShow.label}
+            </DropdownMenuItem>
+          ) : null}
+          {cancel ? (
+            <DropdownMenuItem className="text-[0.8125rem] text-destructive" data-action="row-cancel" onSelect={() => setCancelOpen(true)}>
+              {cancel.labels.trigger}
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {cancel ? <CancelDialog {...cancel} open={cancelOpen} onOpenChange={setCancelOpen} /> : null}
+    </>
   );
 }

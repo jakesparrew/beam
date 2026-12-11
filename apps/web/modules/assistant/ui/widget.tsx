@@ -31,8 +31,7 @@ export type AssistantWidgetLabels = {
   notHelpful: string;
   book: string;
   /** "1 place left" and "# places left". */
-  freeOne: string;
-  freeMany: string;
+  almostFull: string;
   handoff: string;
   error: string;
   contact: { title: string; body: string; firstName: string; email: string; phone: string; newsletter: string; submit: string; privacy: string; error: string };
@@ -40,7 +39,7 @@ export type AssistantWidgetLabels = {
 };
 
 type Card =
-  | { type: "sessions"; sessions: { id: string; title: string; startsAt: string; kind: string; free: number; priceCents: number | null; href: string }[] }
+  | { type: "sessions"; sessions: { id: string; title: string; startsAt: string; kind: string; almostFull?: boolean; priceCents: number | null; href: string }[] }
   | { type: "link"; label: string; href: string }
   | { type: "contact" }
   | { type: "handoff" };
@@ -387,7 +386,8 @@ export function AssistantWidget({
                                 {s.priceCents != null ? <span className="shrink-0 text-xs font-semibold tabular-nums text-[#a0621e]">{fmtPrice(s.priceCents)}</span> : null}
                               </span>
                               <span className="block truncate text-xs text-[#212842]/60">
-                                {s.title} · {s.free === 1 ? labels.freeOne : labels.freeMany.replace("#", String(s.free))}
+                                {s.title}
+                                {s.almostFull ? <span className="font-semibold text-[#a0621e]"> · {labels.almostFull}</span> : null}
                               </span>
                             </span>
                             <a href={s.href} onClick={() => clicked(s.href)} className="shrink-0 rounded-full bg-[#212842] px-3.5 py-1.5 text-xs font-semibold text-[#fffaef] hover:bg-[#2c3557]">

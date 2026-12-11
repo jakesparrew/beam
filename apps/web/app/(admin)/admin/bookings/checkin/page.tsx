@@ -8,11 +8,12 @@ import { hasPermission, requireStaff } from "@/lib/auth";
 import { getAppDb } from "@/lib/ctx";
 import { adminLocale, softTranslator, translator } from "@/lib/i18n";
 import { getSetting } from "@/lib/settings";
-import { attendanceFlags, codeFromScan, getCheckinCard, getCheckinDay, searchCheckin, type CheckinCard, type CheckinRow } from "@/modules/booking/queries";
+import { attendanceFlags, attendeeListLabels, cancelPolicyText, codeFromScan, getCheckinCard, getCheckinDay, searchCheckin, type CheckinCard, type CheckinRow } from "@/modules/booking/queries";
 import { BookingCard, type BookingCardView } from "@/modules/booking/ui/booking-card";
-import { CheckInAllButton, CheckInButton, CheckinDesk } from "@/modules/booking/ui/checkin-desk";
+import { CheckInAllButton, CheckInButton, CheckinDesk, RowActions } from "@/modules/booking/ui/checkin-desk";
 import { Initials } from "@/modules/booking/ui/kit";
 import { DeskCreditsBadge } from "@/modules/credits/api";
+import { getUnitsLeft } from "@/modules/credits/queries";
 import { PageHeader, PrimaryAction, SecondaryAction, StatusPill, Surface, td, th, type Tone } from "@/modules/platform/ui/admin-kit";
 
 const show = (text: LocalizedText | null | undefined, locale: Locale) => text?.[locale] || text?.["nl-BE"] || text?.en || text?.["fr-BE"] || "";
@@ -33,6 +34,7 @@ const PAID_TONE: Record<CheckinRow["paidWith"], Tone> = { order: "ok", credit: "
 function cardView(c: CheckinCard, locale: Locale, tr: Tr, soft: Tr, canOverride: boolean): BookingCardView {
   const rc = c.receptionCard;
   const cues: BookingCardView["cues"] = [
+    ...(c.isNewClient ? [{ icon: "sparkles", label: tr("booking.bookings.new_client") }] : []),
     ...(c.kind === "night" ? [{ icon: "moon", label: tr("booking.checkin.cue_night") }] : []),
     ...(rc?.isMember ? [{ icon: "badge-check", label: tr("booking.checkin.cue_member") }] : []),
     ...(c.paidWith === "credit" ? [{ icon: "package", label: tr("booking.checkin.cue_package") }] : []),
@@ -106,13 +108,60 @@ function Attention({ row, tr }: { row: CheckinRow; tr: Tr }) {
   );
 }
 
-type RowCtx = { tr: Tr; locale: Locale; rules: BookingRules; now: Date; canWrite: boolean; errors: Record<string, string>; sessionParam?: string };
+type RowCtx = {
+  tr: Tr;
+  locale: Locale;
+  rules: BookingRules;
+  now: Date;
+  canWrite: boolean;
+  errors: Record<string, string>;
+  sessionParam?: string;
+  /** The cancel pop-up's texts and whether the forced release or refund shows. */
+  cancelLabels: ReturnType<typeof attendeeListLabels>["cancelDialog"];
+  canOverride: boolean;
+  /** Bookings that brought guests today (the cancel pop-up then asks whether they go too). */
+  withGuests: Set<string>;
+  /** Day and night units left per person (a kind is absent without a usable grant). */
+  unitsLeft: Map<string, { day?: number; night?: number }>;
+};
+
+/** The "⋯" of a row or the card: open the booking or the profile, not come, cancel. */
+function rowActions(row: CheckinRow, ctx: RowCtx, withNoShow: boolean) {
+  const { tr } = ctx;
+  const f = attendanceFlags(row, ctx.rules, ctx.now);
+  const canCancel = (row.status === "confirmed" || row.status === "reserved") && ctx.now.getTime() < row.endsAt.getTime();
+  return (
+    <RowActions
+      label={tr("booking.waitlist.more_actions")}
+      links={[
+        { key: "booking", href: `/admin/bookings/${row.bookingId}`, label: tr("booking.manual.open_booking") },
+        { key: "profile", href: `/admin/persons/${row.personId}`, label: tr("crm.persons.list.row_open") },
+      ]}
+      {...(withNoShow && f.canMarkNoShow ? { noShow: { bookingId: row.bookingId, label: tr("booking.checkin.mark_no_show") } } : {})}
+      {...(canCancel
+        ? {
+            cancel: {
+              bookingId: row.bookingId,
+              expectedVersion: row.version,
+              hasGuests: ctx.withGuests.has(row.bookingId),
+              policy: cancelPolicyText(row.status, row, ctx.rules, ctx),
+              canOverride: ctx.canOverride,
+              labels: ctx.cancelLabels,
+              paidWith: row.paidWith,
+            },
+          }
+        : {})}
+      errors={ctx.errors}
+    />
+  );
+}
 
 /** One attendee as a table row: who, what they booked, payment, attention and the one-click action. */
 function GuestRow({ row, ctx, withSession }: { row: CheckinRow; ctx: RowCtx; withSession: boolean }) {
   const { tr, locale } = ctx;
   const arrived = row.status === "attended";
   const flags = attendanceFlags(row, ctx.rules, ctx.now);
+  const left = row.kind === "day" || row.kind === "night" ? (ctx.unitsLeft.get(row.personId)?.[row.kind] ?? (row.paidWith === "credit" ? 0 : undefined)) : undefined;
   const open = `${HERE}?${new URLSearchParams({ ...(ctx.sessionParam ? { s: ctx.sessionParam } : {}), b: row.bookingId })}` as Route;
   const extra = [row.ageGroup ? tr(`booking.ageGroup.${row.ageGroup}`) : null, row.guestOfName ? tr("booking.checkin.guest_of_name", { name: row.guestOfName }) : null].filter(Boolean).join(" · ");
   const payment =
@@ -152,8 +201,16 @@ function GuestRow({ row, ctx, withSession }: { row: CheckinRow; ctx: RowCtx; wit
         <Link href={open} className="flex items-center gap-2.5" {...(arrived ? {} : { "data-booking-id": row.bookingId })}>
           <Initials id={row.personId} name={row.name} className={cn(arrived && "opacity-60")} />
           <span className="grid leading-tight">
-            <span className={cn("font-semibold hover:underline", !arrived && "text-foreground")}>{row.name || "—"}</span>
+            <span className="flex flex-wrap items-center gap-1.5">
+              <span className={cn("font-semibold hover:underline", !arrived && "text-foreground")}>{row.name || "—"}</span>
+              {row.isNewClient && !arrived ? <StatusPill tone="warn">{tr("booking.bookings.new_client")}</StatusPill> : null}
+            </span>
             {row.email ? <span className="text-[0.75rem] text-muted-foreground">{row.email}</span> : null}
+            {left !== undefined ? (
+              <span className={cn("text-[0.75rem]", left <= 1 ? "font-medium text-[var(--status-warn)]" : "text-muted-foreground")} data-testid="units-left">
+                {tr(`credits.units.${row.kind}`, { count: left })}
+              </span>
+            ) : null}
           </span>
         </Link>
       </td>
@@ -167,7 +224,12 @@ function GuestRow({ row, ctx, withSession }: { row: CheckinRow; ctx: RowCtx; wit
       <td className={td}>
         <Attention row={row} tr={tr} />
       </td>
-      <td className={cn(td, "text-right whitespace-nowrap")}>{action}</td>
+      <td className={cn(td, "text-right whitespace-nowrap")}>
+        <span className="inline-flex items-center justify-end gap-1">
+          {action}
+          {ctx.canWrite ? rowActions(row, ctx, true) : null}
+        </span>
+      </td>
     </tr>
   );
 }
@@ -183,7 +245,7 @@ function GuestTable({ ctx, withSession, groups }: { ctx: RowCtx; withSession: bo
             <th scope="col" className={cn(th, "w-56")}>{tr("booking.checkin.col_booked")}</th>
             <th scope="col" className={cn(th, "w-44")}>{tr("booking.checkin.col_payment")}</th>
             <th scope="col" className={cn(th, "w-28")}>{tr("booking.checkin.col_attention")}</th>
-            <th scope="col" className={cn(th, "w-36 text-right")}>{tr("booking.checkin.col_action")}</th>
+            <th scope="col" className={cn(th, "w-44 text-right")}>{tr("booking.checkin.col_action")}</th>
           </tr>
         </thead>
         {groups
@@ -272,7 +334,20 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
     day.find((s) => s.startsAt.getTime() > now.getTime()) ??
     day.at(-1);
   const canWrite = hasPermission(actor, "bookings.write");
-  const searchCtx: RowCtx = { tr, locale, rules, now, canWrite, errors };
+  const everyone = [...day.flatMap((s) => [...s.notArrived, ...s.checkedIn]), ...matches];
+  const unitsLeft = await getUnitsLeft(db, [...everyone.map((r) => r.personId), ...(card ? [card.personId] : [])]);
+  const searchCtx: RowCtx = {
+    tr,
+    locale,
+    rules,
+    now,
+    canWrite,
+    errors,
+    cancelLabels: attendeeListLabels(tr, soft).cancelDialog,
+    canOverride: hasPermission(actor, "bookings.override"),
+    withGuests: new Set(everyone.map((r) => r.guestOfBookingId).filter((x): x is string => !!x)),
+    unitsLeft,
+  };
   const ctx: RowCtx = selected ? { ...searchCtx, sessionParam: selected.sessionId } : searchCtx;
   const done = day.reduce((n, s) => n + s.arrived, 0);
   const total = day.reduce((n, s) => n + s.arrived + s.notArrived.length, 0);
@@ -308,6 +383,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
             card={cardView(card, locale, tr, soft, hasPermission(actor, "bookings.override"))}
             labels={cardLabels}
             canWrite
+            more={canWrite ? rowActions(card, { ...searchCtx, withGuests: new Set(card.guests.length ? [card.bookingId] : []) }, false) : null}
             // credits-P6: "Day: 4 · Night: 1 · Member until ..." (renders nothing without `credits.read`).
             credits={<DeskCreditsBadge personId={card.personId} locale={locale} />}
           />

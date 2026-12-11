@@ -1,6 +1,6 @@
 /**
  * The customer-facing label of an availability (booking spec 4.1, 5.2, decision 32): a catalogue
- * key under `booking.availability.*` plus its parameters. Exact places only when 5 or fewer.
+ * key under `booking.availability.*` plus its parameters. Never a seat count: "Almost full" at 3 or fewer.
  */
 import { formatDateTime } from "../i18n/format";
 import type { Locale } from "../i18n/locales";
@@ -10,7 +10,7 @@ export function describeAvailability(a: Availability, locale: Locale): { labelKe
   switch (a.reason) {
     case "ok":
       return a.bookable <= FEW_PLACES_THRESHOLD
-        ? { labelKey: "booking.availability.placesLeft", params: { count: String(a.bookable) } }
+        ? { labelKey: "booking.availability.almostFull", params: {} }
         : { labelKey: "booking.availability.available", params: {} };
     case "not_open_yet":
       return a.opensAt

@@ -125,6 +125,6 @@ describe("labels and the desk line", () => {
     );
     expect(line.text).toMatch(/^Day: 4 · Night: 1 · Member until .*2026$/);
     expect(line.pastDue).toBe(true);
-    expect(deskCreditsParts({ byKind: [], membership: null }, "nl-BE")).toEqual({ text: "Geen pakketten", pastDue: false });
+    expect(deskCreditsParts({ byKind: [], membership: null }, "nl-BE")).toEqual({ text: "Geen pakketten", pastDue: false, empty: true });
   });
 });

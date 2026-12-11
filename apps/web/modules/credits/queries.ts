@@ -31,6 +31,7 @@ import {
   vCreditGrantBalances,
   vCreditLiability,
   vPackageCycles,
+  vPersonCredits,
   vouchers,
 } from "@beam/db/schema";
 import { brusselsMonthWindow, planChoiceKinds } from "./server/ledger";
@@ -611,6 +612,23 @@ export async function getCreditsTiles(db: DbOrTx, opts: { now?: Date } = {}) {
 }
 
 export type CreditsTiles = Awaited<ReturnType<typeof getCreditsTiles>>;
+
+/** Usable day and night units per person, for staff lists (bookings, check-in): one query for many people. */
+export async function getUnitsLeft(db: DbOrTx, personIds: readonly string[]): Promise<Map<string, { day?: number; night?: number }>> {
+  const out = new Map<string, { day?: number; night?: number }>();
+  const ids = [...new Set(personIds)];
+  if (!ids.length) return out;
+  const rows = await db
+    .select({ personId: vPersonCredits.personId, kind: vPersonCredits.creditKind, units: vPersonCredits.remainingUnits })
+    .from(vPersonCredits)
+    .where(and(inArray(vPersonCredits.personId, ids), inArray(vPersonCredits.creditKind, ["day", "night"])));
+  for (const r of rows) {
+    const e = out.get(r.personId) ?? {};
+    e[r.kind === "night" ? "night" : "day"] = Number(r.units);
+    out.set(r.personId, e);
+  }
+  return out;
+}
 
 /** One line for the check-in desk and the POS (`DeskCreditsBadge`): usable units per kind and the membership. */
 export async function getDeskCredits(db: DbOrTx, personId: string) {

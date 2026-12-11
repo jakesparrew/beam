@@ -112,6 +112,7 @@ export function BlockForm({ block, onChange, L, pickers, rich }: BlockFormProps)
     case "hero":
       return (
         <div className="grid gap-3">
+          <Text label={t("eyebrow")} value={str("eyebrow")} max={80} onChange={optStr("eyebrow")} />
           <Text label={t("heading")} value={str("heading")} max={120} onChange={(v) => set({ heading: v })} />
           <Text label={t("subheading")} value={str("subheading")} max={300} onChange={optStr("subheading")} />
           <MediaPicker L={L} pickers={pickers} label={t("mediaId")} value={b.mediaId as string | undefined} onChange={(v) => set({ mediaId: v })} />

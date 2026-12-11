@@ -81,7 +81,7 @@ export const assistantConversations = pgTable(
 
 /** A card the widget renders under an answer. */
 export type AssistantCard =
-  | { type: "sessions"; sessions: { id: string; title: string; startsAt: string; kind: string; free: number; priceCents: number | null; href: string }[] }
+  | { type: "sessions"; sessions: { id: string; title: string; startsAt: string; kind: string; almostFull?: boolean; priceCents: number | null; href: string }[] }
   | { type: "link"; label: string; href: string }
   | { type: "contact" }
   | { type: "handoff" };

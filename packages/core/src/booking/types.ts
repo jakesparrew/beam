@@ -77,8 +77,8 @@ export type ActorKind = "staff" | "customer" | "system" | "webhook" | "public";
 
 export type AvailabilityBand = "available" | "few" | "full";
 
-/** At most this many places left counts as "few" and shows the exact number (decision 32). */
-export const FEW_PLACES_THRESHOLD = 5;
+/** At most this many places left counts as "few": customers then see "Almost full", never a number (owner, Dec 2026). */
+export const FEW_PLACES_THRESHOLD = 3;
 
 /** Booking spec 4.8 (cross-module D48); `level` uses booking's own thresholds. */
 export type BookingHealth = {

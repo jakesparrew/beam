@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import type { Route } from "next";
 import { notFound, redirect } from "next/navigation";
-import { freeCancelUntil } from "@beam/core/booking";
+import { FEW_PLACES_THRESHOLD, freeCancelUntil } from "@beam/core/booking";
 import { URL_SEGMENT, formatDate, formatDateTime, formatMoney, formatTime, localeFromSegment, pick } from "@beam/core/i18n";
 import { buttonVariants } from "@beam/ui";
 import { requireCustomer } from "@/lib/auth";
@@ -183,8 +183,8 @@ export default async function BookSessionPage({
             ? tr("booking.portalSession.ticket_sold_out")
             : t.state === "members_only"
               ? tr("booking.portalSession.ticket_members_only")
-              : t.left !== null
-                ? tr("booking.portalSession.ticket_left", { count: t.left })
+              : t.left !== null && t.left <= FEW_PLACES_THRESHOLD
+                ? tr("booking.availability.almostFull")
                 : null;
     return { id: t.id, label: price ? `${pick(t.name, locale)} · ${price}` : pick(t.name, locale), hint, disabled: t.state !== "on_sale" };
   });

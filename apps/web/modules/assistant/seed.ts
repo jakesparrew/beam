@@ -194,7 +194,7 @@ async function seedDemoConversations(s: SeedCtx): Promise<void> {
   const c1 = s.ids.get("platform.person.customer1") ?? null;
   const c2 = s.ids.get("platform.person.customer2") ?? null;
   const c3 = s.ids.get("platform.person.customer3") ?? null;
-  const avail: AssistantToolCall = { name: "get_availability", input: { kind: "night", days: 7 }, output: { sessions: [{ title: "Nachtsessie", when: "vr 21 nov. 22:00", free_places: 3, price_eur: 120 }] }, ms: 84 };
+  const avail: AssistantToolCall = { name: "get_availability", input: { kind: "night", days: 7 }, output: { sessions: [{ title: "Nachtsessie", when: "vr 21 nov. 22:00", almost_full: true, price_eur: 120 }] }, ms: 84 };
 
   await demoConversation(tx, now, {
     token: "bv_demo0000000000000000000000000000000000000001",

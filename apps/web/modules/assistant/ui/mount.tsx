@@ -51,8 +51,7 @@ export async function AssistantMount({ role, locale, personId }: { role: "guide"
     helpful: tr("assistant.widget.helpful"),
     notHelpful: tr("assistant.widget.notHelpful"),
     book: tr("assistant.widget.book"),
-    freeOne: tr("assistant.widget.free", { count: 1 }),
-    freeMany: tr("assistant.widget.free", { count: 7 }).replace("7", "#"),
+    almostFull: tr("booking.availability.almostFull"),
     handoff: tr("assistant.widget.handoff"),
     error: tr("assistant.widget.error"),
     contact: {

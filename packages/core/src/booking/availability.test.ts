@@ -179,13 +179,13 @@ describe("computeAvailability: Lead Magnet phases (R20-R25)", () => {
 describe("availabilityBand and describeAvailability (decision 32)", () => {
   it("bands", () => {
     expect(availabilityBand(0)).toBe("full");
-    expect(availabilityBand(5)).toBe("few");
-    expect(availabilityBand(6)).toBe("available");
+    expect(availabilityBand(3)).toBe("few");
+    expect(availabilityBand(4)).toBe("available");
   });
 
   it("labels", () => {
     const ok = computeAvailability(row({ booked: 7 }), customer, NOW);
-    expect(describeAvailability(ok, "en")).toEqual({ labelKey: "booking.availability.placesLeft", params: { count: "3" } });
+    expect(describeAvailability(ok, "en")).toEqual({ labelKey: "booking.availability.almostFull", params: {} });
     expect(describeAvailability(computeAvailability(row(), customer, NOW), "en").labelKey).toBe("booking.availability.available");
     expect(describeAvailability(computeAvailability(row({ booked: 10 }), customer, NOW), "en").labelKey).toBe("booking.availability.full");
     const opens = describeAvailability({ ...ok, bookable: 0, reason: "not_open_yet", opensAt: new Date("2026-11-04T09:00:00Z") }, "en");

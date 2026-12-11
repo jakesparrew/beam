@@ -23,13 +23,17 @@ export type CancelDialogLabels = {
   forceNone: string;
   forceReleaseCredit: string;
   forceRefund: string;
+  forceRecredit: string;
   confirm: string;
   close: string;
   reload: string;
   errors: Record<string, string>;
 };
 
-type Force = "none" | "release_credit" | "refund";
+type Force = "none" | "release_credit" | "refund" | "recredit";
+
+/** The staff choices that apply to how the booking was paid (all when unknown). */
+const CHOICES: Record<string, Force[]> = { credit: ["none", "release_credit"], guest: ["none", "release_credit"], order: ["none", "refund", "recredit"], free: ["none"] };
 
 export function CancelDialog({
   bookingId,
@@ -39,6 +43,9 @@ export function CancelDialog({
   canOverride,
   labels,
   quiet = false,
+  open: openProp,
+  onOpenChange,
+  paidWith,
 }: {
   bookingId: string;
   expectedVersion: number;
@@ -49,9 +56,17 @@ export function CancelDialog({
   labels: CancelDialogLabels;
   /** A small grey trigger, for a row among many (the guest list). */
   quiet?: boolean;
+  /** Opened from a menu item (the check-in row): no trigger of its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** How the booking was paid: only the choices that apply show. */
+  paidWith?: "credit" | "order" | "guest" | "free";
 }) {
   const refresh = useBookingRefresh();
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = onOpenChange ?? setOpenState;
+  const choices: Force[] = paidWith ? CHOICES[paidWith]! : ["none", "release_credit", "refund", "recredit"];
   const [includeGuests, setIncludeGuests] = useState(true);
   const [reason, setReason] = useState("");
   const [force, setForce] = useState<Force>("none");
@@ -78,11 +93,13 @@ export function CancelDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button type="button" variant={quiet ? "ghost" : "outline"} size="sm" className={quiet ? "h-8 text-[0.8125rem] text-muted-foreground hover:text-destructive" : "min-h-11 sm:min-h-8"}>
-          {labels.trigger}
-        </Button>
-      </DialogTrigger>
+      {openProp === undefined ? (
+        <DialogTrigger asChild>
+          <Button type="button" variant={quiet ? "ghost" : "outline"} size="sm" className={quiet ? "h-8 text-[0.8125rem] text-muted-foreground hover:text-destructive" : "min-h-11 sm:min-h-8"}>
+            {labels.trigger}
+          </Button>
+        </DialogTrigger>
+      ) : null}
       <DialogContent closeLabel={labels.close}>
         <form onSubmit={(e) => void submit(e)} className="grid gap-4">
           <DialogHeader>
@@ -98,13 +115,13 @@ export function CancelDialog({
           <FormField label={labels.reason} hint={labels.noHealthNotes} required requiredMark=" *">
             <Textarea name="reason" value={reason} onChange={(e) => setReason(e.target.value)} required maxLength={500} rows={3} />
           </FormField>
-          {canOverride ? (
+          {canOverride && choices.length > 1 ? (
             <fieldset className="grid gap-2">
               <legend className="text-sm font-medium">{labels.forceTitle}</legend>
-              {(["none", "release_credit", "refund"] as const).map((f) => (
+              {choices.map((f) => (
                 <label key={f} className="flex items-center gap-2 text-sm">
                   <input type="radio" name="force" value={f} checked={force === f} onChange={() => setForce(f)} className="size-4" />
-                  {f === "none" ? labels.forceNone : f === "release_credit" ? labels.forceReleaseCredit : labels.forceRefund}
+                  {{ none: labels.forceNone, release_credit: labels.forceReleaseCredit, refund: labels.forceRefund, recredit: labels.forceRecredit }[f]}
                 </label>
               ))}
             </fieldset>

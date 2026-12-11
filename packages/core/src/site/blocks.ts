@@ -40,7 +40,7 @@ const optLine = (max: number) => z.string().trim().max(max).optional();
 const Button = z.object({ label: line(60), link: LinkSchema }).strict();
 
 export const HeroBlock = z
-  .object({ id: uuid, type: z.literal("hero"), heading: line(120), subheading: optLine(300), mediaId: uuid.optional(), cta: Button.optional() })
+  .object({ id: uuid, type: z.literal("hero"), eyebrow: optLine(80), heading: line(120), subheading: optLine(300), mediaId: uuid.optional(), cta: Button.optional() })
   .strict();
 /** How a rich text block is presented: plain, a story chapter (heading beside the text, the rest behind "read more") or a statement band. */
 export const RICH_TEXT_VARIANTS = ["chapter", "statement"] as const;
@@ -154,7 +154,7 @@ export type BookingCtaTargetValue =
   | { kind: "buy_product"; productId: string }
   | { kind: "gift" };
 export type Block =
-  | (Base & { type: "hero"; heading: string; subheading?: string; mediaId?: string; cta?: { label: string; link: Link } })
+  | (Base & { type: "hero"; eyebrow?: string; heading: string; subheading?: string; mediaId?: string; cta?: { label: string; link: Link } })
   | (Base & { type: "rich_text"; doc: RichDoc; variant?: (typeof RICH_TEXT_VARIANTS)[number] })
   | (Base & { type: "image"; mediaId: string; caption?: string })
   | (Base & { type: "image_text"; mediaId: string; doc: RichDoc; imageSide: "left" | "right" })

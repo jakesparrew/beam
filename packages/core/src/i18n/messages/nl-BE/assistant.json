@@ -41,7 +41,6 @@
       "helpful": "Nuttig",
       "notHelpful": "Niet nuttig",
       "book": "Boek",
-      "free": "{count, plural, one {# plaats vrij} other {# plaatsen vrij}}",
       "contact": {
         "title": "Laat je gegevens achter",
         "body": "Een collega van BEAM neemt persoonlijk contact met je op.",

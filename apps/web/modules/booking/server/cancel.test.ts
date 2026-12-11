@@ -216,6 +216,17 @@ describe("late cancellation (R29) and staff force (R32)", () => {
     expect(vi.mocked(refundOrderLine).mock.calls[0]![2]).toMatchObject({ orderLineId: lineId });
   });
 
+  it("staff recredit of an order-paid row inside the window gives the session back as a credit and refunds nothing", async () => {
+    const session = await openSession(h.db, { productId: (await sessionProduct(h.db)).id, startsAt: new Date(Date.now() + 5 * DAY) });
+    const { booking } = await paidOrderBooking(h.db, { sessionId: session.id });
+    const result = await cancel(staff(["bookings.write", "bookings.override"]), { bookingId: booking.id, by: "staff", force: "recredit", reason: "prefers a credit" });
+    expect(result).toMatchObject({ status: "cancelled", refundRequested: false, creditReleased: true });
+    expect(vi.mocked(refundOrderLine)).not.toHaveBeenCalled();
+    const grants = await h.db.select().from(creditGrants).where(eq(creditGrants.personId, booking.personId));
+    expect(grants).toMatchObject([{ creditKind: session.creditKind, unitsGranted: 1, source: "manual" }]);
+    await expect(cancel(staff(), { bookingId: booking.id, by: "staff", force: "recredit", reason: "again" })).rejects.toMatchObject({ name: "ForbiddenError" });
+  });
+
   it("staff cancelling a reserved row cancels its unpaid order", async () => {
     const session = await openSession(h.db);
     const { booking, orderId } = await unpaidOrderBooking(h.db, { sessionId: session.id });

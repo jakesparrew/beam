@@ -32,7 +32,8 @@ import { recordBookingFact } from "./facts";
 import { expireClaimedOffers } from "./order-hooks";
 
 export type CancelBy = "customer" | "staff" | "beam" | "system";
-export type CancelForce = "release_credit" | "refund";
+/** `recredit`: the session comes back as a credit instead of money (owner, Dec 2026); a package row goes back on its package. */
+export type CancelForce = "release_credit" | "refund" | "recredit";
 
 export type CancelBookingInput = {
   bookingId: string;
@@ -65,6 +66,8 @@ type Plan = {
   code: CancelReasonCode;
   release: ReleaseReason | null;
   refund: "cancelled_in_policy" | "session_cancelled" | null;
+  /** A paid (order) row: one session's units back to the buyer instead of a refund. */
+  recredit?: boolean;
 };
 
 type RowOutcome = { booking: BookingRow; plan: Plan; creditReleased: boolean; refundRequested: boolean; unpaidOrderId: string | null };
@@ -80,10 +83,10 @@ export function transitionActor(ctx: Ctx): ActorKind {
 const usesCredit = (b: Pick<BookingRow, "paidWith">) => b.paidWith === "credit" || b.paidWith === "guest";
 
 /** The order line of a booking with its order's id and status (null when the row has none). */
-async function orderOf(tx: Tx, orderLineId: string | null): Promise<{ orderId: string; status: string } | null> {
+async function orderOf(tx: Tx, orderLineId: string | null): Promise<{ orderId: string; status: string; personId: string | null } | null> {
   if (!orderLineId) return null;
   const [row] = await tx
-    .select({ orderId: orders.id, status: orders.status })
+    .select({ orderId: orders.id, status: orders.status, personId: orders.personId })
     .from(orderLines)
     .innerJoin(orders, eq(orders.id, orderLines.orderId))
     .where(eq(orderLines.id, orderLineId));
@@ -107,6 +110,10 @@ function planFor(booking: BookingRow, session: SessionRow, input: CancelBookingI
   if (booking.status === "reserved") {
     // An unpaid row has nothing to give back; its order is cancelled when no live row is left.
     return { status: "cancelled", code, release: null, refund: null };
+  }
+  if (input.force === "recredit") {
+    // Staff choice, inside or outside the policy window: no money back, the session as a credit.
+    return { status: "cancelled", code, release: usesCredit(booking) ? "staff_override" : null, refund: null, recredit: booking.paidWith === "order" };
   }
   if (booking.status === "late_cancelled") {
     // R32: only `bookings.override` converts a late cancellation into a release.
@@ -138,8 +145,14 @@ function planFor(booking: BookingRow, session: SessionRow, input: CancelBookingI
  * `grant:import-booking-release:<booking id>`.
  */
 async function restoreImportedUnit(ctx: Ctx, booking: BookingRow, session: SessionRow, reason: ReleaseReason): Promise<boolean> {
-  if (booking.source !== "import" || !session.creditKind || session.creditCost <= 0) return false;
+  if (booking.source !== "import") return false;
   const personId = booking.paidWith === "guest" ? (booking.bookedByPersonId ?? booking.personId) : booking.personId;
+  return grantUnitBack(ctx, personId, session, reason, `grant:import-booking-release:${booking.id}`);
+}
+
+/** One session's units to `personId` as a `manual` grant, valid as long as their latest grant of that kind (no expiry when none is live). */
+async function grantUnitBack(ctx: Ctx, personId: string, session: SessionRow, reason: ReleaseReason, key: string): Promise<boolean> {
+  if (!session.creditKind || session.creditCost <= 0) return false;
   const [latest] = await ctx.tx
     .select({ expiresAt: creditGrants.expiresAt })
     .from(creditGrants)
@@ -154,7 +167,7 @@ async function restoreImportedUnit(ctx: Ctx, booking: BookingRow, session: Sessi
     units: session.creditCost,
     expiresAt,
     reason,
-    key: `grant:import-booking-release:${booking.id}`,
+    key,
   });
   return true;
 }
@@ -191,6 +204,7 @@ async function applyPlan(ctx: Ctx, booking: BookingRow, session: SessionRow, pla
         await refundOrderLine(tx, ctx, { orderLineId: booking.orderLineId, reason: plan.refund });
         refundRequested = true;
       }
+      if (plan.recredit) creditReleased = await grantUnitBack(ctx, order.personId ?? booking.personId, session, "staff_override", `grant:booking-recredit:${booking.id}`);
     } else if (order.status === "pending_payment" || order.status === "draft") {
       unpaidOrderId = order.orderId;
     }
@@ -239,7 +253,7 @@ export async function sendCancellationEmail(
     data = base;
   } else {
     template = "booking.booking_cancelled";
-    data = { ...base, reason: code === "payment_expired" ? "payment_expired" : "cancelled" };
+    data = { ...base, reason: code === "payment_expired" ? "payment_expired" : "cancelled", creditGiven: opts.creditReleased ?? false };
   }
   await sendTransactional(ctx, { template, personId: booking.personId, locale, data, key: `booking:${booking.id}:cancelled` });
   return true;
